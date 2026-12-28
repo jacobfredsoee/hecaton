@@ -1,7 +1,8 @@
-import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
+import { expectMode } from '../../../test/helpers/modes'
 import type { AgentEventType, AppEventType } from '../../shared/events'
 import {
   appendAppEvent,
@@ -487,7 +488,7 @@ describe('appendAppEvent', () => {
       '{"agent":"worker-1","time":"2026-12-11T18:00:00.000Z","by":"app","type":"started"}\n' +
         '{"time":"2026-12-11T18:00:00.000Z","by":"app","type":"stopped"}\n'
     )
-    expect(statSync(path).mode & 0o777).toBe(0o600)
+    expectMode(path, 0o600)
   })
 })
 

@@ -59,7 +59,8 @@ test('a worker that answers is refused: only the role that leads the issue can, 
     expect(scenario.briefs()['hecaton-work-3-worker']).toContain(
       `Your messages folder is \`${messages}\`.`
     )
-    expect(statSync(messages).mode & 0o777).toBe(0o700)
+    // Windows has no permission bits (#460).
+    if (process.platform !== 'win32') expect(statSync(messages).mode & 0o777).toBe(0o700)
     expect(readdirSync(messages)).toEqual([])
 
     // The answer's text reached the app as written, in the team's log.

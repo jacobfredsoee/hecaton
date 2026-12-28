@@ -1,3 +1,4 @@
+import { basename } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CommandError } from './exec'
 import {
@@ -117,7 +118,7 @@ describe('startAwakeProcess', () => {
       process.env
     )
     expect(running.pid).toBeGreaterThan(0)
-    expect(running.command).toBe(node.split('/').pop())
+    expect(running.command).toBe(basename(node))
     const exit = exited(running)
     running.stop()
     expect(await exit).toEqual({ code: null, signal: 'SIGTERM' })

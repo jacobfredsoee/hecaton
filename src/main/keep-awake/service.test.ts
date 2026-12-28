@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
+import { expectMode } from '../../../test/helpers/modes'
 import type { KeepAwakeView } from '../../shared/keep-awake'
 import { CommandError } from '../platform/exec'
 import type { AwakeExit, AwakeProcess } from '../platform/keep-awake'
@@ -119,7 +120,7 @@ describe('KeepAwakeService', () => {
     })
     expect(running()).toHaveLength(1)
     expect(saved()).toEqual({ version: 1, on: true })
-    expect(statSync(file).mode & 0o777).toBe(0o600)
+    expectMode(file, 0o600)
     expect(views.at(-1)).toEqual({ supported: true, computer: 'mac', on: true, problem: null })
 
     // On again changes nothing: still one process.

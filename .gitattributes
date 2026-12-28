@@ -1,0 +1,11 @@
+# Text files are LF on every system (#463). Git for Windows checks files out
+# with CRLF by default, and Prettier, ESLint and the tests want LF.
+* text=auto eol=lf
+
+# Images, such as the app icon: never converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.icns binary

@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
@@ -58,7 +58,7 @@ test('adds a project, shows its repos, keeps it across a restart and removes it'
       originHead: 'develop'
     })
     createRepo(join(base.path, 'scratch'))
-    const name = base.path.split('/').at(-1) ?? ''
+    const name = basename(base.path)
 
     const first = await launchApp({ userDataDir: data.path })
     const tabs = first.page.getByRole('tablist', { name: 'Projects' })

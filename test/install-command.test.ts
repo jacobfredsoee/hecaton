@@ -60,7 +60,8 @@ function hecaton(cwd: string, ...args: string[]): { status: number | null; opene
   return { status: result.status, opened }
 }
 
-describe('scripts/install-command.sh', () => {
+// The installer of the macOS app's hecaton command: a shell script.
+describe.skipIf(process.platform === 'win32')('scripts/install-command.sh', () => {
   it('installs the command in a folder it makes, and says where', () => {
     const result = install()
     expect(result.status).toBe(0)

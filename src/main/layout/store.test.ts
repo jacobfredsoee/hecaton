@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
+import { expectMode } from '../../../test/helpers/modes'
 import {
   DEFAULT_PANE_WIDTHS,
   DEFAULT_STRIP_HEIGHT,
@@ -39,7 +40,7 @@ describe('LayoutStore', () => {
     const file = tempFile()
     await new LayoutStore(file).setPaneWidths({ agents: 300, issues: 480 })
     expect((await new LayoutStore(file).load()).paneWidths).toEqual({ agents: 300, issues: 480 })
-    expect(statSync(file).mode & 0o777).toBe(0o600)
+    expectMode(file, 0o600)
   })
 
   it('keeps the last widths when several writes overlap', async () => {

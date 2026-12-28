@@ -178,6 +178,7 @@ test('delivers events to many subscribers without piling up listeners', async ()
 })
 
 test('reads its command environment from the fake login shell, never your own', async () => {
+  test.skip(process.platform === 'win32', 'Windows has no login shell')
   const status = await page.evaluate(() =>
     (globalThis as unknown as LooseWindow).hecaton.request('app.getEnvironment')
   )

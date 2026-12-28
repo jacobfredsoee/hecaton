@@ -15,6 +15,11 @@ import { agentBar, boxOf, keepAwakeToggle, textEdges, textOverflow } from './pai
 
 const AVAILABLE = { HECATON_E2E_KEEP_AWAKE: '1' }
 
+// These tests check caffeinate, the Mac's way, through the fake one on the
+// PATH (#463). A PC keeps awake with Electron's power save blocker (#461),
+// which src/main/platform/keep-awake.test.ts checks with 'win32'.
+test.skip(process.platform === 'win32', 'caffeinate is macOS only')
+
 // `window.hecaton`, as a type only: evaluate callbacks run inside the window.
 interface HecatonWindow {
   hecaton: { request(name: string): Promise<unknown> }

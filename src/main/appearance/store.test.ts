@@ -1,7 +1,8 @@
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
+import { expectMode } from '../../../test/helpers/modes'
 import { DEFAULT_APPEARANCE, type Appearance } from '../../shared/appearance'
 import { AppearanceStore, savedFile } from './store'
 
@@ -41,7 +42,7 @@ describe('AppearanceStore (#157)', () => {
     const file = tempFile()
     expect(await new AppearanceStore({ file }).set(choice)).toBe(choice)
     expect(stored(file)).toEqual({ version: 1, appearance: choice })
-    expect(statSync(file).mode & 0o777).toBe(0o600)
+    expectMode(file, 0o600)
     expect(await new AppearanceStore({ file }).load()).toBe(choice)
   })
 

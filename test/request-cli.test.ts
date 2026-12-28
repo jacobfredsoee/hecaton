@@ -4,7 +4,7 @@
 // passes it: in a heredoc.
 
 import { execFile } from 'node:child_process'
-import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -13,6 +13,7 @@ import { parseEventLog } from '../src/main/events/log'
 import { requestSource } from '../src/shared/events'
 import { buildCommands } from './helpers/cli'
 import { tempFolder } from './helpers/git'
+import { expectMode } from './helpers/modes'
 
 const exec = promisify(execFile)
 let out: { path: string; cleanup(): void }
@@ -62,7 +63,8 @@ async function answer(log: string, fields: Record<string, unknown>): Promise<voi
   throw new Error('No request was written')
 }
 
-describe('hecaton-request, built', () => {
+// Runs the command as a brief gives it, through /bin/sh with a POSIX PATH.
+describe.skipIf(process.platform === 'win32')('hecaton-request, built', () => {
   it('appends one request line that the app reads, and prints its answer', async () => {
     const log = join(logs.path, 'done.jsonl')
     const [run] = await Promise.all([
@@ -94,7 +96,7 @@ describe('hecaton-request, built', () => {
       line: { type: 'request', request: 'start-step', step: 'before' },
       rejected: null
     })
-    expect(statSync(log).mode & 0o777).toBe(0o600)
+    expectMode(log, 0o600)
   })
 
   it('prints a refusal and exits non-zero', async () => {

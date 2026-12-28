@@ -1,7 +1,8 @@
-import { mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
+import { expectMode } from '../../../test/helpers/modes'
 import { ALL_GATES_ON } from '../../shared/projects'
 import type { Discovery } from './discovery'
 import { barRoles, projectRoles, type LibraryRole } from './roles'
@@ -41,8 +42,7 @@ function store(
   const log = vi.fn()
   const { library } = options
   const projects = new ProjectStore(file, {
-    discover:
-      options.discover ?? (async (folder) => discovery('o', folder.split('/').at(-1) ?? '')),
+    discover: options.discover ?? (async (folder) => discovery('o', basename(folder))),
     ...(library
       ? { barRoles: (project) => barRoles(library(), project.settings.rolesOn), roles: library }
       : {}),
@@ -102,7 +102,7 @@ describe('ProjectStore', () => {
 
     const saved = JSON.parse(readFileSync(file, 'utf8'))
     expect(saved).toMatchObject({ version: 1, selectedProjectId: 'memini' })
-    expect(statSync(file).mode & 0o777).toBe(0o600)
+    expectMode(file, 0o600)
   })
 
   it('gives each project a unique, file-safe id', async () => {
@@ -130,16 +130,20 @@ describe('ProjectStore', () => {
     })
   })
 
-  it('treats a folder reached through a symlink as the same project', async () => {
-    const real = join(dir.path, 'real')
-    const link = join(dir.path, 'link')
-    mkdirSync(real)
-    symlinkSync(real, link)
-    const { projects } = store()
-    await projects.add(real)
-    await projects.add(link)
-    expect(projects.state().projects.map((project) => project.baseFolder)).toEqual([real])
-  })
+  // On Windows a link needs an administrator or developer mode.
+  it.skipIf(process.platform === 'win32')(
+    'treats a folder reached through a symlink as the same project',
+    async () => {
+      const real = join(dir.path, 'real')
+      const link = join(dir.path, 'link')
+      mkdirSync(real)
+      symlinkSync(real, link)
+      const { projects } = store()
+      await projects.add(real)
+      await projects.add(link)
+      expect(projects.state().projects.map((project) => project.baseFolder)).toEqual([real])
+    }
+  )
 
   it('keeps the labels a new project leaves alone across a restart (#552)', async () => {
     await store().projects.add('/code/memini')

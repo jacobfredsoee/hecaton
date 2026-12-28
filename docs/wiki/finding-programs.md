@@ -1,6 +1,6 @@
 ---
 title: Finding programs
-summary: The command environment every command runs with, who finds a program on its path, Node for `run` and the app itself for terminals, `caffeinate` and the environment check, how on macOS and on Windows, and the environment check that says which tool it cannot find or run.
+summary: The command environment every command runs with, who finds a program on its path, Node for `run` and the app itself for terminals, `caffeinate` and the environment check, how on macOS and on Windows, the test programs that start without a lookup, and the environment check that says which tool it cannot find or run.
 updated: 2026-12-28
 ---
 
@@ -27,11 +27,16 @@ or run.
   `INSTALL_HINTS`.
 - `src/main/platform/exec.ts`: `run` and `runWithEnvironment`, which pass
   the command as it is to `spawn`, with the command environment and no shell,
-  so Node looks it up.
+  so Node looks it up, unless a test names a test program for it.
+- `src/main/platform/test-programs.ts`: `testProgram`, the test program
+  ([[glossary]]) that `runWithEnvironment`, `spawnPty` and `toolVersion`
+  start in place of `claude` or `gh`, with no lookup
+  ([[checks-on-windows]]).
 - The callers of `which`: `spawnPty` in `src/main/platform/pty.ts`, which
   looks a terminal's command up unless `isPathCommand` says it is a path, and
   `caffeinateStarter` in `src/main/platform/keep-awake.ts`. `versions` calls
-  `findProgram`, then runs each tool by its full path.
+  `findProgram`, then runs each tool by its full path, except a tool a test
+  names.
 - `src/main/sessions/checks.ts`: `environmentProblems`, the environment
   check's list of what is missing. `src/main/index.ts` runs it as
   `checkEnvironment`, with `versions` and `ghSignedIn` ([[forge]]), and
@@ -81,6 +86,11 @@ drops the other spellings. Code that reads `env['PATH']` finds it.
 
 On Windows the two take the same files, a `.exe` or `.com`, so the
 environment check and `run` agree on what can run.
+
+In a test, a test program ([[glossary]]) that `HECATON_E2E_PROGRAMS` names
+for `claude` or `gh` starts in place of the command, and neither lookup
+runs, but only with `HECATON_E2E=1`. The tests use it on Windows, where the
+fakes are Node scripts that no lookup finds ([[checks-on-windows]]).
 
 **Finding a program.** `findProgram(name, env, platform)` goes through the
 folders on the path (`pathFolders`), skips one that is not a full path
@@ -166,6 +176,9 @@ the top of the agents pane ([[agents-pane]]):
 
 ## Known debt
 
+- 2026-12-28 (#568): `fallbackFolders(home, 'darwin')` joins `~/.local/bin`
+  with the host's `join` in `src/main/platform/environment.ts`, so on a real
+  PC it gives backslashes. No caller passes `'darwin'` there.
 - 2026-12-28 (#561): the sentence `<tool> is not installed or not on the
   PATH.` is written three times: in `toolVersion` in
   `src/main/platform/tools.ts`, as the fallback in `environmentProblems` in

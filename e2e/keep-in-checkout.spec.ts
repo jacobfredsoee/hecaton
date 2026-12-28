@@ -32,6 +32,10 @@ function workerSettings(starts: string[][]): {
 }
 
 test("starts a team's agent with the guard, and shows an edit it refused on the timeline", async () => {
+  test.skip(
+    process.platform === 'win32',
+    'Runs the hook command through /bin/sh, as Claude Code does on the Mac'
+  )
   const { work, scenario, cleanup } = setup()
   try {
     const { app, page, userDataDir } = await launchApp({ scenario })

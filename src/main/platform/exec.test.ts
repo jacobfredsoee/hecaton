@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createFakeScenario, type FakeScenario } from '../../../test/helpers/fakes'
+import { createFakeScenario, fakeProgramsEnv, type FakeScenario } from '../../../test/helpers/fakes'
 import { CommandError, firstLine, mergeEnvironment, run } from './exec'
 
 let scenario: FakeScenario | undefined
@@ -164,6 +164,17 @@ describe('the fakes', () => {
     const error = await failure(run('gh', ['repo', 'view'], { env: scenario.env }))
     expect(error.details.code).toBe(99)
     expect(error.details.stderr).toContain('no rule for arguments ["repo","view"]')
+  })
+
+  it('run as the programs a test names, with neither on the PATH, as on Windows (#463)', async () => {
+    scenario = createFakeScenario({ gh: [{ args: ['api', 'user'], stdout: 'octo' }] })
+    const env = { ...scenario.env, ...fakeProgramsEnv(), PATH: '' }
+    expect((await run('gh', ['api', 'user'], { env })).stdout).toBe('octo')
+    expect(scenario.calls()).toMatchObject([{ program: 'gh', args: ['api', 'user'] }])
+    // A failure names the command as the code ran it, not Node.
+    const error = await failure(run('claude', ['agents'], { env }))
+    expect(error).toMatchObject({ command: 'claude', args: ['agents'] })
+    expect(error.message).toBe('claude agents exited with code 99')
   })
 
   it('are what `gh` and `claude` resolve to', async () => {

@@ -6,6 +6,7 @@
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { folderReadRule } from '../src/main/events/command'
 import { firstTeam, github, script, SHA1 } from './fix-setup'
 import { launchApp } from './launch'
 import { addProject, agentsPane, item, setup, teamBlock, terminalText } from './pair-setup'
@@ -14,7 +15,7 @@ import { addProject, agentsPane, item, setup, teamBlock, terminalText } from './
 function explainPrompt(folder: string): string {
   return (
     'Explain where the team on issue fredsoe-io/app#3 stands, and what holds it up. ' +
-    `Read the team's status and its whole timeline in ${folder}/status.json, and the recent terminal output of each of its agents in the files in ${folder}/output. ` +
+    `Read the team's status and its whole timeline in ${join(folder, 'status.json')}, and the recent terminal output of each of its agents in the files in ${join(folder, 'output')}. ` +
     'Read issue fredsoe-io/app#3 on GitHub with its comments, and its pull request if it has one. ' +
     'Then tell me in a few lines where the team stands, what it waits on and why, and what I could do, with the exact words to send where that helps. ' +
     'Then wait for my questions. ' +
@@ -67,8 +68,8 @@ test("Explain on a running team starts one explainer that may read the team's fo
     // prompt, on your default model and effort.
     expect(started.slice(started.indexOf('--allowed-tools'))).toEqual([
       '--allowed-tools',
-      `Read(/${folder}/**)`,
-      expect.stringMatching(/^Bash\(node \S*\/out\/cli\/chat-name\.cjs \*\)$/)
+      folderReadRule(folder),
+      expect.stringMatching(/^Bash\(node \S*[\\/]out[\\/]cli[\\/]chat-name\.cjs'? \*\)$/)
     ])
     expect(started).not.toContain('--model')
     expect(started).not.toContain('--effort')

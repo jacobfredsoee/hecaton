@@ -2,12 +2,13 @@
 // the tool call as JSON on standard input, the answer on standard output.
 
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, symlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { parseEventLog } from '../src/main/events/log'
 import { buildCommands } from './helpers/cli'
 import { tempFolder } from './helpers/git'
+import { expectMode } from './helpers/modes'
 
 let out: { path: string; cleanup(): void }
 let folder: { path: string; cleanup(): void }
@@ -23,8 +24,9 @@ beforeAll(async () => {
   logs = join(realpathSync(folder.path), 'events')
   mkdirSync(join(checkout, 'src'), { recursive: true })
   mkdirSync(logs)
-  // A link in the checkout to a folder outside it, outside the temp folders too.
-  symlinkSync('/usr', join(checkout, 'system'))
+  // A link in the checkout to a folder outside it, outside the temp folders
+  // too. Not on Windows, where a link needs an administrator or developer mode.
+  if (process.platform !== 'win32') symlinkSync('/usr', join(checkout, 'system'))
 }, 60_000)
 
 afterAll(() => {
@@ -78,16 +80,20 @@ describe('hecaton-guard, built', () => {
         }
       }
     ])
-    expect(statSync(log).mode & 0o777).toBe(0o600)
+    expectMode(log, 0o600)
   })
 
-  it('refuses an edit through a link out of the checkout, and names the path the link leads to', () => {
-    const log = join(logs, 'link.jsonl')
-    const run = guard(join(checkout, 'system', 'notes.txt'), log)
-    expect(JSON.parse(run.stdout).hookSpecificOutput.permissionDecisionReason).toContain(
-      '/usr/notes.txt is outside'
-    )
-  })
+  // The link is made only on macOS and Linux.
+  it.skipIf(process.platform === 'win32')(
+    'refuses an edit through a link out of the checkout, and names the path the link leads to',
+    () => {
+      const log = join(logs, 'link.jsonl')
+      const run = guard(join(checkout, 'system', 'notes.txt'), log)
+      expect(JSON.parse(run.stdout).hookSpecificOutput.permissionDecisionReason).toContain(
+        '/usr/notes.txt is outside'
+      )
+    }
+  )
 
   it('still refuses when the log cannot be written', () => {
     const run = guard('/usr/hecaton-guard-test.txt', join(logs, 'missing', 'pair-1.jsonl'))

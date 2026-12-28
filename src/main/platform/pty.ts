@@ -3,6 +3,7 @@
 import { spawn as spawnNodePty } from 'node-pty'
 import { commandEnvironment } from './environment'
 import { CommandError, mergeEnvironment } from './exec'
+import { testProgram } from './test-programs'
 import { isPathCommand, which } from './tools'
 
 export interface PtyOptions {
@@ -43,12 +44,14 @@ export const spawnPty: PtySpawner = async (options) => {
     COLORTERM: 'truecolor',
     ...options.env
   })
-  const file = isPathCommand(options.command) ? options.command : await which(options.command, env)
+  // A test may name the program to start for this command (#463).
+  const program = testProgram(options.command, options.args, env) ?? options
+  const file = isPathCommand(program.command) ? program.command : await which(program.command, env)
   if (!file) {
     throw CommandError.notFound(options.command, options.args)
   }
 
-  const pty = spawnNodePty(file, [...options.args], {
+  const pty = spawnNodePty(file, [...program.args], {
     name: 'xterm-256color',
     cols: options.cols,
     rows: options.rows,

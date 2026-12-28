@@ -12,9 +12,26 @@ import {
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { run, type RunOptions, type RunResult } from '../../src/main/platform/exec'
+import { TEST_PROGRAMS_VARIABLE } from '../../src/main/platform/test-programs'
 
 export const FAKES_BIN = resolve(__dirname, '..', 'fakes', 'bin')
 export const FAKE_LOGIN_SHELL = resolve(__dirname, '..', 'fakes', 'shell', 'fake-login-shell.sh')
+
+/**
+ * The variables that make the code under test start the fake `claude` and
+ * `gh` as Node with the fake's script, wherever they are on the PATH (#463).
+ * Windows starts no script from the PATH without a shell, so
+ * `createFakeScenario` adds them there.
+ */
+export function fakeProgramsEnv(): Record<string, string> {
+  return {
+    HECATON_E2E: '1',
+    [TEST_PROGRAMS_VARIABLE]: JSON.stringify({
+      claude: [process.execPath, join(FAKES_BIN, 'claude')],
+      gh: [process.execPath, join(FAKES_BIN, 'gh')]
+    })
+  }
+}
 
 export interface FakeRule {
   /** Matches these exact arguments. */
@@ -66,7 +83,11 @@ export interface FakeScenario {
    * to keep them after new ones in `setRules`.
    */
   rules(program: 'claude' | 'gh'): FakeRule[]
-  /** Environment changes that put the fakes first on the PATH. Pass as `run(..., { env })`. */
+  /**
+   * Environment changes that put the fakes first on the PATH, and on Windows
+   * name them as the programs to start (`fakeProgramsEnv`). Pass as
+   * `run(..., { env })`.
+   */
   env: Record<string, string>
   /**
    * The platform's `run` with the scenario's environment over the caller's,
@@ -164,7 +185,8 @@ export function createFakeScenario(
   }
   const env = {
     PATH: [FAKES_BIN, process.env['PATH'] ?? ''].join(delimiter),
-    HECATON_FAKE_DIR: dir
+    HECATON_FAKE_DIR: dir,
+    ...(process.platform === 'win32' ? fakeProgramsEnv() : {})
   }
   const calls = (): FakeCall[] => jsonLines<FakeCall>(join(dir, 'calls.jsonl'))
   // What the fake `claude attach` does, one setting changed and the others kept.

@@ -1,8 +1,9 @@
-import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { tempFolder } from '../../../test/helpers/git'
+import { expectMode } from '../../../test/helpers/modes'
 import {
   appendPrivateFile,
   fileExists,
@@ -19,16 +20,14 @@ beforeEach(() => {
 })
 afterEach(() => folder.cleanup())
 
-const mode = (path: string) => statSync(path).mode & 0o777
-
 describe('writePrivateFile', () => {
   it('creates the file with mode 0600 and missing folders with 0700', async () => {
     const path = join(root, 'pairs', 'nested', 'memini.json')
     await writePrivateFile(path, '{"a":1}')
     expect(readFileSync(path, 'utf8')).toBe('{"a":1}')
-    expect(mode(path)).toBe(0o600)
-    expect(mode(join(root, 'pairs'))).toBe(0o700)
-    expect(mode(join(root, 'pairs', 'nested'))).toBe(0o700)
+    expectMode(path, 0o600)
+    expectMode(join(root, 'pairs'), 0o700)
+    expectMode(join(root, 'pairs', 'nested'), 0o700)
   })
 
   it('replaces the content and leaves no temporary files', async () => {
@@ -36,7 +35,7 @@ describe('writePrivateFile', () => {
     await writePrivateFile(path, 'old')
     await writePrivateFile(path, 'new')
     expect(readFileSync(path, 'utf8')).toBe('new')
-    expect(mode(path)).toBe(0o600)
+    expectMode(path, 0o600)
     expect(readdirSync(root)).toEqual(['projects.json'])
   })
 })
@@ -61,7 +60,7 @@ describe('appendPrivateFile', () => {
     await appendPrivateFile(path, '{"n":1}\n')
     await appendPrivateFile(path, '{"n":2}\n')
     expect(readFileSync(path, 'utf8')).toBe('{"n":1}\n{"n":2}\n')
-    expect(mode(path)).toBe(0o600)
+    expectMode(path, 0o600)
   })
 })
 
@@ -70,7 +69,7 @@ describe('jsonFileWriter', () => {
     const path = join(root, 'layout.json')
     await jsonFileWriter(path)({ version: 1, on: true })
     expect(readFileSync(path, 'utf8')).toBe('{\n  "version": 1,\n  "on": true\n}\n')
-    expect(mode(path)).toBe(0o600)
+    expectMode(path, 0o600)
   })
 
   it('leaves the second of two writes in a row', async () => {

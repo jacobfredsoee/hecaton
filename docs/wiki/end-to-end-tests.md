@@ -1,17 +1,19 @@
 ---
 title: End-to-end tests
 summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, and remove what a launch made, the variables for tests, which spec covers what, and the screenshot script that is not a test.
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 ## What it does
 
 The end-to-end tests launch the real, built app with Playwright, with the
-fake `claude`, `gh` and `caffeinate` first on the `PATH` ([[testing]]). They
-run three test files at a time, and the app's window is never shown, so a
-test run never takes your keyboard. The fake `claude` can play a team's
-agents from a script ([[fake-agents]]), so `e2e/flow.spec.ts` runs the whole
-flow, from adding a project to a cleaned-up merge.
+fake `claude`, `gh` and `caffeinate` first on the `PATH` ([[testing]]), and
+on Windows the fake `claude` and `gh` named as test programs
+([[checks-on-windows]]). They run three test files at a time, and the app's
+window is never shown, so a test run never takes your keyboard. The fake
+`claude` can play a team's agents from a script ([[fake-agents]]), so
+`e2e/flow.spec.ts` runs the whole flow, from adding a project to a
+cleaned-up merge.
 
 ## Where the code is
 
@@ -55,10 +57,11 @@ removed is on [[test-folders]].
 `launchApp` sets `SHELL` to the fake login shell: your real shell config
 would put folders such as `/opt/homebrew/bin` ahead of the fakes and let a
 test reach the real `gh` or `claude`. The fakes always come first on the
-`PATH`, even for a test that asked for none. It passes on the run's
-environment without the git repository variables (`withoutGitRepo`), so
-the app's own git calls act on the folders they are given, also in a run
-started by git ([[testing]], #508). It sets `colorScheme: null`,
+`PATH`, and on Windows are named as test programs in `scenario.env`, even
+for a test that asked for none. It passes on the run's environment without
+the git repository variables (`withoutGitRepo`), so the app's own git calls
+act on the folders they are given, also in a run started by git
+([[testing]], #508). It sets `colorScheme: null`,
 since Playwright would make every page light on its own: the app decides, as
 it does outside tests.
 
@@ -98,6 +101,10 @@ does, and most specs in which something needs you do not yet
   taskmaster's five minutes at the after step (#219): see Known debt.
 - `HECATON_E2E_LOAD_DELAY_MS`: holds the window's page back, so a terminal
   can print before the window listens (#97).
+- `HECATON_E2E_PROGRAMS`: the program to start for `claude` and `gh`, such
+  as Node with a fake's script, which `createFakeScenario` sets on Windows
+  only. It is read in every command's own environment, so it works in the
+  unit and integration tests too ([[checks-on-windows]]).
 - `HECATON_E2E_KEEP_AWAKE`, `1` or `0`: whether keep awake is available, so
   the CI workflow on Linux, where the toggle is hidden, can test it against
   the fake `caffeinate` ([[keep-awake]]).

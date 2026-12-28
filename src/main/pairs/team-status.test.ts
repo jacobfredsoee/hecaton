@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pairDescription, pairView, teamQuestion } from '../../../test/helpers/agents'
 import { agentEvent, ledApproval } from '../../../test/helpers/events'
 import { tempFolder } from '../../../test/helpers/git'
+import { expectMode } from '../../../test/helpers/modes'
 import type { PairAgentsView } from '../../shared/agents'
 import type { MergeView, PairStatus, TeamQuestion } from '../../shared/pairs'
 import { formatTeamStatus, parseTeamStatus } from '../../shared/team-status'
@@ -295,8 +296,8 @@ describe('TeamStatusWriter (#210)', () => {
     expect(status).toMatchObject({ version: 2, writtenAt: clock, team: { standing: 'in review' } })
     expect(Object.keys(status).slice(0, 2)).toEqual(['version', 'writtenAt'])
     expect(parseTeamStatus(status)).not.toBeNull()
-    expect(statSync(file('pair-1')).mode & 0o777).toBe(0o600)
-    expect(statSync(join(base.path, 'teams', 'p', 'pair-1')).mode & 0o777).toBe(0o700)
+    expectMode(file('pair-1'), 0o600)
+    expectMode(join(base.path, 'teams', 'p', 'pair-1'), 0o700)
     // Written to a temporary file and renamed into place: nothing else is left.
     expect(readdirSync(join(base.path, 'teams', 'p', 'pair-1'))).toEqual(['status.json'])
   })

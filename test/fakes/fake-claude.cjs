@@ -27,7 +27,8 @@
 //
 // With --settings naming a status line command and canned JSON in
 // <dir>/claude-statusline.json, a new background session runs that command
-// through /bin/sh with the JSON on stdin, as Claude Code does.
+// through /bin/sh, or Git Bash's sh on Windows, with the JSON on stdin, as
+// Claude Code does.
 
 const fs = require('node:fs')
 const path = require('node:path')
@@ -256,7 +257,10 @@ function runStatusLine(dir, settings, sessionId, model, effort) {
   // The effort it runs at, as `effort.level`: the one asked for with --effort,
   // or the canned one, as your own setting would be (#103).
   const level = effort ? { level: effort } : canned.effort
-  require('node:child_process').execFileSync('/bin/sh', ['-c', command], {
+  // Claude Code on Windows runs it with Git Bash, whose sh is on the PATH
+  // where the checks run (#463).
+  const shell = process.platform === 'win32' ? 'sh' : '/bin/sh'
+  require('node:child_process').execFileSync(shell, ['-c', command], {
     input: JSON.stringify({ ...canned, model: running, effort: level, session_id: sessionId }),
     stdio: ['pipe', 'ignore', 'ignore']
   })

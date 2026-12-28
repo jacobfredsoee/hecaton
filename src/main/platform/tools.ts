@@ -5,6 +5,7 @@ import { access, readdir, stat } from 'node:fs/promises'
 import { extname, join, posix, win32 } from 'node:path'
 import { commandEnvironment, environmentVariable, pathFolders } from './environment'
 import { CommandError, firstLine, runWithEnvironment } from './exec'
+import { testProgram } from './test-programs'
 
 /** The full path `name` runs from on the command PATH, or null when it is not installed. */
 export async function which(
@@ -153,7 +154,12 @@ async function toolVersion(
   platform: NodeJS.Platform
 ): Promise<ToolVersion> {
   const environment = env ?? (await commandEnvironment())
-  const { path, cannotRun } = await findProgram(name, environment, platform)
+  // A program a test names for the tool is not looked up (#463).
+  const named = testProgram(name, ['--version'], environment)
+  const found: FoundProgram = named
+    ? { path: named.command }
+    : await findProgram(name, environment, platform)
+  const { path, cannotRun } = found
   if (!path) {
     const error =
       cannotRun === undefined
@@ -162,7 +168,7 @@ async function toolVersion(
     return { name, path: null, version: null, error }
   }
   try {
-    const { stdout } = await runWithEnvironment(path, ['--version'], environment, {
+    const { stdout } = await runWithEnvironment(path, named?.args ?? ['--version'], environment, {
       timeoutMs: 10_000
     })
     const version = parseVersion(stdout)

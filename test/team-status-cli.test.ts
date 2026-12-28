@@ -83,7 +83,8 @@ function snapshot(folder: string): Record<string, string> {
   )
 }
 
-describe('hecaton-status, built', () => {
+// Runs the command as a brief gives it, through /bin/sh with a POSIX PATH.
+describe.skipIf(process.platform === 'win32')('hecaton-status, built', () => {
   it('prints the team, and changes nothing in the file or its folder', async () => {
     const folder = teamFolder('pair-7')
     const file = join(folder, 'status.json')

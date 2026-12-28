@@ -1,7 +1,7 @@
 // Runs the built report command and reads back what it wrote.
 
 import { execFile } from 'node:child_process'
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -9,6 +9,7 @@ import { reportCommandLine } from '../src/main/events/command'
 import { parseEventLog } from '../src/main/events/log'
 import { buildCommands } from './helpers/cli'
 import { tempFolder } from './helpers/git'
+import { expectMode } from './helpers/modes'
 
 const exec = promisify(execFile)
 let out: { path: string; cleanup(): void }
@@ -64,7 +65,7 @@ describe('hecaton-report, built', () => {
       ['pr-opened', null],
       ['needs-you', null]
     ])
-    expect(statSync(log).mode & 0o777).toBe(0o600)
+    expectMode(log, 0o600)
   })
 
   it('exits non-zero with what to fix, and writes nothing', async () => {
@@ -100,18 +101,22 @@ describe('hecaton-report, built', () => {
     expect(new Set(questions)).toEqual(new Set(Array.from({ length: 30 }, (_, n) => question(n))))
   })
 
-  it('works as the command line a brief gives, through a shell', async () => {
-    const log = join(logs.path, 'folder with space', 'team.jsonl')
-    await exec('mkdir', ['-p', join(logs.path, 'folder with space')])
-    const command = reportCommandLine(
-      { kind: 'node', script },
-      { log, agent: 'worker-1', role: 'worker', token: TOKEN }
-    )
-    await exec('/bin/sh', ['-c', `${command} checks`], {
-      env: { ...process.env, PATH: `${resolve(process.execPath, '..')}:/usr/bin:/bin` }
-    })
-    expect(parseEventLog(readFileSync(log, 'utf8'), agents).events).toMatchObject([
-      { kind: 'agent', line: { type: 'checks' }, rejected: null }
-    ])
-  })
+  // Through /bin/sh with a POSIX PATH.
+  it.skipIf(process.platform === 'win32')(
+    'works as the command line a brief gives, through a shell',
+    async () => {
+      const log = join(logs.path, 'folder with space', 'team.jsonl')
+      await exec('mkdir', ['-p', join(logs.path, 'folder with space')])
+      const command = reportCommandLine(
+        { kind: 'node', script },
+        { log, agent: 'worker-1', role: 'worker', token: TOKEN }
+      )
+      await exec('/bin/sh', ['-c', `${command} checks`], {
+        env: { ...process.env, PATH: `${resolve(process.execPath, '..')}:/usr/bin:/bin` }
+      })
+      expect(parseEventLog(readFileSync(log, 'utf8'), agents).events).toMatchObject([
+        { kind: 'agent', line: { type: 'checks' }, rejected: null }
+      ])
+    }
+  )
 })

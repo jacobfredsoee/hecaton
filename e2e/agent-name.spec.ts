@@ -22,9 +22,9 @@ import {
 // an agent of a team. Its role stays on the line under its name.
 
 const SLOW = { timeout: 20_000 }
-const ALLOWED = /^Bash\(node \S*\/out\/cli\/chat-name\.cjs \*\)$/
+const ALLOWED = /^Bash\(node \S*[\\/]out[\\/]cli[\\/]chat-name\.cjs'? \*\)$/
 const COMMAND =
-  /^node \S*\/out\/cli\/chat-name\.cjs --file '?\S*\/chat-names\/([0-9a-f]{32})\.json'? "<name>"$/m
+  /^node \S*[\\/]out[\\/]cli[\\/]chat-name\.cjs'? --file '?\S*[\\/]chat-names[\\/]([0-9a-f]{32})\.json'? "<name>"$/m
 
 test('an agent from the bar names itself, keeps the name until it is removed, and shows its role under it', async () => {
   // A launch, typing, a stop, a restart from Done and a second launch.

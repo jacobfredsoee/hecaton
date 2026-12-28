@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createRepo, git, tempFolder } from '../../../test/helpers/git'
 import { discoverRepos, mapLimit } from './discovery'
@@ -23,7 +23,7 @@ describe('discoverRepos', () => {
       repos: [
         {
           path: base.path,
-          folder: base.path.split('/').at(-1),
+          folder: basename(base.path),
           owner: 'fredsoe-io',
           name: 'memini',
           defaultBranch: 'main'

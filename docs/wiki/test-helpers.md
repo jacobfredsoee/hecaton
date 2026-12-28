@@ -26,7 +26,10 @@ on [[fake-gh-helpers]].
 - `test/helpers/`: what more than one test file uses, one file per kind:
   - `fakes.ts`: the fake programs in `test/fakes/` ([[testing]]).
     `FAKES_BIN`, `FAKE_LOGIN_SHELL`, `createFakeScenario` (a scenario folder
-    that says what the fake `claude` and `gh` answer), `createFakeShell`,
+    that says what the fake `claude` and `gh` answer, and an `env` that puts
+    the fakes first on the `PATH`, and on Windows names them as test
+    programs), `fakeProgramsEnv()`, the variables that name Node with each
+    fake's script ([[checks-on-windows]]), `createFakeShell`,
     `isRunning`, and two free functions: `jsonLines(file)`, the one reader
     of the fakes' JSON Lines files, and `flagValue(args, flag)`, the value
     after a flag in a call's arguments. The `FakeScenario` it returns
@@ -36,6 +39,8 @@ on [[fake-gh-helpers]].
     a command under the scenario's environment with `run`, and reads what
     they hold and did with `rules`, `calls`, `starts`, `typed`, `briefs`,
     `sessions` and `caffeinates`.
+  - `modes.ts`: `expectMode(path, mode)`, a file's permission bits, which
+    checks nothing on Windows ([[checks-on-windows]]).
   - `fake-forge.ts`: `FakeForge`, an in-memory `Forge`.
   - `fake-runner.ts`: `FakeSessionRunner`, an in-memory `SessionRunner`,
     whose `start` throws `WorkspaceNotTrustedError` for a folder in its
@@ -193,6 +198,11 @@ on [[fake-gh-helpers]].
 
 ## Known debt
 
+- 2026-12-28 (#568): `e2e/answer.spec.ts` checks a mode with an inline
+  guard, `if (process.platform !== 'win32')`, a second copy of
+  `expectMode` in `test/helpers/modes.ts`, which a spec cannot use since it
+  calls Vitest's `expect`. A third copy in a spec would call for a
+  Playwright twin of `expectMode`.
 - 2026-12-19 (#484): in `src/main/roles/bar-brief.test.ts` the import of
   `../../../test/helpers/roles` sits between the `./bar-brief` and
   `./format` imports, not with the other imports from outside the folder.

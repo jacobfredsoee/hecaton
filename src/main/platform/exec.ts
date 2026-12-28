@@ -7,6 +7,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { commandEnvironment } from './environment'
+import { testProgram } from './test-programs'
 import { errorMessage } from '../../shared/errors'
 
 export interface RunOptions {
@@ -99,7 +100,9 @@ export function runWithEnvironment(
   return new Promise((resolve, reject) => {
     let child: ChildProcess
     try {
-      child = spawn(command, args, {
+      // A test may name the program to start for this command (#463).
+      const program = testProgram(command, args, env) ?? { command, args }
+      child = spawn(program.command, program.args, {
         cwd: options.cwd,
         env,
         shell: false,

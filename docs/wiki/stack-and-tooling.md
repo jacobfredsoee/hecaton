@@ -27,6 +27,8 @@ running. It is MIT licensed.
   `.editorconfig`: lint and format. For `src/renderer/`, ESLint has
   `eslint-plugin-react-hooks` 7 with its recommended rules, which include
   the React Compiler's (see Gotchas).
+- `.gitattributes`: every text file LF on every system, images binary, so
+  the checks pass on a Windows PC too ([[checks-on-windows]]).
 - `electron.vite.config.ts`: the build of the main process, the preload
   script and the window, with the Content Security Policy ([[security]]) and
   the version.

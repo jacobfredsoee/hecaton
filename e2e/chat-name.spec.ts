@@ -43,10 +43,10 @@ test('a new chat names itself after your first request, and a name from Rename w
     expect(start).toContain('--append-system-prompt-file')
     expect(start?.slice(-2)).toEqual([
       '--allowed-tools',
-      expect.stringMatching(/^Bash\(node \S*\/out\/cli\/chat-name\.cjs \*\)$/)
+      expect.stringMatching(/^Bash\(node \S*[\\/]out[\\/]cli[\\/]chat-name\.cjs'? \*\)$/)
     ])
     expect(scenario.briefs()[session?.name ?? '']).toMatch(
-      /^node \S*\/out\/cli\/chat-name\.cjs --file '?\S*\/chat-names\/[0-9a-f]{32}\.json'? "<name>"$/m
+      /^node \S*[\\/]out[\\/]cli[\\/]chat-name\.cjs'? --file '?\S*[\\/]chat-names[\\/][0-9a-f]{32}\.json'? "<name>"$/m
     )
 
     // Your first request: the chat names itself, everywhere its name shows.
