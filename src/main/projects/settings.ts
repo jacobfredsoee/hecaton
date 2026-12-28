@@ -1,7 +1,6 @@
 // Checking a project's settings before they are saved. Pure apart from the
 // file check, which is passed in. Messages are shown next to their field.
 
-import { statSync } from 'node:fs'
 import type { Effort } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'
 import {
@@ -10,17 +9,10 @@ import {
   type ProjectSettings,
   type SettingsField
 } from '../../shared/projects'
+import { isFullPath, pathStyle, type PathStyle } from '../platform/full-paths'
+import type { FileCheck } from '../platform/token-file'
 import { ROLE_NAME, SKILL_NAME } from '../roles/format'
 import { checkWikiFolder } from '../roles/wiki'
-
-/** What is known about the token file, without reading it. */
-export type FileCheck =
-  | { exists: false }
-  | {
-      exists: true
-      isFile: boolean
-      /** Readable by the group or by others. */ sharedRead: boolean
-    }
 
 export type SettingsCheck =
   | { ok: true; settings: ProjectSettings; warnings: Partial<Record<SettingsField, string>> }
@@ -38,17 +30,25 @@ const MAX_LABELS = 50
 const MAX_LABEL_LENGTH = 50
 const MAX_MORE_SKILLS = 20
 
+// What a full path looks like, by how the system writes its paths (#460).
+const FULL_TOKEN_FILE: Record<PathStyle, string> = {
+  posix: 'Enter the full path of the token file, starting with /.',
+  windows: 'Enter the full path of the token file, such as C:\\Users\\you\\token'
+}
+
 /**
  * Checks settings as the window sent them. `lockedRoles` holds the roles whose
  * switch cannot be changed, each with the reason (#195): switching one of them
  * off is refused. `ownSkills` holds the skills each role's file names (#196):
- * a more skill the role names itself is dropped.
+ * a more skill the role names itself is dropped. `platform` tells what a full
+ * path of the token file looks like (#460).
  */
 export function checkSettings(
   input: ProjectSettings,
   checkFile: (path: string) => FileCheck,
   lockedRoles: ReadonlyMap<string, string> = new Map(),
-  ownSkills: ReadonlyMap<string, readonly string[]> = new Map()
+  ownSkills: ReadonlyMap<string, readonly string[]> = new Map(),
+  platform: NodeJS.Platform = process.platform
 ): SettingsCheck {
   const errors: Partial<Record<SettingsField, string>> = {}
   const warnings: Partial<Record<SettingsField, string>> = {}
@@ -77,8 +77,8 @@ export function checkSettings(
   if (account && !tokenFile) errors.reviewTokenFile = 'A review account needs a token file.'
   if (tokenFile && !account) errors.reviewAccount = 'A token file needs a review account.'
   if (tokenFile && !errors.reviewTokenFile) {
-    if (!tokenFile.startsWith('/')) {
-      errors.reviewTokenFile = 'Enter the full path of the token file, starting with /.'
+    if (!isFullPath(tokenFile, platform)) {
+      errors.reviewTokenFile = FULL_TOKEN_FILE[pathStyle(platform)]
     } else {
       const file = checkFile(tokenFile)
       if (!file.exists) errors.reviewTokenFile = 'There is no file at this path.'
@@ -221,14 +221,4 @@ function checkMoreSkills(raw: readonly string[], own: readonly string[]): string
     if (!names.includes(name) && !own.includes(name)) names.push(name)
   }
   return names.length > MAX_MORE_SKILLS ? `At most ${MAX_MORE_SKILLS} more skills per role.` : names
-}
-
-/** Checks the token file with stat only. Its contents are never read. */
-export function checkTokenFile(path: string): FileCheck {
-  try {
-    const stats = statSync(path)
-    return { exists: true, isFile: stats.isFile(), sharedRead: (stats.mode & 0o044) !== 0 }
-  } catch {
-    return { exists: false }
-  }
 }

@@ -1,7 +1,7 @@
 ---
 title: Glossary
 summary: The project's words, one term for one thing.
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 The project's words. Use these terms in the pages, and add a term here when a
@@ -12,6 +12,8 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Project | A base folder you added to the app. Projects are isolated: they share nothing but the role library (decision 41). Each sees only its own project roles. |
 | Repo | A git repository in a project: the base folder itself, or a direct child folder. |
 | Data folder | Where the app keeps everything it stores: `~/Library/Application Support/Hecaton/` on macOS, or `Hecaton Dev/` beside it for a run from the source folder. See [[data-on-disk]]. |
+| Full path | A path from the top of its system, not from a folder: one that starts with `/` on macOS and Linux, and with a drive, such as `C:\` or `C:/`, on Windows. Code and some messages say "absolute". `isFullPath` tells one, given the platform. See [[full-paths]]. |
+| POSIX form | How Claude Code's permission rules write a path: as it is on macOS and Linux, and on Windows with the drive as the first folder, `C:\Users\alice` as `/c/Users/alice`. `posixPath` writes it. See [[full-paths]]. |
 | Data file | A JSON file in the data folder that a store of the app keeps for itself, such as `projects.json`: read through its schema with `readJsonOrSetAside` and written whole with `jsonFileWriter`. Which files they are is on [[data-on-disk]]. |
 | Issue key | `owner/repo#number`. Unique across a project's repos. |
 | Issue list | The open issues of every repo in a project, in five groups: Running, Queued, Ready, Blocked and Has open PR. See [[issue-list]]. |

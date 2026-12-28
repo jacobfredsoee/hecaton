@@ -1,7 +1,7 @@
 ---
 title: Agent commands
 summary: The commands an agent or a chat runs, and the edit guard Claude Code runs for a team's agent, where the rules of a request are, and the opening, the flag reader and the append to the team's log they share in src/cli/command.ts.
-updated: 2026-12-23
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -178,6 +178,13 @@ for a refusal, its line.
 
 ## Known debt
 
+- 2026-12-28 (#562): `checkIdentity` in `src/cli/report-args.ts`, which the
+  report and request commands share, takes a `--log` only if it starts with
+  `/`, so both refuse every Windows log path, and no team gets past its first
+  report there. Filed as #563, which also asks whether the edit guard's
+  `resolvedPath` in `src/cli/guard-decision.ts`, which splits a path on `/`,
+  holds on Windows. The commands do not import `platform/`, so they cannot
+  call `isFullPath` ([[full-paths]]).
 - 2026-12-22 (#526): the header comment of `src/cli/command.ts` calls the
   file the opening every command shares, and lists the usage, a mistake of
   shape and the folder. It names neither reading flags, `readFlags` (noted

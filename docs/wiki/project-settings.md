@@ -1,7 +1,7 @@
 ---
 title: Project settings
-summary: Every setting of a project with its default, the settings dialog's Roles part with every built-in role and project role on in a new project, the one-time save of older projects' switches and the taskmaster's choice of models and effort, its Merge gates part, keeping agents in their checkout, auto queue and the labels it leaves alone, the one-time rename of `needs:jacob` to `needs:human` in saved labels, and the wiki folder.
-updated: 2026-12-27
+summary: Every setting of a project with its default, the Review token file's check on each system, the settings dialog's Roles part with every built-in role and project role on in a new project, the one-time save of older projects' switches and the taskmaster's choice of models and effort, its Merge gates part, keeping agents in their checkout, auto queue and the labels it leaves alone, the one-time rename of `needs:jacob` to `needs:human` in saved labels, and the wiki folder.
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -18,7 +18,7 @@ reconciler's next run ([[merge-gates]]).
 | `mergeMethod` | Merge method: `squash`, `merge` or `rebase` | `squash` |
 | `firstPairUsesMainCheckout` | Let the first team use the main checkout | `false` |
 | `keepInCheckout`: whether a team's agents start with the edit guard, which refuses their edits outside the team's checkout (#300, [[edit-guard]]). Counts from an agent's next start | Keep agents in their checkout | `true`, also for a project saved before #300 |
-| `reviewAccount` (GitHub login) and `reviewTokenFile` (full path) | Review account and Review token file, set together | unset |
+| `reviewAccount` (GitHub login) and `reviewTokenFile` (a full path of the system, [[full-paths]]) | Review account and Review token file, set together | unset |
 | `hiddenLabels`: issues with one of these labels are left out of the list | Hidden labels, comma-separated | `[]`: none (#77) |
 | `autoQueue`: whether the app queues every open issue a team can take, also new ones (#430, [[auto-queue]]). Also the switch at the top of the issue list | Auto queue | `false`. A project saved before #430 has it off |
 | `autoQueueLeaveAlone`: the labels whose issues auto queue never queues (#430) | Labels auto queue leaves alone, comma-separated | `idea` and `needs:human` (`DEFAULT_LEAVE_ALONE`, #552), also for a project saved before #430 |
@@ -46,11 +46,15 @@ reconciler's next run ([[merge-gates]]).
   and whose `setAutoQueue` saves the switch on the issue list alone.
 - `src/main/projects/settings.ts`: `checkSettings`, which checks what the
   dialog sends before anything is saved, with `checkLabels`, its one check
-  of a list of labels. `checkSettings` takes `ProjectSettings`, as both
+  of a list of labels, and `FULL_TOKEN_FILE`, the token file's message for
+  each `PathStyle`. `checkSettings` takes `ProjectSettings`, as both
   its callers in `src/main/ipc/handlers.ts` give it: saved settings parsed by
   `settingsSchema`, and the window's parsed by `settingsArg`.
 - `src/main/projects/roles.ts`: `projectRoles`, `roleIsOn`, `roleLock`,
   `roleOnByDefault`, `withSwitchesBefore326`, `barRoles` and `ALWAYS_ON`.
+- `src/main/platform/token-file.ts`: `checkTokenFile` and its result
+  `FileCheck`, the token file's check by stat only, which the handlers of
+  `projects.getSettings` and `projects.updateSettings` pass to `checkSettings`.
 - `src/main/roles/wiki.ts`: `checkWikiFolder` and `wikiFolderOf`.
 - `src/main/roles/model.ts`: `chooseModel`, `chooseEffort` and the skills of
   a brief, from the agent, the project and the role file.
@@ -62,7 +66,8 @@ reconciler's next run ([[merge-gates]]).
 - `src/renderer/src/projects/SettingsDialog.tsx`: the dialog, with
   `InvalidRoles`, the list of files that are not roles, used twice.
 - Tests: `src/main/projects/settings.test.ts`, `roles.test.ts`,
-  `store.test.ts` for the one-time save and the one-time rename, and
+  `store.test.ts` for the one-time save and the one-time rename,
+  `src/main/platform/token-file.test.ts`, and
   `e2e/settings.spec.ts`,
   `e2e/roles-settings.spec.ts`, `e2e/gate-switches.spec.ts`,
   `e2e/more-skills.spec.ts`, `e2e/project-roles.spec.ts`.
@@ -188,6 +193,20 @@ team's agent gives its session the edit guard; off, agents start as they did
 before #300. The setting is read at each start, so a change counts from an
 agent's next start and a running session keeps what it started with. What
 the guard allows and refuses is on [[edit-guard]].
+
+**The Review token file (#460).** `checkSettings` asks for a full path of
+the system it runs on ([[full-paths]]). On macOS and Linux that starts with
+`/`, or the field says "Enter the full path of the token file, starting with
+/.". On Windows it starts with a drive, `C:\Users\you\token` or
+`C:/Users/you/token`, or the field says "Enter the full path of the token
+file, such as C:\Users\you\token". Then `checkTokenFile` looks at the file
+with stat, never reading it: "There is no file at this path." or "This path
+is not a file." On macOS and Linux a file its group or others can read is
+saved with the warning "Other users on this computer can read this file. Run
+chmod 600 on it." On Windows there is no such warning, since every file's
+mode there is `0o666` and `chmod` means nothing: who can read the file is in
+its access lists, which the app does not check. Whether the file is there
+when a reviewer starts is on [[approval]].
 
 **Auto queue (#430).** Under Hidden labels, a switch, **Auto queue**, a
 checkbox with the role `switch`, with "Queues every open issue a team can
@@ -322,6 +341,14 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
   component, which would need `errors` passed in, and folding the per-role
   skills message and the failure line into the helper, as they have their own
   ids and reasons to change.
+- 2026-12-28 (#460): the token file's check moved whole, `checkTokenFile`
+  and `FileCheck`, into `src/main/platform/token-file.ts`, since what a
+  file's mode tells depends on the system. That leaves `checkSettings` pure
+  apart from the check passed in. On Windows the check never says others
+  can read the file. Ruled out: moving only the mode bits and keeping the stat
+  in `settings.ts`; `platform/files.ts`, which is about writing the app's own
+  data files; and checking a Windows file's access lists, which #460 left
+  out.
 
 ## Gotchas
 
@@ -343,6 +370,10 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
 
 ## Known debt
 
+- 2026-12-28 (#562): in `src/main/projects/settings.test.ts`, the block
+  `describe('checkTokenFile')` now holds a test of `checkSettings` with the
+  real file check, on macOS and on Windows, so its name is stale.
+  `checkTokenFile` itself is tested in `src/main/platform/token-file.test.ts`.
 - 2026-12-27 (#555): `replaceNeedsJacobOnce` does not rewrite the issue
   list's label filter, so a `needs:jacob` in a project's `labelFilter` keeps
   the old name ([[label-filter]]). No saved project had one.
