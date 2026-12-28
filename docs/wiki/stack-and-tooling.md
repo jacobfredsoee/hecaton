@@ -1,15 +1,16 @@
 ---
 title: Stack and tooling
-summary: The tools the app is built with, the React Compiler lint rules in the window and the way through them, how the macOS app is packaged and installed, one Hecaton at a time and what a second start hands the open one, how its version, the base in `package.json` plus a count of merges, is worked out from git, and its MIT licence, with `"private": true` kept.
-updated: 2026-12-27
+summary: The tools the app is built with, the React Compiler lint rules in the window and the way through them, one Hecaton at a time and what a second start hands the open one, how its version, the base in `package.json` plus a count of merges, is worked out from git, and its MIT licence, with `"private": true` kept.
+updated: 2026-12-28
 ---
 
 ## What it does
 
 Hecaton is an Electron app in TypeScript (decision 16, see [[decisions]]),
-built with electron-vite and packaged with electron-builder as an app for
-the Mac that builds it. Its version goes up by one on every merge to `main`,
-so you can tell which build you are running. It is MIT licensed.
+built with electron-vite and packaged with electron-builder for the system
+that builds it, a Mac or Windows ([[packaging-and-installing]]). Its version
+goes up by one on every merge to `main`, so you can tell which build you are
+running. It is MIT licensed.
 
 ## Where the code is
 
@@ -31,10 +32,8 @@ so you can tell which build you are running. It is MIT licensed.
   the version.
 - `vite.cli.config.mts`: the build of the agent commands ([[building-agent-commands]]).
 - `vitest.config.mts`, `playwright.config.ts`: the tests ([[testing]]).
-- `electron-builder.yml`: the macOS app. `build/icon.png`: its icon.
-- `scripts/install-mac.sh`: builds the latest `main` and installs it, then
-  the `hecaton` command with `scripts/install-command.sh`
-  ([[hecaton-command]]).
+- `electron-builder.yml`, `scripts/package.mjs` and the install scripts:
+  packaging and installing, on [[packaging-and-installing]].
 - `src/main/index.ts`: the single-instance lock, `requestSingleInstanceLock`,
   and `second-instance`.
 - `scripts/version.mjs`: works out the version. `scripts/version.d.mts`: its
@@ -56,31 +55,10 @@ so you can tell which build you are running. It is MIT licensed.
 | Tests | Vitest for unit and integration, Playwright for end-to-end ([[testing]]) |
 | Lint and format | ESLint, Prettier |
 | Packages | npm with a committed lockfile, Node pinned in `.tool-versions` |
-| Packaging | electron-builder, an app for this Mac, ad hoc signed |
+| Packaging | electron-builder: an app for a Mac, ad hoc signed, or an installer for Windows, not signed ([[packaging-and-installing]]) |
 | Licence | MIT, never published to npm (`"private": true`) |
 | CI | None on GitHub (#158): the worker runs the pre-PR checks in `CLAUDE.md` before every push ([[testing]]) |
 | Git | 2.38 or later, for the trial merge ([[checkout-slots]]) |
-
-**The macOS app.** `npm run package` builds `Hecaton.app` for the Mac's own
-processor into `dist/`: `dist/mac-arm64/` on Apple silicon, `dist/mac/` on
-Intel. It is ad hoc signed, not signed with a developer identity or
-notarised, so it runs on the Mac that built it. Four things are unpacked next
-to the app archive, `app.asar.unpacked`, so they are real files. In
-`src/main/index.ts` one local function, `unpacked(path)`, turns the path of
-the first three into its unpacked form, and leaves a path that is not inside
-the archive as it is, so a run from the source folder reads the checkout's
-own files (#399):
-
-- `out/cli/`, the agent commands. A brief's report command line runs
-  `ELECTRON_RUN_AS_NODE=1 <app>/Contents/MacOS/Hecaton <app>/Contents/Resources/app.asar.unpacked/out/cli/report.cjs`.
-- `resources/roles/`, the built-in roles, read and watched as files.
-- `resources/skills/`, the skills that ship with the app. A session with a
-  role gets
-  `--plugin-dir <app>/Contents/Resources/app.asar.unpacked/resources/skills`
-  ([[claude-code-plugins]], #202). A run from the source folder gets the
-  checkout's own `resources/skills/`.
-- `node-pty`, whose `spawn-helper` must be a real executable. Its prebuilt
-  binaries work in Electron as they are, so nothing is rebuilt.
 
 **One Hecaton at a time.** `app.requestSingleInstanceLock` in
 `src/main/index.ts` takes a lock per data folder, so a run from source, on
@@ -92,16 +70,6 @@ the folder it ran in, or nothing, and quits. It returns at
 or a window, so it touches no project. The open app gets the data in
 `second-instance`, brings its window to the front with `bringForward`, and
 opens the folder ([[hecaton-command]]).
-
-**Installing.** The README says how to install the app. `scripts/install-mac.sh`
-does it in one step: it builds a detached `origin/main` in a full clone of
-its own, in `~/Library/Caches/hecaton-build`, and swaps the app into
-`/Applications`, closing Hecaton for the swap if it is open and opening it
-again afterwards. Its sessions keep running. It does nothing when that commit
-is already installed. After an install, and when it was installed already, it
-installs the `hecaton` command in `~/.local/bin` ([[hecaton-command]]);
-`HECATON_BIN_DIR` moves it for a try, as `HECATON_INSTALL_DIR` and
-`HECATON_BUILD_DIR` move the app and the build copy.
 
 **The version (#142)** is the base in `package.json` with a count added to
 its last number. The base is `1.1.0` since #336, so `main` builds as
@@ -134,10 +102,11 @@ build tooling, never in the app, so it runs `git` itself, with an argument
 array. `electron.vite.config.ts` gives the version to the main process as the
 build constant `__APP_VERSION__`, which `app.getInfo` returns instead of
 `app.getVersion()`, so a run from source and the end-to-end tests have it
-too. `npm run package` passes it to electron-builder
-(`-c.extraMetadata.version=...`), so the installed app's version in Finder,
-in `Info.plist` (`CFBundleShortVersionString`) and from `app.getVersion()` is
-the same number.
+too. `npm run package` passes it to electron-builder through
+`scripts/package.mjs` (`-c.extraMetadata.version=...`,
+[[packaging-and-installing]]), so the installed app's version in Finder, in
+`Info.plist` (`CFBundleShortVersionString`), in the Windows installer's name
+and from `app.getVersion()` is the same number.
 
 **The licence (#549)** is MIT, in three places: `LICENSE` holds the MIT text
 with the line `Copyright (c) 2026 Jacob Fredsøe`, `package.json` says
@@ -192,9 +161,6 @@ on npm.
     is a `setState` in an observer's callback, such as a `ResizeObserver`'s.
   - A `setState` in an effect with no dependencies gets the
     `react-hooks/exhaustive-deps` warning, which does not fail the lint.
-- `scripts/install-mac.sh` builds `origin/main` in its own clone, so it
-  never builds what you have in a checkout, and the installed app gets a
-  clean number, not `-dev`.
 - A shallow checkout, as CI makes, has no history to count, so its build is
   the base with `-dev`, such as `1.1.0-dev`, whatever `main` is.
 - The comments in `scripts/version.mjs` keep `1.0.0` as their worked

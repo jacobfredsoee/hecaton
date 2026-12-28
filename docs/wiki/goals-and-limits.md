@@ -1,7 +1,7 @@
 ---
 title: Goals and limits
 summary: What Hecaton is for, and the limits of its first version.
-updated: 2026-12-17
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -39,8 +39,10 @@ The limits of the first version, and how each keeps a later goal open:
 
 - **One computer, one person.** No accounts, and no network access to the
   app: it opens no port (decision 15, see [[decisions]]).
-- **macOS first.** Windows and WSL are a later goal, so code for one
-  operating system stays in `src/main/platform/`.
+- **macOS first.** Windows comes next (#306): the app is packaged and
+  installed there since #462 ([[packaging-and-installing]]), and the
+  Windows hand check is #464. WSL is a later goal. Code for one operating
+  system stays in `src/main/platform/`.
 - **GitHub only**, reached through the `gh` command. Other forges are a later
   goal, so forge access stays behind the one `Forge` interface.
 - **One issue is one repo and one pull request** (decision 3). A worker that
