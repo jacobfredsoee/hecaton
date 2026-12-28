@@ -20,7 +20,9 @@ or run.
   `resolveLoginEnvironment`, `startResolvingEnvironment`, `commandEnvironment`
   and `environmentStatus`; `fallbackFolders` and `withFallbackPath`; and
   `pathFolders` and `environmentVariable`, which read the path and any other
-  variable in any letter case on Windows.
+  variable in any letter case on Windows. `withFallbackPath` and
+  `pathFolders` join and split the path with `pathDelimiter` from
+  `src/main/platform/full-paths.ts` ([[full-paths]]).
 - `src/main/platform/tools.ts`: finding a program. `which`, `findProgram`
   with its `FoundProgram`, `programNames`, `isPathCommand`, `DEFAULT_PATHEXT`
   and `RUNNABLE_ON_WINDOWS`; and `versions`, each tool with its version, with
@@ -94,8 +96,8 @@ fakes are Node scripts that no lookup finds ([[checks-on-windows]]).
 
 **Finding a program.** `findProgram(name, env, platform)` goes through the
 folders on the path (`pathFolders`), skips one that is not a full path
-([[full-paths]]), and in each tries the names `programNames` gives, in their
-order:
+(`isFullPath`, [[full-paths]]), and in each tries the names `programNames`
+gives, in their order:
 
 - **macOS:** the name alone. A file counts when it is a file and has `X_OK`,
   that it can be run.
@@ -148,11 +150,11 @@ the top of the agents pane ([[agents-pane]]):
   arguments such as issue titles would reach.
 - 2026-12-28 (#459): the platform is a parameter of `which`, `findProgram`,
   `versions`, `withFallbackPath` and `fallbackFolders`, as it was of
-  `resolveLoginEnvironment`. The platform decides the rules: the delimiter,
-  `PATHEXT`, letter case, what may run and `win32.isAbsolute`. Files are
-  joined and read with the host's `node:path`, which is `path.win32` on a real
-  PC. So the Windows rules are unit tested on the Mac against real temporary
-  folders.
+  `resolveLoginEnvironment`. The platform decides the rules: the delimiter
+  and which folder is full ([[full-paths]]), `PATHEXT`, letter case and what
+  may run. Files are joined and read with the host's `node:path`, which is
+  `path.win32` on a real PC. So the Windows rules are unit tested on the Mac
+  against real temporary folders.
 - 2026-12-28 (#459): a Windows folder is read once with `readdir`, and the
   program comes back as its own file spells it (`GH.EXE`). Ruled out: `stat`
   on each candidate name, since the name that gives back depends on whether
@@ -170,6 +172,9 @@ the top of the agents pane ([[agents-pane]]):
 - Read a variable of the command environment with `environmentVariable`, and
   the path with `pathFolders`, not with `env['NAME']`: on Windows the name
   may be spelled in any letter case. Only `PATH` is made one spelling.
+- A platform's path rules, its delimiter and which folder is full, are
+  picked only in `full-paths.ts` ([[full-paths]], #565). A test of `'win32'`
+  here decides how Windows finds and runs a program, never how it writes a path.
 - The agents run on a Mac. Only the unit tests check the Windows rules, with
   `platform: 'win32'`. Nothing has run them on a real Windows PC yet: that is
   the hand check of #464.
@@ -189,12 +194,6 @@ the top of the agents pane ([[agents-pane]]):
   same if `PATHEXT` were read only in upper case, since the default
   `PATHEXT` also holds `.EXE`. A `PathExt` without `.EXE`, or with `.EXE`
   before `.COM` and both files there, would test it.
-- 2026-12-28 (#561): three places choose the path rules by platform, since
-  #459 and #460 were built side by side: `findProgram` in `tools.ts` (`win32`
-  or `posix` for `isAbsolute`), `pathDelimiter` in `environment.ts`, and
-  `pathStyle` with `isFullPath` in `full-paths.ts` ([[full-paths]]).
-  `findProgram`'s test of a folder is `isFullPath(folder, platform)`, and
-  `pathDelimiter` could pick by `pathStyle`.
 - 2026-12-28 (#561): on Windows a name given with its extension, such as
   `which('claude.exe')`, is not found, since the names tried are
   `claude.exe.COM` and so on. Windows' own lookup would take the name as it
