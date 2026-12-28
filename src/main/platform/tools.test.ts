@@ -1,15 +1,17 @@
 import { chmodSync, writeFileSync } from 'node:fs'
-import { delimiter, dirname, join } from 'node:path'
+import { delimiter, dirname, join, relative } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createFakeScenario, FAKES_BIN, type FakeScenario } from '../../../test/helpers/fakes'
 import { tempFolder } from '../../../test/helpers/git'
-import { parseVersion, versions, which } from './tools'
+import { findProgram, isPathCommand, parseVersion, programNames, versions, which } from './tools'
 
 let scenario: FakeScenario | undefined
 let folder: ReturnType<typeof tempFolder> | undefined
+const windowsFolders: ReturnType<typeof tempFolder>[] = []
 afterEach(() => {
   scenario?.cleanup()
   folder?.cleanup()
+  while (windowsFolders.length) windowsFolders.pop()?.cleanup()
 })
 
 /** A folder with small scripts, and an environment whose PATH is the fakes, it and node only. */
@@ -27,6 +29,20 @@ function binFolder(scripts: Record<string, string>): NodeJS.ProcessEnv {
   }
 }
 
+/**
+ * Folders holding empty files of the given names, as on Windows: no execute
+ * permission, and a path variable with `;` between the folders.
+ */
+function windowsPath(...folderFiles: string[][]): { folders: string[]; path: string } {
+  const folders = folderFiles.map((files) => {
+    const created = tempFolder('hecaton-win-')
+    windowsFolders.push(created)
+    for (const file of files) writeFileSync(join(created.path, file), '')
+    return created.path
+  })
+  return { folders, path: folders.join(';') }
+}
+
 describe('which', () => {
   it('finds the first executable on the PATH', async () => {
     const env = binFolder({ git: 'exit 0' })
@@ -40,6 +56,96 @@ describe('which', () => {
       expect(await which(name, binFolder({}))).toBeNull()
     }
   )
+})
+
+describe('which on Windows', () => {
+  it.each(['PATH', 'Path'])('finds claude.exe on a path variable named %s', async (variable) => {
+    const { folders, path } = windowsPath(['claude.txt'], ['claude.exe'])
+    expect(await which('claude', { [variable]: path }, 'win32')).toBe(
+      join(folders[1] ?? '', 'claude.exe')
+    )
+  })
+
+  it('finds a program in any letter case, by the name its file has', async () => {
+    const { folders, path } = windowsPath(['GH.EXE'])
+    expect(await which('gh', { Path: path, PathExt: '.com;.exe' }, 'win32')).toBe(
+      join(folders[0] ?? '', 'GH.EXE')
+    )
+  })
+
+  it('tries the extensions in the order of PATHEXT', async () => {
+    const { folders, path } = windowsPath(['git.exe', 'git.com'])
+    expect(await which('git', { Path: path }, 'win32')).toBe(join(folders[0] ?? '', 'git.com'))
+    expect(await which('git', { Path: path, PATHEXT: '.EXE;.COM' }, 'win32')).toBe(
+      join(folders[0] ?? '', 'git.exe')
+    )
+  })
+
+  it.each(['claude.cmd', 'claude.bat'])(
+    'does not take a program found only as %s, and says which file it found',
+    async (file) => {
+      const { path } = windowsPath([file])
+      expect(await which('claude', { Path: path }, 'win32')).toBeNull()
+      expect(await findProgram('claude', { Path: path }, 'win32')).toEqual({
+        path: null,
+        cannotRun: file
+      })
+    }
+  )
+
+  it('takes a claude.exe later on the path over a claude.cmd before it', async () => {
+    const { folders, path } = windowsPath(['claude.cmd'], ['claude.exe'])
+    expect(await findProgram('claude', { Path: path }, 'win32')).toEqual({
+      path: join(folders[1] ?? '', 'claude.exe')
+    })
+  })
+
+  it('skips a folder on the path that is not absolute', async () => {
+    const { folders } = windowsPath(['claude.exe'], ['claude.exe'])
+    const [skipped = '', taken = ''] = folders
+    const path = [relative(process.cwd(), skipped), taken].join(';')
+    expect(await which('claude', { Path: path }, 'win32')).toBe(join(taken, 'claude.exe'))
+  })
+
+  it.each(['C:\\Users\\someone\\.local\\bin\\claude.exe', '..\\claude', ''])(
+    'returns null for %j',
+    async (name) => {
+      const { path } = windowsPath(['claude.exe'])
+      expect(await which(name, { Path: path }, 'win32')).toBeNull()
+    }
+  )
+})
+
+describe('programNames', () => {
+  it("tries each of Windows' default extensions when PATHEXT is not set", () => {
+    expect(programNames('claude', undefined, 'win32')).toEqual([
+      'claude.COM',
+      'claude.EXE',
+      'claude.BAT',
+      'claude.CMD'
+    ])
+  })
+
+  it('tries the extensions of PATHEXT in its order', () => {
+    expect(programNames('gh', '.exe;;.cmd', 'win32')).toEqual(['gh.exe', 'gh.cmd'])
+  })
+
+  it('tries the name alone on macOS', () => {
+    expect(programNames('git', '.EXE', 'darwin')).toEqual(['git'])
+  })
+})
+
+describe('isPathCommand', () => {
+  it.each([
+    ['claude', false],
+    ['claude.exe', false],
+    ['./claude', true],
+    ['/usr/local/bin/claude', true],
+    ['C:\\Users\\someone\\.local\\bin\\claude.exe', true],
+    ['..\\bin\\claude.exe', true]
+  ])('says %j is a path: %j', (command, expected) => {
+    expect(isPathCommand(command)).toBe(expected)
+  })
 })
 
 describe('versions', () => {
@@ -79,8 +185,25 @@ describe('versions', () => {
       name: 'git',
       path: null,
       version: null,
-      error: 'git is not installed or not on the PATH'
+      error: 'git is not installed or not on the PATH.'
     })
+  })
+
+  it('says how to install a tool found on Windows only as a .cmd or .bat', async () => {
+    const { path } = windowsPath(['claude.cmd', 'gh.bat'])
+    const [claude, gh, git] = await versions({ Path: path }, 'win32')
+
+    expect(claude).toEqual({
+      name: 'claude',
+      path: null,
+      version: null,
+      error:
+        'claude is installed as claude.cmd, which Hecaton cannot run. Install Claude Code with the native installer.'
+    })
+    expect(gh?.error).toBe(
+      'gh is installed as gh.bat, which Hecaton cannot run. Install GitHub CLI with its installer for Windows.'
+    )
+    expect(git?.error).toBe('git is not installed or not on the PATH.')
   })
 })
 

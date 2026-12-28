@@ -49,8 +49,9 @@ four callers, which pass it on ([[architecture]]). The app passes nothing and
 gets the system it runs on. A test on the Mac passes `'win32'` and checks the
 Windows rule with no Windows PC.
 
-**The style, not the system.** `pathStyle` is the one test of `'win32'` for
-paths. A caller that words something by the system picks by the style:
+**The style, not the system.** `pathStyle` is meant to be the one test of
+`'win32'` for paths. `findProgram` and `pathDelimiter`, written beside it
+(#459), test it too ([[finding-programs]]). A caller that words something by the system picks by the style:
 `checkSettings` takes the token file's message from `FULL_TOKEN_FILE`, a
 record keyed by `PathStyle`.
 
@@ -100,9 +101,11 @@ an absolute folder".
   a temporary folder of the Mac passes as a Windows full path in a test, as
   in the `win32` case of the token file warning in `settings.test.ts`.
 - The other `isAbsolute` calls in the main process, in
-  `projects/open-folder.ts`, `sessions/claude.ts` and `platform/tools.ts`, ask the standard library about
-  the system they run on, which is right there. They are not copies of
-  `isFullPath`, which is for a check that a test runs for another system.
+  `projects/open-folder.ts` and `sessions/claude.ts`, ask the standard
+  library about the system they run on, which is right there. They are not
+  copies of `isFullPath`, which is for a check that a test runs for another
+  system. The one in `findProgram` in `platform/tools.ts` is given the
+  platform, and is a copy (#459, [[finding-programs]]).
 - That a rule matches a Windows path in POSIX form comes from Claude Code's
   docs, not from a hand check ([[claude-code-permissions]]). So does that
   git prints `C:/...` for the git dir on Windows ([[checkout-slots]]). The

@@ -161,16 +161,20 @@ typed contract.
 - **Only `platform` spawns a process.** ESLint enforces it. Commands go
   through `run` in `src/main/platform/exec.ts`, which gives them empty
   standard input, terminals through `pty.ts`
-  and `caffeinate` through `keep-awake.ts`, all with the environment of your
-  login shell, which an app started from the Dock would not have otherwise.
+  and `caffeinate` through `keep-awake.ts`, all with the command environment:
+  on macOS that of your login shell, which an app started from the Dock would
+  not have otherwise, and on Windows, which has none, the app's own with one
+  `PATH` and the Windows tool folders in front ([[finding-programs]]).
 - **Only `platform` tests for an OS.** No code outside `src/main/platform/`
   compares the platform with `'win32'` or `'darwin'`. A function there whose
   answer depends on the system is given the platform, which defaults to
   `process.platform`: as its last parameter, `platform: NodeJS.Platform =
-  process.platform`, in `hasAppMenu`, `keepAwakeSupported` and `isFullPath`,
-  or in its options, in `resolveLoginEnvironment`. A caller outside passes it
-  on with the same default. So a test on the Mac passes `'win32'` and checks
-  the Windows rule, and the app gets the system it runs on ([[full-paths]]).
+  process.platform`, in `hasAppMenu`, `keepAwakeSupported`, `isFullPath`,
+  `which`, `findProgram`, `versions`, `fallbackFolders` and
+  `withFallbackPath`, or in its options, in `resolveLoginEnvironment`. A
+  caller outside passes it on with the same default. So a test on the Mac
+  passes `'win32'` and checks the Windows rule, and the app gets the system
+  it runs on ([[full-paths]], [[finding-programs]]).
 - **One failure type for a command.** `run` rejects with a `CommandError`
   whose `kind` says how it failed, and a command that is missing or could not
   start is worded in one place, with `firstLine` for the output in a message

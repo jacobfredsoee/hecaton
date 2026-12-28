@@ -197,6 +197,14 @@ a session. A setting your shell profile adds, such as
 the Dock. `CLAUDE_EFFORT` is left alone: every session sets its own (#99,
 [[claude-code-models-and-effort]]).
 
+Apart from the markers, it is the command environment
+([[finding-programs]]): your login shell's on macOS, and on Windows, which has
+none, the app's own, with one `PATH` and the folders of Claude Code's native
+installer, GitHub CLI and Git for Windows in front. `claude` is looked up on
+that `PATH`. On Windows that is `claude.exe`: an npm `claude.cmd` cannot start
+without a shell, so the environment check says how to install Claude Code
+with the native installer instead.
+
 ## Decisions
 
 - 2026-12-12 (#84): the markers are matched by name (`isSessionMarker`),
