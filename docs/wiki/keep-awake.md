@@ -1,16 +1,17 @@
 ---
 title: Keep awake
-summary: How the keep-awake toggle keeps the Mac from sleeping with `caffeinate`, how it is drawn in the agent bar, its name and tooltip, and how it is kept across a restart.
-updated: 2026-12-18
+summary: How the keep-awake toggle keeps the computer from sleeping, with `caffeinate` on a Mac and Electron's power save blocker on a Windows PC, how it is drawn in the agent bar, its name and tooltip, and how it is kept across a restart.
+updated: 2026-12-28
 ---
 
 ## What it does
 
-The keep-awake toggle (#114) keeps the Mac from going to sleep while it is
-idle, so agents keep working while you are away. On, the app runs
-`caffeinate`; off, it stops it. It is one toggle for the whole app, not one
-per project, and it is on again after a restart if it was on when the app
-quit. It works on macOS only: elsewhere the toggle is hidden and nothing
+The keep-awake toggle (#114) keeps the computer from going to sleep while it
+is idle, so agents keep working while you are away. On a Mac the app runs
+`caffeinate`; on a Windows PC it holds Electron's power save blocker (#461).
+Off, it stops either. It is one toggle for the whole app, not one per
+project, and it is on again after a restart if it was on when the app quit.
+It works on macOS and Windows: elsewhere the toggle is hidden and nothing
 starts.
 
 The toggle is a coffee cup at the right end of the agent bar
@@ -19,33 +20,48 @@ is enabled whether or not a project is selected, and off by default.
 
 ## Where the code is
 
-- `src/main/platform/keep-awake.ts`: `caffeinateStarter` finds `caffeinate`
-  on the command `PATH` and starts it with `caffeinateArgs(pid)`, an argument
-  array; `startAwakeProcess` runs it with no input or output;
-  `keepAwakeSupported` is true on macOS only. Other systems can come later
-  behind the same `AwakeStarter`.
+- `src/main/platform/keep-awake.ts`. The first three are given the platform,
+  which defaults to `process.platform`:
+  - `keepAwakeSupported`: true on macOS and Windows.
+  - `keepAwakeComputer`: what the toggle calls the computer, `pc` on Windows
+    and `mac` everywhere else.
+  - `keepAwakeStarter(platform, blocker)`: the one `AwakeStarter` the
+    service gets. On Windows it is the private `powerSaveBlockerStarter`, and
+    everywhere else `caffeinateStarter`. `blocker` is a `PowerSaveBlocker`,
+    just Electron's `start` and `stop`, and defaults to Electron's
+    `powerSaveBlocker`, so a test passes a fake.
+  - `caffeinateStarter` finds `caffeinate` on the command `PATH` and starts
+    it with `caffeinateArgs(pid)`, an argument array, and
+    `startAwakeProcess` runs it with no input or output.
+  - `AwakeProcess` is what either starter gives back: caffeinate's process,
+    or the app's own, which holds the power save blocker.
 - `src/main/keep-awake/service.ts`: `KeepAwakeService` holds the state, reads
   and writes `keep-awake.json`, and decides at start with the pure
   `startsOnLaunch`.
 - `src/shared/keep-awake.ts`: `KeepAwakeView`, what the window draws:
-  `supported`, `on` and `problem`; `KEEP_AWAKE_NAMES`, `keepAwakeTooltip`,
-  and the cup, `KEEP_AWAKE_EMBLEMS`, `KEEP_AWAKE_CUP_PAINT` and `STEAM`.
+  `supported`, `computer`, `on` and `problem`; `KeepAwakeComputer`, `mac` or
+  `pc`, and `KEEP_AWAKE_COMPUTER_NAMES`, "Mac" or "PC" in the text;
+  `KEEP_AWAKE_NAMES`, `keepAwakeTooltip`, and the cup,
+  `KEEP_AWAKE_EMBLEMS`, `KEEP_AWAKE_CUP_PAINT` and `STEAM`.
 - `src/renderer/src/keep-awake/`: `KeepAwakeToggle` and `KeepAwakeButton`,
   drawn with `EmblemButton`, and `useKeepAwake`, which follows the view
   with `useMainView` ([[architecture]]), `keepAwake.get` then
   `keepAwake.changed`, and asks for on or off with `keepAwake.set`, one at a time with
   `useOneAtATime` ([[window]], #394).
-- `src/main/index.ts`: creates the service, loads it without waiting, and
-  calls `quit()` on `will-quit`. `keepAwakeAvailable` lets an end-to-end test
-  say whether the computer can be kept awake.
-- Tests: `src/main/platform/keep-awake.test.ts`,
+- `src/main/index.ts`: creates the service with `keepAwakeStarter()` and
+  `keepAwakeComputer()`, loads it without waiting, and calls `quit()` on
+  `will-quit`. `keepAwakeAvailable` lets an end-to-end test say whether the
+  computer can be kept awake.
+- Tests: `src/main/platform/keep-awake.test.ts`, which tests the Windows
+  path with a fake power save blocker, and the macOS path with an empty
+  `PATH`, so `caffeinate` is looked for and not found ([[testing]]);
   `src/main/keep-awake/service.test.ts`, `src/shared/keep-awake.test.ts`,
   `src/renderer/src/keep-awake/KeepAwakeToggle.test.tsx`,
   `e2e/keep-awake.spec.ts`, and the fake `test/fakes/bin/caffeinate`.
 
 ## How it works
 
-**The process.** On, the app runs `caffeinate -i -w <the app's process id>`,
+**On a Mac.** On, the app runs `caffeinate -i -w <the app's process id>`,
 and nothing else starts or stops it.
 
 - `-i` stops the Mac from going to sleep when it is idle. The display can
@@ -58,6 +74,20 @@ and nothing else starts or stops it.
   "caffeinate asserting on behalf of Process ID <the app's>". Turned off,
   after a normal quit, and after `kill -9` of the app, the process and the
   assertion are gone.
+
+**On a Windows PC (#461).** On, the app calls
+`powerSaveBlocker.start('prevent-app-suspension')`, and off calls `stop` with
+the id it gave. So does `quit()` on `will-quit`.
+
+- `prevent-app-suspension` does what `-i` does: the PC does not go to sleep
+  when it is idle, and the display can still turn off.
+- The app's own process holds the power save blocker, so it ends with that
+  process, as `-w` makes caffeinate do. That is the `pid` of its
+  `AwakeProcess`.
+- Only stopping it ends it while the app runs, so "Turned off: ..." does not
+  happen on Windows.
+- It has not yet run on a real Windows PC: only the unit tests on the Mac
+  check it. The Windows hand check, #464, runs it there.
 
 **The toggle (#114, #141, #154, #172).** A square emblem button the size of
 Generalist's, its top in line with it, with no Model or Effort under it: the
@@ -78,22 +108,25 @@ with no arms.
   voice control can say (WCAG 2.5.3), and `aria-pressed` says on or off.
 - Its tooltip says "Keep this Mac awake: on" or "Keep this Mac awake: off",
   then "Closing the lid still puts it to sleep.", then why it turned off or
-  could not start, if it did.
+  could not start, if it did. On Windows it says "Keep this PC awake: on" or
+  "off", and "Closing the lid may still put it to sleep.". The main process
+  says which computer it is, in `KeepAwakeView.computer`, and the window
+  only looks up the text by it.
 - The cup and the name follow what the main process says, not the click, so
-  they change when `caffeinate` starts or stops, also when it ends by
+  they change when it starts or stops, also when `caffeinate` ends by
   itself. While a change runs they stay as they were, the emblem dims under
   the turning ring, and a second click does nothing.
 - Where the computer cannot be kept awake, the toggle is hidden, and the
   appearance switch keeps its place.
 
-**The state.** `KeepAwakeService` says on only once the process runs. The
-window sends on or off with `keepAwake.set` and draws what
-`keepAwake.changed` says, which the service sends before it answers. The
-answer only ends the busy state. Turning on and off run one after another,
-in the order asked for.
+**The state.** `KeepAwakeService` says on only once `caffeinate` runs, or
+the power save blocker is held. The window sends on or off with
+`keepAwake.set` and draws what `keepAwake.changed` says, which the service
+sends before it answers. The answer only ends the busy state. Turning on and
+off run one after another, in the order asked for.
 
-- It cannot start: the toggle stays off, with "Could not keep this Mac awake:"
-  and the reason.
+- It cannot start: the toggle stays off, with "Could not keep this Mac
+  awake:", or "this PC" on Windows, and the reason.
 - It ends without being stopped: the toggle turns off, with "Turned off:
   caffeinate ended with code 1." or the signal that ended it.
 - Off, the app stops it first, so its exit is not taken for it ending by
@@ -119,23 +152,54 @@ on only if the file says on and the computer can be kept awake.
   and the answer to `keepAwake.set` only ends the busy state, since
   `useMainView` owns the view. Ruled out: writing the view from that answer
   too, a second writer of the view.
+- 2026-12-28 (#461): on Windows the toggle holds Electron's power save
+  blocker with `prevent-app-suspension`, behind the same `AwakeStarter` as
+  `caffeinate`, which `keepAwakeStarter` picks by platform, so
+  `KeepAwakeService` did not change how it starts or stops. It matches
+  `caffeinate -i` and ends with the app's process. Ruled out:
+  `prevent-display-sleep`, which keeps the display on, out of scope.
+- 2026-12-28 (#461): the main process says what to call the computer, in
+  `KeepAwakeView.computer`, and on Windows the text says "PC", with the lid
+  line "Closing the lid may still put it to sleep.", since there the lid
+  depends on the power settings. Ruled out: the window checking the OS
+  itself, which would hold truth in the window.
+- 2026-12-28 (#461): `AwakeProcess` kept its name, with the app's process
+  as its `pid` for a power save blocker, since the issue asked for the
+  blocker behind the same `AwakeStarter`. Ruled out: renaming the
+  interface.
 
 ## Gotchas
 
 - The window hears of a change even when saving the file fails, such as on a
-  full disk: the toggle shows whether the process runs, whatever the file
-  says. The change still fails.
+  full disk: the toggle shows whether the computer is kept awake, whatever
+  the file says. The change still fails.
 - At start the app does not wait for the toggle: it turns on in the window
-  once `caffeinate` runs. So `keepAwake.changed` can come before the answer
+  once the computer is kept awake. So `keepAwake.changed` can come before the answer
   to `keepAwake.get`, and the window keeps it over that older answer
   ([[architecture]]).
 - What it cannot do: a MacBook still sleeps when you close the lid, unless
   it is on power with an external display connected. That is how macOS
-  works, and `caffeinate -i` does not change it, so the tooltip says so.
+  works, and `caffeinate -i` does not change it, so the tooltip says so. On
+  Windows, what closing the lid does depends on the PC's power settings, so
+  the tooltip says it "may" still put it to sleep.
 - End-to-end tests set `HECATON_E2E_KEEP_AWAKE` to `1` or `0`, so a run on
-  any system turns the toggle on and off against the fake `caffeinate`. It
-  is read only when the app was launched by a test.
+  macOS or Linux turns the toggle on and off against the fake `caffeinate`.
+  It is read only when the app was launched by a test. A run on Linux is
+  called a Mac (`keepAwakeComputer`), so the end-to-end text is the Mac's. A
+  run on Windows would hold a real power save blocker (Known debt).
 
 ## Known debt
 
-Nothing yet.
+- 2026-12-28 (#566): the "end once, run the exit listeners once" logic has
+  two copies in `src/main/platform/keep-awake.ts`, in
+  `powerSaveBlockerStarter` and `startAwakeProcess`. A third would go to a
+  `tech-debt` issue.
+- 2026-12-28 (#566): `AwakeProcess` also stands for a power save blocker,
+  which is not a process. Its `command`, "the power save blocker", is read
+  only by the "Turned off: ..." text, which a power save blocker never
+  reaches.
+- 2026-12-28 (#566): `e2e/keep-awake.spec.ts` assumes a Mac: it expects
+  `computer: 'mac'` and the Mac's tooltip. On Windows, a run with
+  `HECATON_E2E_KEEP_AWAKE=1` would hold a real power save blocker, not start
+  the fake `caffeinate`. #463 should skip it on Windows with the other
+  macOS-only tests.

@@ -1,7 +1,7 @@
 ---
 title: Glossary
 summary: The project's words, one term for one thing.
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 The project's words. Use these terms in the pages, and add a term here when a
@@ -16,6 +16,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Issue key | `owner/repo#number`. Unique across a project's repos. |
 | Issue list | The open issues of every repo in a project, in five groups: Running, Queued, Ready, Blocked and Has open PR. See [[issue-list]]. |
 | Blocker | An issue named on a "Blocked by" line of another issue's body. It is open until its issue is closed. See [[blocked-by]]. |
+| Power save blocker | Electron's `powerSaveBlocker`, which keeps a Windows PC from sleeping while the keep-awake toggle is on (#461). Always called by its whole name, so it is not taken for a blocker. See [[keep-awake]]. |
 | Role | The job an agent has, defined by a role file ([[role-files]]): a few facts and a brief. Built in are the taskmaster, the planner, the worker, the reviewer and the librarian. You can add roles of your own, and a project can have project roles. |
 | Role library | Every role the app has loaded: the built-in ones and your own, as one list (decision 41). Kept by `RoleLibrary` in `src/main/roles/loader.ts`. A project's project roles are not in it. See [[roles]]. |
 | Project role | A role file in a repo of a project, at `.hecaton/roles/<name>.md`: a variant of the built-in role at its step, with facts and no brief, running on that role's brief with skills of its own after that role's (#533), its own skills in its repo's `.claude/skills/`, given through the repo skills plugin where its repo is not the base folder (#538). Only its project sees it. It is made through an issue in its repo, which the planner writes from a role you describe (#535). It is on by default, starts from the agent bar, and runs a step of an issue only when the taskmaster picks it for that step ([[lead-pick]], #222). Not one of your own roles, which live in your roles folder. See [[role-files]] and [[project-roles]]. |
