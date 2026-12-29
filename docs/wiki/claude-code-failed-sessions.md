@@ -8,8 +8,10 @@ updated: 2026-12-29
 
 Claude Code can list a background session it could not start as `failed`.
 Such a session is rare: `ffd9494b` in #573, started on a conversation that
-was gone, was the only one among 1,505 listed on one computer. Its listing
-gives no reason, and only its job state ([[glossary]]) says why. This page
+was gone, was the only one among 1,505 listed on one computer. A
+`--resume` of a session that has no transcript fails the same way
+([[claude-code-models-and-effort]]). Its listing gives no reason, and only
+its job state ([[glossary]]) says why. This page
 holds what was checked by hand about such a session. What the app shows
 for one is on [[chats-and-talks]], and the rest of the hand checks on
 sessions on [[claude-code-sessions]].
@@ -18,9 +20,10 @@ sessions on [[claude-code-sessions]].
 
 - `src/main/sessions/claude.ts`: `ClaudeBackgroundRunner.list` reads the job
   state of a session listed as `failed`, and of no other, in its private
-  `failure`. `jobStateFile` gives the file's path under the runner's
-  `claudeDir` (`ClaudeRunnerOptions`), your `~/.claude` when left out. The
-  id is checked against `SESSION_ID` before it names a folder.
+  `failure`. `jobStateFile` gives the file's path under the runner's private
+  `claudeDir()`: the `claudeDir` of `ClaudeRunnerOptions`, or your
+  `~/.claude` when it is left out. The id is checked against `SESSION_ID`
+  before it names a folder.
 - `src/main/sessions/parse.ts`: `parseFailure`, pure, reads the reason from
   a job state's text.
 - `src/main/sessions/runner.ts`: `SessionInfo.failure`, the reason, null for
@@ -48,11 +51,9 @@ checkout, with the session markers removed ([[hand-checks]]). (2.1.352,
   `{"id": "<id>", "kind": "background", "state": "failed", ...}`, with no
   `status` and no reason.
 - The reason is in the session's job state,
-  `~/.claude/jobs/<id>/state.json`, in the job folder each background session
-  has ([[claude-code-sessions]]). It holds `state`, `tempo` and `detail`,
-  with `createdAt` and `updatedAt` among the rest. Failed, it said
-  `"state": "failed"`, `"tempo": "idle"` and
-  `"detail": "source session <uuid> not found"`.
+  `~/.claude/jobs/<id>/state.json`, which every listed session has
+  ([[claude-code-sessions]]). Failed, it said `"state": "failed"`,
+  `"tempo": "idle"` and `"detail": "source session <uuid> not found"`.
 - `detail` holds a note for a session that has not failed too. Before it
   failed, the same file said `"state": "working"`, `"tempo": "blocked"` and
   `"detail": "(idle — send a prompt to start)"`.
@@ -62,8 +63,8 @@ checkout, with the session markers removed ([[hand-checks]]). (2.1.352,
 - `claude logs <id>` prints
   `Couldn't read logs for <id> — session not found — it may have already ended`
   and exits 1.
-- `claude rm <id>` prints `removed <id>`, exits 0, and deletes the session's
-  job folder, `~/.claude/jobs/<id>/`, with it.
+- `claude rm <id>` prints `removed <id>` and exits 0. A failed session is
+  removed as any other, its job state with it ([[claude-code-sessions]]).
 
 So the app shows such a session as "failed", with the job state's `detail`
 as its reason, and offers **Remove**, not **Restart** ([[chats-and-talks]]).
@@ -92,8 +93,9 @@ as its reason, and offers **Remove**, not **Restart** ([[chats-and-talks]]).
 ## Known debt
 
 - 2026-12-29 (#576): `join(homedir(), '.claude')` is written twice, in
-  `src/cli/guard.ts` and in `ClaudeBackgroundRunner`'s `failure` in
-  `src/main/sessions/claude.ts`. A third copy makes it a `tech-debt` issue.
+  `src/cli/guard.ts` and in `ClaudeBackgroundRunner`'s private `claudeDir`
+  in `src/main/sessions/claude.ts`. A third copy makes it a `tech-debt`
+  issue.
 - 2026-12-29 (#576): the job state's path is written twice: `jobStateFile`
   in `src/main/sessions/claude.ts`, and a function of the same name in
   `test/fakes/fake-claude.cjs`, which cannot import TypeScript.

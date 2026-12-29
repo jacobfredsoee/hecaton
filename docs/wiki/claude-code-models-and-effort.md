@@ -85,8 +85,9 @@ folder named `probe_573 a.b`.
 
 - `--resume` of a session that has no transcript fails. The new session
   fails about 10 seconds after `claude --bg` returns: `claude agents --json
-  --all` lists it with `"state": "failed"` and no `status`, so it reads as
-  stopped, and its job state, `~/.claude/jobs/<id>/state.json`, says
+  --all` lists it with `"state": "failed"` and no `status`, as a stopped
+  one has none ([[claude-code-failed-sessions]]), and its job state,
+  `~/.claude/jobs/<id>/state.json`, says
   `"state": "failed"` and `"detail": "source session <sessionId> not
   found"`. (2.1.352, 2026-12-29, #573)
 - A copy started with `--resume` and flags has no transcript of its own until

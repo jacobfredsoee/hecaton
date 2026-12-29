@@ -105,17 +105,14 @@ does, and most specs in which something needs you do not yet
   as Node with a fake's script, which `createFakeScenario` sets on Windows
   only. It is read in every command's own environment, so it works in the
   unit and integration tests too ([[checks-on-windows]]).
-- `HECATON_E2E_CLAUDE_DIR`: the folder the app reads job states from in
-  place of your `~/.claude`, the runner's `claudeDir`
-  ([[claude-code-failed-sessions]], #574). `createFakeScenario` sets it to
-  `<fake dir>/claude-home`, where the fake `claude` keeps them.
 - `HECATON_E2E_KEEP_AWAKE`, `1` or `0`: whether keep awake is available, so
   the CI workflow on Linux, where the toggle is hidden, can test it against
   the fake `caffeinate` ([[keep-awake]]).
 - `HECATON_E2E_CLAUDE_DIR`: the folder the app reads transcripts and job
   states from in place of your `~/.claude`, the fake `claude`'s
   `<scenario>/claude-home`, which `createFakeScenario` sets (#573,
-  [[restart-on-model]]). `src/main/index.ts` reads it only when
+  [[restart-on-model]]; and a failed session's reason, #574,
+  [[claude-code-failed-sessions]]). `src/main/index.ts` reads it only when
   `launchedByTest()` and gives it to `ClaudeBackgroundRunner` as
   `claudeDir`.
 
