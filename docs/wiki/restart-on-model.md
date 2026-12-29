@@ -142,7 +142,8 @@ fields you choose them with, are on [[models-and-effort]].
   `conversationToResume`. A chat never written to, and a copy with no
   message since its restart, have no transcript under their own id, and the
   copy Claude Code starts then fails after `claude --bg` has returned, with
-  nothing to tell the app but a `failed` state it reads as stopped.
+  nothing to tell the app but a `failed` state, which the agents pane shows
+  as "failed" with its reason ([[chats-and-talks]]).
 
 ## Known debt
 

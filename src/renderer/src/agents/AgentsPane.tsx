@@ -566,9 +566,11 @@ function AgentRow({
         </button>
       )}
       <ModelLine agent={agent} />
+      {agent.failed?.reason ? <FailureLine agent={agent} reason={agent.failed.reason} /> : null}
       {selected || agent.stopped ? (
         <div className="agent-actions">
-          {agent.stopped ? (
+          {/* Attaching does not bring back one that failed (#574), so it has Remove in Restart's place. */}
+          {agent.stopped && !agent.failed ? (
             <button
               type="button"
               aria-label={`Restart ${agent.label}`}
@@ -577,7 +579,7 @@ function AgentRow({
               Restart
             </button>
           ) : null}
-          {selected && agent.stopped ? (
+          {agent.stopped && (selected || agent.failed) ? (
             <button type="button" onClick={() => setConfirming('remove')}>
               Remove
             </button>
@@ -695,6 +697,20 @@ function ModelLine({ agent }: { agent: AgentView }): JSX.Element {
   const line = agentLine(agent)
   return (
     <p className="agent-model" aria-label={`Type and model of ${agent.label}`} title={line}>
+      {line}
+    </p>
+  )
+}
+
+/**
+ * Why Claude Code could not start an agent that failed, in its own words
+ * (#574): one muted line under its model line, cut at its end like it, with
+ * all of it in its tooltip. Text only, as React shows any string.
+ */
+function FailureLine({ agent, reason }: { agent: AgentView; reason: string }): JSX.Element {
+  const line = `Claude Code: ${reason}`
+  return (
+    <p className="agent-failure" aria-label={`Why ${agent.label} failed`} title={line}>
       {line}
     </p>
   )

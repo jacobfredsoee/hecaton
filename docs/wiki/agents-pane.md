@@ -28,7 +28,8 @@ that is on [[project-activity]] (#82, #495, #502, #510). The pane widths are on
 ## Where the code is
 
 - `src/renderer/src/agents/AgentsPane.tsx`: `AgentsPane`; `AgentRow`, a
-  row with its actions, `NameField` (Rename) and `ModelChanger`; `ModelLine`;
+  row with its actions, `NameField` (Rename) and `ModelChanger`; `ModelLine`
+  and `FailureLine`;
   `PairGroup`, a team's block with Explain; `QueuedPairs` and `QueuedPair`;
   `DoneGroup`;
   `MainFailures`, which only draws the failing default branches the main
@@ -46,7 +47,7 @@ that is on [[project-activity]] (#82, #495, #502, #510). The pane widths are on
   `AgentsView.mainFailures`, and `listNeeds` in
   `src/main/notifications/needs.ts` calls the same function (#380).
 - `src/shared/agents.ts`: `AgentsView` (with `done` and `mainFailures`),
-  `AgentView` (with `canRestart`), `PairAgentsView`, `MainFailureView`,
+  `AgentView` (with `canRestart` and `failed`), `PairAgentsView`, `MainFailureView`,
   `DoneEntry` and `agentLine`. `src/shared/agent-types.ts`:
   `AGENT_TYPES`. `src/shared/pairs.ts`: `placeInLine` and `waitsForText`.
   `src/main/index.ts`: `queuedPairs`.
@@ -57,7 +58,7 @@ that is on [[project-activity]] (#82, #495, #502, #510). The pane widths are on
   `src/main/index.ts`: `agentsSourceOf` hands it to `AgentService` and the
   `TeamStatusWriter`.
 - `src/renderer/src/styles.css`: `.agents-running`, `.agents-done`, `.agent`,
-  `.agent-badge`, `.agent-model`, `.pair-group`,
+  `.agent-badge`, `.agent-model`, `.agent-failure`, `.pair-group`,
   `.pair-heading`, `.pair-title` and `.queued-pairs`.
 - IPC: `agents.list` and the event `agents.changed`; `agents.stop`,
   `agents.remove`, `agents.resume`, `agents.rename`, `agents.changeModel`,
@@ -137,11 +138,15 @@ its record's `endedAt`, the time it merged; a chat, talk, explainer or role
 agent when the app saw its session stop, or, with no stop time, at its start
 ([[chats-and-talks]]). Ties go by session name, so the order holds between
 polls. The pure `doneOrder` decides in the main process, and the view sends
-the order as `done`. Each stopped agent there has **Restart**.
+the order as `done`. Each stopped agent there has **Restart**, except one
+that Claude Code could not start: its badge says "failed", a line under its
+second line gives Claude Code's reason, and it has **Remove** in Restart's
+place ([[chats-and-talks]], #574).
 
 **A selected agent.** It has **Model and effort**, which restarts it on another
 model or effort ([[restart-on-model]]). A chat, talk, explainer or role agent
-has **Stop**, or **Remove** once stopped. A team's agent that is stopped or gone
+has **Stop**, or **Remove** once stopped. A failed one shows **Remove**
+whether it is selected or not. A team's agent that is stopped or gone
 has **Restart** while its team runs ([[stuck]]); the main process decides it and
 sends it as `AgentView.canRestart`, and the window draws the button when it is
 true. A chat also has **Rename**, and so does a double click on its name: the

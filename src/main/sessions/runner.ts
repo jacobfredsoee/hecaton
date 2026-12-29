@@ -10,10 +10,16 @@ export interface SessionInfo {
   kind: string
   /** For example `busy`, `idle` or `waiting`. Null for a stopped session. */
   status: string | null
-  /** For example `working`, `done` or `blocked`. */
+  /** For example `working`, `done` or `blocked`, or `failed` for one Claude Code could not start. */
   state: string | null
   /** What a waiting session waits for, for example `permission prompt`. */
   waitingFor: string | null
+  /**
+   * Why Claude Code could not start a session listed as `failed`, in its own
+   * words, such as `source session <uuid> not found` (#574). Null for every
+   * other session, and for a failed one whose reason could not be read.
+   */
+  failure: string | null
   cwd: string
   sessionId: string
   /** Milliseconds since the epoch. */
@@ -84,7 +90,8 @@ export interface SessionRunner {
   start(options: StartOptions): Promise<string>
   /**
    * The app's own sessions: those whose name starts with `hecaton-`. Stopped
-   * sessions are included, with a null status. A removed session is not.
+   * sessions are included, with a null status. A removed session is not. A
+   * failed one comes with its `failure`, read for it alone (#574).
    */
   list(): Promise<SessionInfo[]>
   /** Stops a session. Its conversation is kept, and attaching resumes it. */

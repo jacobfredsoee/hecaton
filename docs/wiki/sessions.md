@@ -88,7 +88,10 @@ not absolute.
 whose name starts with `hecaton-`. `--all` keeps stopped sessions in the
 list, with no `status`, so a stopped session, which `claude attach`
 resumes, is told apart from one that is gone ([[claude-code-sessions]],
-[[agent-session-state]]).
+[[agent-session-state]]). A session Claude Code could not start has no
+`status` either, but `state: "failed"`. For such a session alone, `list`
+reads its reason from its job state into `SessionInfo.failure` (#574,
+[[claude-code-failed-sessions]]).
 
 **A failed listing (#110)** keeps the last list and shows nothing at first.
 When three listings in a row have failed (`FAILED_LISTINGS_REPORTED`), the

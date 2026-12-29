@@ -70,12 +70,16 @@ import {
   type StartOptions
 } from './runner'
 
-/** A short word for a session's state. Unknown states are shown as Claude Code says them. */
+/**
+ * A short word for a session's state. Unknown states are shown as Claude Code
+ * says them. A session Claude Code could not start is listed with no status,
+ * as a stopped one, but `state: "failed"` (#574).
+ */
 export function badgeFor(
   session: Pick<SessionInfo, 'status' | 'state' | 'waitingFor'>
 ): AgentBadge {
   const { status, state, waitingFor } = session
-  if (status === null) return 'stopped'
+  if (status === null) return state === 'failed' ? 'failed' : 'stopped'
   if (status === 'busy') return 'working'
   if (status === 'idle') return 'idle'
   if (status === 'waiting') {
@@ -92,6 +96,7 @@ export type AgentGroup = 'top' | 'done'
  * A chat or role agent whose session runs, whatever it is doing, goes in the
  * top list. A stopped one goes under Done, unless it is being restarted: then
  * it is back at the top at once, before Claude Code lists it as running. One
+ * that failed has no status either, so it goes under Done too (#574). One
  * that is gone, removed outside the app, is listed nowhere.
  */
 export function agentGroup(
@@ -603,7 +608,9 @@ export class AgentService {
         emblem,
         ...this.modelView(session, asked),
         canChangeModel: true,
-        ...(talkAbout ? { talkAbout } : {})
+        ...(talkAbout ? { talkAbout } : {}),
+        // Claude Code could not start it, and attaching does not bring it back (#574).
+        ...(stopped && session.state === 'failed' ? { failed: { reason: session.failure } } : {})
       })
     }
     const trust = trustView(this.trust, projectId)

@@ -2127,9 +2127,11 @@ body,
 /* Models (#39) */
 /*
  * Every agent's line starts with what it is (#174, #532): one line, cut at
- * its end, so what it is stays in view.
+ * its end, so what it is stays in view. The reason a failed agent could not
+ * start goes under it the same way (#574).
  */
-.agent-model {
+.agent-model,
+.agent-failure {
   margin: -2px 8px 4px;
   overflow: hidden;
   font-size: 11px;

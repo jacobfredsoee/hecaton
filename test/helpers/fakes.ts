@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { run, type RunOptions, type RunResult } from '../../src/main/platform/exec'
 import { TEST_PROGRAMS_VARIABLE } from '../../src/main/platform/test-programs'
-import { transcriptFile } from '../../src/main/sessions/claude'
+import { jobStateFile, transcriptFile } from '../../src/main/sessions/claude'
 
 export const FAKES_BIN = resolve(__dirname, '..', 'fakes', 'bin')
 export const FAKE_LOGIN_SHELL = resolve(__dirname, '..', 'fakes', 'shell', 'fake-login-shell.sh')
@@ -71,6 +71,12 @@ export interface FakeSession {
 export interface FakeScenario {
   /** The scenario folder (HECATON_FAKE_DIR). */
   dir: string
+  /**
+   * Where the fake `claude` keeps job states, as Claude Code does in
+   * ~/.claude, and where the app reads them in a test (#574): the runner's
+   * `claudeDir`, and HECATON_E2E_CLAUDE_DIR for the app.
+   */
+  claudeDir: string
   /** The fake `claude`'s background sessions. */
   sessions(): FakeSession[]
   /** Changes a fake session, as if Claude Code had moved on. */
@@ -82,6 +88,12 @@ export interface FakeScenario {
    * transcript Claude Code writes then, which a restart resumes (#573).
    */
   converse(id: string): void
+  /**
+   * Makes a fake session one Claude Code could not start (#574): listed with
+   * `state: "failed"` and no status, with the reason in its job state, or no
+   * job state for a null reason. `claude attach` then refuses it.
+   */
+  failSession(id: string, reason: string | null): void
   /** Makes the fake `claude` refuse to start in these folders. */
   untrust(...folders: string[]): void
   /** Replaces a fake program's rules, for example to close an issue mid-test. */
@@ -192,7 +204,7 @@ export function createFakeScenario(
     return JSON.parse(text) as { next: number; sessions: FakeSession[] }
   }
   // Where the fake `claude` keeps transcripts and job states, as Claude Code
-  // does in ~/.claude, and where the app reads them in a test (#573).
+  // does in ~/.claude, and where the app reads them in a test (#573, #574).
   const claudeDir = join(dir, 'claude-home')
   const env = {
     PATH: [FAKES_BIN, process.env['PATH'] ?? ''].join(delimiter),
@@ -214,6 +226,7 @@ export function createFakeScenario(
   }
   return {
     dir,
+    claudeDir,
     sessions: () => readSessions().sessions,
     updateSession: (id, change) => {
       const store = readSessions()
@@ -233,6 +246,20 @@ export function createFakeScenario(
       const file = transcriptFile(claudeDir, session.cwd, String(session['sessionId']))
       mkdirSync(dirname(file), { recursive: true })
       appendFileSync(file, `${JSON.stringify({ type: 'user', message: 'Hello' })}\n`)
+    },
+    failSession: (id, reason) => {
+      const store = readSessions()
+      const session = store.sessions.find((candidate) => candidate.id === id)
+      if (!session) throw new Error(`No fake session ${id}`)
+      delete session.status
+      delete session.waitingFor
+      session.state = 'failed'
+      writeAtomic(sessionsFile, JSON.stringify(store))
+      if (reason === null) return
+      // As Claude Code 2.1.352 wrote it in the hand check of #574, cut short.
+      const file = jobStateFile(claudeDir, id)
+      mkdirSync(dirname(file), { recursive: true })
+      writeAtomic(file, JSON.stringify({ state: 'failed', detail: reason, name: session.name }))
     },
     untrust: (...folders) => {
       writeAtomic(join(dir, 'claude-untrusted.json'), JSON.stringify(folders))

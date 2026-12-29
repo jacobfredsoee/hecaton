@@ -36,12 +36,15 @@ on [[fake-gh-helpers]].
     after a flag in a call's arguments. The `FakeScenario` it returns
     changes what the fakes answer with `setRules`, `untrust`,
     `attachPrints`, `attachReportsSize`, `statusLine`, `updateSession`,
-    `removeSession` and `converse`, which gives a fake session a transcript,
+    `removeSession`, `converse`, which gives a fake session a transcript,
     as its first message does, so a restart on another model resumes it
-    (#573, [[restart-on-model]]), runs
+    (#573, [[restart-on-model]]), and `failSession`, which lists a session
+    as failed with its reason in its job state (#574,
+    [[claude-code-failed-sessions]]), runs
     a command under the scenario's environment with `run`, and reads what
     they hold and did with `rules`, `calls`, `starts`, `typed`, `briefs`,
-    `sessions` and `caffeinates`.
+    `sessions` and `caffeinates`. Its `claudeDir` is the fake's
+    `claude-home`, which a test gives the runner as its `claudeDir`.
   - `modes.ts`: `expectMode(path, mode)`, a file's permission bits, which
     checks nothing on Windows ([[checks-on-windows]]).
   - `fake-forge.ts`: `FakeForge`, an in-memory `Forge`.

@@ -115,7 +115,9 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   keeps them in `~/.claude` (a transcript is written with the first
   message, a copy names its source until then, a copy of a conversation
   with no transcript fails with no status, and `rm` deletes the job state,
-  #573, [[claude-code-models-and-effort]]), answers `logs <id>`
+  #573, [[claude-code-models-and-effort]]; `attach` refuses a session
+  listed as failed, with the reason from its job state, #574,
+  [[claude-code-failed-sessions]]), answers `logs <id>`
   with `<session name> recent output`, the name in bold, an escape code as
   the real one prints them (#305), and can play a team's agents from a
   script ([[fake-agents]]).

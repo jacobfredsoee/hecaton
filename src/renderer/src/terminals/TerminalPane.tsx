@@ -20,6 +20,12 @@ export interface TerminalPaneProps {
   title: string | null
   /** A selected agent that is stopped, with a way to restart it on the same conversation. */
   stopped: { label: string; restart(): void } | null
+  /**
+   * A selected agent that Claude Code could not start (#574), with its
+   * reason when there is one, and no way to restart it: attaching does not
+   * bring it back.
+   */
+  failed: { label: string; reason: string | null } | null
   /** The development terminal to show, if one is selected. */
   visibleDevTerminalId: string | null
   onSelectDevTerminal(id: string | null): void
@@ -34,7 +40,7 @@ export interface TerminalPaneProps {
 
 /** The middle pane: the selected agent's terminal, development terminals, or the selected issue. */
 export function TerminalPane(props: TerminalPaneProps): JSX.Element {
-  const { agentTerminalIds, title, stopped, issue } = props
+  const { agentTerminalIds, title, stopped, failed, issue } = props
   const info = useAppInfo()
   const [tabs, setTabs] = useState<TerminalTab[]>([])
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -70,7 +76,8 @@ export function TerminalPane(props: TerminalPaneProps): JSX.Element {
     }
   }
 
-  const nothingShown = !issue && !visibleAgentTerminalId && !visibleDevTerminalId && !stopped
+  const nothingShown =
+    !issue && !visibleAgentTerminalId && !visibleDevTerminalId && !stopped && !failed
 
   return (
     <section className="pane pane-terminal" aria-labelledby="terminal-heading">
@@ -122,6 +129,14 @@ export function TerminalPane(props: TerminalPaneProps): JSX.Element {
               <button type="button" className="pane-action" onClick={stopped.restart}>
                 Restart
               </button>
+            </div>
+          ) : null}
+          {failed && !issue && !visibleAgentTerminalId ? (
+            <div className="terminal-stopped">
+              <p>
+                {failed.label} failed. Claude Code could not start it, and it cannot be restarted.
+              </p>
+              {failed.reason ? <p>Claude Code: {failed.reason}</p> : null}
             </div>
           ) : null}
           {agentTerminalIds.map((id) => (

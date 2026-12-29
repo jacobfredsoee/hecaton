@@ -13,7 +13,8 @@ with `claude attach`, and stops and removes it with `claude stop` and
 Code about those sessions. What the app builds on it is on [[sessions]] and
 the pages it links.
 
-The hand checks are on six pages: this one, [[claude-code-terminal]],
+The hand checks are on seven pages: this one,
+[[claude-code-failed-sessions]], [[claude-code-terminal]],
 [[claude-code-models-and-effort]], [[claude-code-status-line]],
 [[claude-code-permissions]] and [[claude-code-plugins]]. A new hand check
 records what it found on the page it belongs to, with the Claude Code version
@@ -98,8 +99,11 @@ most of them in a trusted folder that is not a git repository.
 - A stopped session is not in `claude agents --json`. With `--all` it is
   listed with no `status` and `state: "done"`. (2.1.332, 2026-12-11, #7) One
   stopped after a `/rename` was listed with `state: "stopped"`. (2.1.332,
-  2026-12-12, #115) The app tells a stopped session by its missing `status`,
-  so either value is fine.
+  2026-12-12, #115) A session Claude Code could not start has no `status`
+  either, and `state: "failed"`, with its reason only in its job state
+  ([[claude-code-failed-sessions]]). (2.1.352, 2026-12-29, #574) So a
+  missing `status` means stopped or failed: the app tells them apart by
+  `state: "failed"`, and reads any other `state` as stopped.
 - A session just started can be listed for a moment with no `status`, so it
   reads as stopped until the next poll. (2.1.332, 2026-12-11, #10)
 
@@ -133,8 +137,8 @@ So the app lists with `--all` ([[sessions]]).
 - Every listed background session has a job state,
   `~/.claude/jobs/<id>/state.json`, also one that was never written to. It
   holds the session's state, the `detail` of a failure, and for a copy the
-  session it was copied from ([[claude-code-models-and-effort]]). (2.1.352,
-  2026-12-29, #573)
+  session it was copied from ([[claude-code-models-and-effort]],
+  [[claude-code-failed-sessions]]). (2.1.352, 2026-12-29, #573)
 - `claude rm <id>` keeps the session's transcript and deletes its job state,
   the folder `~/.claude/jobs/<id>/`. (2.1.352, 2026-12-29, #573)
 - `claude attach <id>` on a stopped session resumes it, with its conversation.
@@ -226,10 +230,13 @@ on [[claude-code-models-and-effort]].
 - **Not verified:** the full set of `status`, `state` and `waitingFor` values.
   Unknown values must be shown as they are, never hidden: `parseAgentsJson`
   keeps them and `badgeFor` shows them. The first issue that depends on it
-  checks it.
+  checks it. `state: "failed"` was first seen on a session that failed in
+  use (#574).
 - A session just started can read as stopped, or be missing, for a poll or
   two. Do not take that as its end: a missing session counts as gone only
   after the grace, and `pastGrace` decides it (see [[agent-session-state]]).
+  One about to fail reads as stopped for about 11 seconds before it is
+  listed as `failed` ([[claude-code-failed-sessions]]).
 - A start with `--resume` and flags is a copy: a new session with a new `id`.
   See [[claude-code-models-and-effort]].
 - How a hand check is set up and read, in a trusted folder that no test run

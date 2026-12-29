@@ -1,6 +1,6 @@
 ---
 title: Hand checks
-summary: How a check against the real Claude Code is set up and read in this repo: a trusted folder that no test run empties, the probe's transcript and job state, and a probe started with the arguments the app itself builds.
+summary: How a check against the real Claude Code is set up and read in this repo: a trusted folder that no test run empties, the session markers taken out, attaching from an agent's shell, the probe's transcript and job state, and a probe started with the arguments the app itself builds.
 updated: 2026-12-29
 ---
 
@@ -11,7 +11,7 @@ for one are in `CLAUDE.md`, under "Checking against the real Claude Code":
 throwaway `hecaton-probe-` sessions with a prompt that touches no files,
 stopped and removed afterwards, never the installed app or its data folder.
 This page is how such a check is set up and read. What the checks found is
-on the six `claude-code-*` pages, listed on [[claude-code-sessions]].
+on the seven `claude-code-*` pages, listed on [[claude-code-sessions]].
 
 ## Where the code is
 
@@ -35,7 +35,13 @@ A probe that should start as the app does imports these:
   was not (#533). A git repo inside it is not trusted
   ([[claude-code-sessions]]).
 - **Started as the app starts a session:** with `--bg` and the session
-  markers removed.
+  markers removed. An agent's own shell has them, so run each `claude` of
+  the check with `env -u <name>` for every variable whose name
+  `isSessionMarker` matches (#574).
+- **Attaching from an agent's shell.** `claude attach` needs a
+  pseudo-terminal, which an agent's shell is not. On macOS,
+  `script -q <file> claude attach <id> < /dev/null` gives it one and keeps
+  what it printed in `<file>` (#574).
 - **With the app's own arguments.** A small TypeScript script that imports
   the functions above and prints or runs their arguments runs with
   `node_modules/.bin/jiti <script>.ts` (#538). `jiti` comes with ESLint and

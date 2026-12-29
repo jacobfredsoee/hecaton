@@ -10,7 +10,13 @@ import { MODEL_NAME } from '../../shared/models'
 import { CommandError, firstLine, run, type RunOptions, type RunResult } from '../platform/exec'
 import { fileExists } from '../platform/files'
 import { isFullPath } from '../platform/full-paths'
-import { parseAgentsJson, parseCopiedFrom, parseNotTrusted, parseStartOutput } from './parse'
+import {
+  parseAgentsJson,
+  parseCopiedFrom,
+  parseFailure,
+  parseNotTrusted,
+  parseStartOutput
+} from './parse'
 import {
   sessionEnv,
   SESSION_PREFIX,
@@ -36,7 +42,8 @@ export interface ClaudeRunnerOptions {
   statusLine?: string
   /**
    * Claude Code's own folder, which holds each session's transcript and job
-   * state (#573). Your `~/.claude` when left out; a test gives one of its own.
+   * state (#573, #574). Your `~/.claude` when left out; a test gives one of
+   * its own.
    */
   claudeDir?: string
 }
@@ -73,9 +80,20 @@ export class ClaudeBackgroundRunner implements SessionRunner {
   // With --all, stopped sessions are listed too, with no status. Without it
   // they would vanish from the list, and the app could not tell a stopped
   // session (attach resumes it) from one that is gone.
+  // The listing gives no reason for a failed session, so its job state is
+  // read for it, and for it alone: a poll opens no file per session (#574).
   async list(): Promise<SessionInfo[]> {
     const { stdout } = await this.claude(['agents', '--json', '--all'], { timeoutMs: 15_000 })
-    return parseAgentsJson(stdout).filter((session) => session.name.startsWith(SESSION_PREFIX))
+    const sessions = parseAgentsJson(stdout).filter((session) =>
+      session.name.startsWith(SESSION_PREFIX)
+    )
+    return Promise.all(
+      sessions.map(async (session) =>
+        session.state === 'failed'
+          ? { ...session, failure: await this.failure(session.id) }
+          : session
+      )
+    )
   }
 
   async stop(id: string): Promise<void> {
@@ -97,15 +115,13 @@ export class ClaudeBackgroundRunner implements SessionRunner {
     if (!isFullPath(session.cwd)) {
       throw new Error(`Claude Code did not say which folder it runs in: ${session.cwd}`)
     }
-    const claudeDir = this.options.claudeDir ?? join(homedir(), '.claude')
+    const claudeDir = this.claudeDir()
     const hasTranscript = (sessionId: string): Promise<boolean> =>
       fileExists(transcriptFile(claudeDir, session.cwd, checkConversation(sessionId)))
     if (await hasTranscript(session.sessionId)) return session.sessionId
     let source: string | null
     try {
-      source = parseCopiedFrom(
-        await readFile(join(claudeDir, 'jobs', checkId(session.id), 'state.json'), 'utf8')
-      )
+      source = parseCopiedFrom(await readFile(jobStateFile(claudeDir, checkId(session.id)), 'utf8'))
     } catch (error) {
       throw new Error(
         `Could not tell whether it has a conversation, from its job state: ${errorMessage(error)}`,
@@ -120,8 +136,27 @@ export class ClaudeBackgroundRunner implements SessionRunner {
     return stdout
   }
 
+  /**
+   * Why Claude Code could not start a session, from its job state. Null when
+   * that file is missing, cannot be read or says no reason.
+   */
+  private async failure(id: string): Promise<string | null> {
+    // The id names a folder: anything but a session id could point elsewhere.
+    if (!SESSION_ID.test(id)) return null
+    try {
+      return parseFailure(await readFile(jobStateFile(this.claudeDir(), id), 'utf8'))
+    } catch {
+      return null
+    }
+  }
+
   attachCommand(id: string): AttachCommand {
     return { command: 'claude', args: ['attach', checkId(id)], env: sessionEnv() }
+  }
+
+  /** Claude Code's own folder: your `~/.claude`, or the one a test gives. */
+  private claudeDir(): string {
+    return this.options.claudeDir ?? join(homedir(), '.claude')
   }
 
   private claude(args: string[], options: RunOptions): Promise<RunResult> {
@@ -212,6 +247,7 @@ export function startArgs(
 }
 
 /**
+/**
  * Where Claude Code keeps a session's transcript, which it writes with the
  * session's first message (#573): `<claudeDir>/projects/<folder>/<sessionId>.jsonl`,
  * where `<folder>` is the folder the session runs in with every character that
@@ -219,6 +255,16 @@ export function startArgs(
  */
 export function transcriptFile(claudeDir: string, cwd: string, sessionId: string): string {
   return join(claudeDir, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`)
+}
+
+/**
+ * Where Claude Code keeps a background session's job state, which names the
+ * session a copy came from (#573) and says why one failed (#574):
+ * `<claudeDir>/jobs/<id>/state.json`, where `<id>` is the session's
+ * 8-character id (docs/wiki/claude-code-sessions.md). Pure.
+ */
+export function jobStateFile(claudeDir: string, id: string): string {
+  return join(claudeDir, 'jobs', id, 'state.json')
 }
 
 function checkId(id: string): string {

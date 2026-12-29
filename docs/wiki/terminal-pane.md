@@ -1,7 +1,7 @@
 ---
 title: The terminal pane
-summary: The middle of the window: the selected agent's terminal or a stopped agent's Restart, the strip under a team agent's terminal with its questions and timeline, Shift+Enter, and a click on a link in a terminal. The side panes' widths and the strip's height are on pane-sizes.
-updated: 2026-12-22
+summary: The middle of the window: the selected agent's terminal, a stopped agent's Restart or a failed agent's reason, the strip under a team agent's terminal with its questions and timeline, Shift+Enter, and a click on a link in a terminal. The side panes' widths and the strip's height are on pane-sizes.
+updated: 2026-12-29
 ---
 
 ## What it does
@@ -10,7 +10,10 @@ The middle of the window shows the selected agent's terminal, taking most of
 the window: the one selected last in this project, or the selected issue in
 its place ([[issue-view]]). A stopped agent shows "Chat 1 is stopped. Its
 conversation is kept." with **Restart**, the same name as in the agents
-pane ([[agents-pane]]), so one action has one name.
+pane ([[agents-pane]]), so one action has one name. One that Claude Code
+could not start shows "Chat 1 failed. Claude Code could not start it, and
+it cannot be restarted." with "Claude Code: <reason>" under it when there is
+a reason, and no Restart ([[chats-and-talks]], #574).
 
 Under a team agent's terminal, a strip says where its team stands. The
 side panes can be made wider or narrower by dragging their inner edge (#75),
@@ -26,7 +29,9 @@ again on [[hidden-terminals]], and how a link in it opens on
 ## Where the code is
 
 - `src/renderer/src/terminals/TerminalPane.tsx`: `TerminalPane`, which puts
-  the terminals and the strip in `.terminal-body`, the height they share, and
+  the terminals and the strip in `.terminal-body`, the height they share,
+  with its `stopped` and `failed` props for a selected agent that has no
+  terminal, which `App.tsx` sets, and
   `DevTerminalOpener`, which opens a development terminal ([[glossary]]).
   `TerminalView.tsx`: `TerminalView`, which fits a terminal to its pane.
   `registry.ts`: `createTerminalInstance`, `disposeTerminalInstance` and

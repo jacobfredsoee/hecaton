@@ -46,6 +46,8 @@ export function parseAgentsJson(output: string): SessionInfo[] {
       status: text(record['status']),
       state: text(record['state']),
       waitingFor: text(record['waitingFor']),
+      // Not in the listing: the runner reads it for a failed session (#574).
+      failure: null,
       cwd: text(record['cwd']) ?? '',
       sessionId: text(record['sessionId']) ?? '',
       startedAt: time(record['startedAt']),
@@ -74,6 +76,26 @@ export function parseCopiedFrom(stateJson: string): string | null {
     throw new Error(`The job state's copiedFromSessionId is not text: ${JSON.stringify(source)}`)
   }
   return source
+}
+
+/**
+ * Why Claude Code could not start a session, from its job state,
+ * `~/.claude/jobs/<id>/state.json` (#574): its `detail`, when its `state` is
+ * `failed`. Null for a job state that does not say it failed, or that is not
+ * what it should be. The reason is only ever shown as text.
+ */
+export function parseFailure(stateJson: string): string | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(stateJson)
+  } catch {
+    return null
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null
+  const record = parsed as Record<string, unknown>
+  if (record['state'] !== 'failed') return null
+  const detail = record['detail']
+  return typeof detail === 'string' && detail.trim() !== '' ? detail.trim() : null
 }
 
 /** A string as is, any other present value as its JSON, and null for nothing. */

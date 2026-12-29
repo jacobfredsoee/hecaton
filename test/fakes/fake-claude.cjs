@@ -31,8 +31,12 @@
 // writes its transcript with its first message: a prompt at its start, or a
 // line typed into it. A copy started with --resume names the session it came
 // from in its job state until then, and one started from a conversation with
-// no transcript fails, with no status. `rm <id>` removes its job state and
-// keeps its transcript.
+// no transcript fails, with no status, and with the reason in its job state.
+// `rm <id>` removes its job state and keeps its transcript.
+//
+// A session listed with `state: "failed"` is one Claude Code could not
+// start: `claude attach` refuses it with the reason in its job state, as the
+// real one does (#574).
 //
 // With --settings naming a status line command and canned JSON in
 // <dir>/claude-statusline.json, a new background session runs that command
@@ -101,6 +105,12 @@ function fakeSessions(dir, args) {
   if (args[0] === 'attach' && args.length === 2) {
     const session = store.sessions.find((candidate) => candidate.id === args[1])
     if (!session) fail(`No background session ${args[1]}`)
+    if (session.state === 'failed') {
+      // As Claude Code 2.1.352 refused one in the hand check of #574.
+      const detail = readJson(jobStateFile(dir, session.id), {}).detail ?? 'it failed'
+      fs.writeSync(1, `Session ${session.id} can't start — ${detail}\n`)
+      process.exit(1)
+    }
     if (session.status === undefined) {
       // Attaching resumes a stopped session (see docs/wiki/claude-code-sessions.md).
       session.status = 'idle'
@@ -265,11 +275,15 @@ function transcriptFile(dir, cwd, sessionId) {
   return path.join(dir, 'claude-home', 'projects', folder, `${sessionId}.jsonl`)
 }
 
+// Where Claude Code keeps a session's job state, as `jobStateFile` in
+// src/main/sessions/claude.ts reads it.
 function jobStateFile(dir, id) {
   return path.join(dir, 'claude-home', 'jobs', id, 'state.json')
 }
 
-// A session's job state, with the conversation it was copied from while it has none of its own.
+// A session's job state, with the conversation it was copied from while it
+// has none of its own, and for a copy that failed, why, as Claude Code writes
+// it (#574).
 function writeJobState(dir, session, copiedFrom) {
   const file = jobStateFile(dir, session.id)
   fs.mkdirSync(path.dirname(file), { recursive: true })
@@ -278,7 +292,10 @@ function writeJobState(dir, session, copiedFrom) {
     JSON.stringify({
       sessionId: session.sessionId,
       cwd: session.cwd,
-      ...(copiedFrom ? { copiedFromSessionId: copiedFrom } : {})
+      ...(copiedFrom ? { copiedFromSessionId: copiedFrom } : {}),
+      ...(session.state === 'failed'
+        ? { state: 'failed', detail: `source session ${copiedFrom} not found` }
+        : {})
     })
   )
 }
