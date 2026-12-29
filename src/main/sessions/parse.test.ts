@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { logsText, parseAgentsJson, parseNotTrusted, parseStartOutput } from './parse'
+import { logsText, parseAgentsJson, parseFailure, parseNotTrusted, parseStartOutput } from './parse'
 
 // What Claude Code 2.1.332 printed in the hand check (see docs/wiki/claude-code-sessions.md).
 const FIRST_START = `Starting background service…
@@ -90,6 +90,7 @@ describe('parseAgentsJson', () => {
       status: 'busy',
       state: 'working',
       waitingFor: null,
+      failure: null,
       cwd: '/Users/me/code/app',
       sessionId: '1bc2dc82-a693-44a8-b8d7-791ec7f648ad',
       startedAt: 1797008517337,
@@ -102,6 +103,25 @@ describe('parseAgentsJson', () => {
     expect(session).toMatchObject({ status: null, state: 'done' })
   })
 
+  it('reads a failed session, which has no status and no reason in the listing (#574)', () => {
+    // As Claude Code 2.1.352 listed one in the hand check of #574.
+    const [session] = parseAgentsJson(
+      JSON.stringify([
+        {
+          id: 'c929ff19',
+          cwd: '/Users/me/code/app',
+          kind: 'background',
+          startedAt: 1798577818513,
+          sessionId: 'c929ff19-fb73-423c-beb2-8248c0a56508',
+          name: 'hecaton-probe-failed',
+          state: 'failed'
+        }
+      ])
+    )
+    // Its reason is in its job state, which the runner reads.
+    expect(session).toMatchObject({ status: null, state: 'failed', failure: null })
+  })
+
   it('accepts a start time written as a date', () => {
     const [session] = parseAgentsJson(
       JSON.stringify([{ ...base, id: '0000000b', startedAt: '2026-12-11T17:01:57.337Z' }])
@@ -112,6 +132,42 @@ describe('parseAgentsJson', () => {
   it('refuses output that is not a JSON array', () => {
     expect(() => parseAgentsJson('{"sessions":[]}')).toThrow('did not print a JSON array')
     expect(() => parseAgentsJson('not json')).toThrow()
+  })
+})
+
+describe('parseFailure (#574)', () => {
+  // What Claude Code 2.1.352 wrote to ~/.claude/jobs/<id>/state.json for the
+  // failed session in the hand check of #574, cut short.
+  const failed = {
+    state: 'failed',
+    detail: 'source session c929ff19-fb73-423c-beb2-8248c0a56508 not found',
+    tempo: 'idle',
+    template: 'bg',
+    name: 'hecaton-probe-failed',
+    sessionId: 'c929ff19-fb73-423c-beb2-8248c0a56508',
+    daemonShort: 'c929ff19'
+  }
+
+  it("reads Claude Code's reason from a failed session's job state", () => {
+    expect(parseFailure(JSON.stringify(failed))).toBe(
+      'source session c929ff19-fb73-423c-beb2-8248c0a56508 not found'
+    )
+  })
+
+  it('reads no reason from a job state that does not say it failed', () => {
+    // A session that has not failed yet keeps a note of its own there.
+    const waiting = { ...failed, state: 'working', detail: '(idle — send a prompt to start)' }
+    expect(parseFailure(JSON.stringify(waiting))).toBeNull()
+  })
+
+  it.each([
+    ['not JSON', 'not json'],
+    ['a JSON array', '[]'],
+    ['no detail', JSON.stringify({ state: 'failed' })],
+    ['an empty detail', JSON.stringify({ state: 'failed', detail: '  ' })],
+    ['a detail that is not text', JSON.stringify({ state: 'failed', detail: { code: 2 } })]
+  ])('reads no reason from %s', (_what, text) => {
+    expect(parseFailure(text)).toBeNull()
   })
 })
 

@@ -1,19 +1,30 @@
-import { realpathSync } from 'node:fs'
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createFakeScenario, type FakeScenario } from '../../../test/helpers/fakes'
 import { run } from '../platform/exec'
-import { ClaudeBackgroundRunner, startArgs } from './claude'
+import { ClaudeBackgroundRunner, jobStateFile, startArgs } from './claude'
 import { SessionStartError, WorkspaceNotTrustedError, isSessionMarker, sessionEnv } from './runner'
 
 let scenario: FakeScenario | undefined
 afterEach(() => scenario?.cleanup())
 
-/** A runner whose `claude` is the fake. */
+/**
+ * A runner whose `claude` is the fake, and whose `~/.claude` is the folder
+ * where the fake keeps job states (#574).
+ */
 function setup(): { runner: ClaudeBackgroundRunner; scenario: FakeScenario; cwd: string } {
   scenario = createFakeScenario()
   const fake = scenario
-  const runner = new ClaudeBackgroundRunner(fake.run)
+  const runner = new ClaudeBackgroundRunner(fake.run, { claudeDir: fake.claudeDir })
   return { runner, scenario: fake, cwd: realpathSync(fake.dir) }
+}
+
+/** Writes a session's job state as it stands. */
+function writeJobState(claudeDir: string, id: string, text: string): void {
+  const file = jobStateFile(claudeDir, id)
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, text)
 }
 
 describe('ClaudeBackgroundRunner against the fake claude', () => {
@@ -308,6 +319,49 @@ describe('ClaudeBackgroundRunner against the fake claude', () => {
     expect(scenario.calls().filter((call) => call.args[0] === 'agents')).toMatchObject([
       { args: ['agents', '--json', '--all'] },
       { args: ['agents', '--json', '--all'] }
+    ])
+  })
+
+  it('lists a session Claude Code could not start as failed, with its reason from its job state (#574)', async () => {
+    const { runner, scenario, cwd } = setup()
+    const id = await runner.start({ name: 'hecaton-app-chat-1', cwd })
+    scenario.failSession(id, 'source session c929ff19-fb73-423c-beb2-8248c0a56508 not found')
+    expect(await runner.list()).toMatchObject([
+      {
+        id,
+        status: null,
+        state: 'failed',
+        failure: 'source session c929ff19-fb73-423c-beb2-8248c0a56508 not found'
+      }
+    ])
+  })
+
+  it('reads no reason for a failed session whose job state is missing or is not JSON (#574)', async () => {
+    const { runner, scenario, cwd } = setup()
+    const missing = await runner.start({ name: 'hecaton-app-chat-1', cwd })
+    const broken = await runner.start({ name: 'hecaton-app-chat-2', cwd })
+    scenario.failSession(missing, null)
+    scenario.failSession(broken, null)
+    writeJobState(scenario.claudeDir, broken, '{"state": "failed", "detail": "cut sh')
+    // Still listed as failed: the app shows it failed, with no reason.
+    expect(await runner.list()).toMatchObject([
+      { id: missing, status: null, state: 'failed', failure: null },
+      { id: broken, status: null, state: 'failed', failure: null }
+    ])
+  })
+
+  it('reads the job state of a failed session only, never of one that runs or is stopped (#574)', async () => {
+    const { runner, scenario, cwd } = setup()
+    const running = await runner.start({ name: 'hecaton-app-chat-1', cwd })
+    const stopped = await runner.start({ name: 'hecaton-app-chat-2', cwd })
+    await runner.stop(stopped)
+    // Job states that would give a reason, were they read.
+    for (const id of [running, stopped]) {
+      writeJobState(scenario.claudeDir, id, JSON.stringify({ state: 'failed', detail: 'Not read' }))
+    }
+    expect(await runner.list()).toMatchObject([
+      { id: running, status: 'idle', failure: null },
+      { id: stopped, status: null, state: 'done', failure: null }
     ])
   })
 

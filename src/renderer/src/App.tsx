@@ -133,7 +133,7 @@ export function App(): JSX.Element {
           visibleAgentTerminalId={visibleAgentTerminalId}
           title={title}
           stopped={
-            agent?.stopped && projectId
+            agent?.stopped && !agent.failed && projectId
               ? {
                   label: agent.label,
                   restart: () =>
@@ -144,6 +144,7 @@ export function App(): JSX.Element {
                 }
               : null
           }
+          failed={agent?.failed ? { label: agent.label, reason: agent.failed.reason } : null}
           visibleDevTerminalId={selection?.kind === 'dev' ? selection.terminalId : null}
           onSelectDevTerminal={(id) => select(id ? { kind: 'dev', terminalId: id } : null)}
           strip={

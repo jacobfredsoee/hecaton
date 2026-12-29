@@ -10,6 +10,7 @@ function session(id: string, status: string): SessionInfo {
     status,
     state: 'working',
     waitingFor: null,
+    failure: null,
     cwd: '/code/app',
     sessionId: `${id}-uuid`,
     startedAt: 1,

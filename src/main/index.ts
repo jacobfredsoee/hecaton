@@ -210,9 +210,12 @@ void app.whenReady().then(async () => {
     : { kind: 'node', script: reportScript }
 
   // Every session gets the status line command, which keeps the rate limits
-  // for the usage bars (#28).
+  // for the usage bars (#28). An end-to-end test names the folder where the
+  // fake `claude` keeps job states, in place of your ~/.claude (#574).
+  const claudeDirForTest = launchedByTest() ? process.env['HECATON_E2E_CLAUDE_DIR'] : undefined
   const runner = new ClaudeBackgroundRunner(undefined, {
-    statusLine: statusLineCommandLine(reportRuntime, paths.usageDir)
+    statusLine: statusLineCommandLine(reportRuntime, paths.usageDir),
+    ...(claudeDirForTest ? { claudeDir: claudeDirForTest } : {})
   })
   const usage = new UsageService({
     dir: paths.usageDir,

@@ -25,6 +25,13 @@
 // A session started with --append-system-prompt-file has the brief's text
 // kept in <dir>/claude-briefs.json, by session name.
 //
+// Job states are kept in <dir>/claude-home/jobs/<id>/state.json, as Claude
+// Code keeps them in ~/.claude, and the app reads them there through
+// HECATON_E2E_CLAUDE_DIR (#574). A session listed with `state: "failed"` is
+// one Claude Code could not start: `claude attach` refuses it with the
+// reason in its job state, as the real one does, and `rm <id>` removes its
+// job state with it.
+//
 // With --settings naming a status line command and canned JSON in
 // <dir>/claude-statusline.json, a new background session runs that command
 // through /bin/sh, or Git Bash's sh on Windows, with the JSON on stdin, as
@@ -92,6 +99,12 @@ function fakeSessions(dir, args) {
   if (args[0] === 'attach' && args.length === 2) {
     const session = store.sessions.find((candidate) => candidate.id === args[1])
     if (!session) fail(`No background session ${args[1]}`)
+    if (session.state === 'failed') {
+      // As Claude Code 2.1.352 refused one in the hand check of #574.
+      const detail = readJson(jobStateFile(dir, session.id), {}).detail ?? 'it failed'
+      fs.writeSync(1, `Session ${session.id} can't start — ${detail}\n`)
+      process.exit(1)
+    }
     if (session.status === undefined) {
       // Attaching resumes a stopped session (see docs/wiki/claude-code-sessions.md).
       session.status = 'idle'
@@ -229,6 +242,7 @@ function fakeSessions(dir, args) {
       fs.writeSync(1, `stopped ${session.id}\n`)
     } else {
       store.sessions = store.sessions.filter((candidate) => candidate !== session)
+      fs.rmSync(path.dirname(jobStateFile(dir, session.id)), { recursive: true, force: true })
       fs.writeSync(1, `removed ${session.id}\n`)
     }
     save()
@@ -236,6 +250,12 @@ function fakeSessions(dir, args) {
   }
 
   return false
+}
+
+// Where Claude Code keeps a session's job state, as `jobStateFile` in
+// src/main/sessions/claude.ts reads it.
+function jobStateFile(dir, id) {
+  return path.join(dir, 'claude-home', 'jobs', id, 'state.json')
 }
 
 // Runs the session's status line command, as Claude Code does after an

@@ -56,6 +56,8 @@ describe('badgeFor', () => {
     [{ status: 'waiting', state: 'blocked', waitingFor: 'permission prompt' }, 'permission prompt'],
     [{ status: 'waiting', state: 'blocked', waitingFor: 'input' }, 'waiting: input'],
     [{ status: null, state: 'done', waitingFor: null }, 'stopped'],
+    // One Claude Code could not start, listed with no status (#574).
+    [{ status: null, state: 'failed', waitingFor: null }, 'failed'],
     [{ status: 'hibernating', state: 'deep', waitingFor: null }, 'hibernating: deep'],
     [{ status: 'odd', state: null, waitingFor: null }, 'odd']
   ])('shows %j as %j', (session, badge) => {
@@ -71,6 +73,11 @@ describe('agentGroup (#102)', () => {
     [null, 'done']
   ] as const)('lists a chat or role agent whose session is %j under %j', (status, group) => {
     expect(agentGroup({ status })).toBe(group)
+  })
+
+  it('lists one Claude Code lists as failed under Done, as a stopped one (#574)', () => {
+    const failed = { status: null, state: 'failed' }
+    expect(agentGroup(failed)).toBe('done')
   })
 
   it('lists a stopped one that is being restarted at the top at once', () => {
@@ -278,6 +285,55 @@ describe('AgentService', () => {
     pty.started[1]?.exit({ exitCode: 1, signal: null })
     expect(service.view('app').agents).toEqual([])
     expect(service.view('app').stoppedAgents).toMatchObject([{ label: 'Chat 1', stopped: true }])
+  })
+
+  it("lists a chat Claude Code lists as failed under Done, as failed, with Claude Code's reason (#574)", async () => {
+    const { runner, service } = setup()
+    runner.add({
+      id: 'aaaaaaa1',
+      name: 'hecaton-app-chat-1',
+      status: null,
+      state: 'failed',
+      failure: 'source session a07a4f55-3140-47fa-96b9-2e5b6ea797fc not found'
+    })
+    // Its reason could not be read: still failed, with none.
+    runner.add({ id: 'aaaaaaa2', name: 'hecaton-app-chat-2', status: null, state: 'failed' })
+    runner.add({ id: 'aaaaaaa3', name: 'hecaton-app-chat-3', status: null, state: 'done' })
+    await service.selectProject('app')
+    await service.refresh()
+
+    const view = service.view('app')
+    expect(view.agents).toEqual([])
+    expect(
+      view.stoppedAgents.map(({ label, badge, stopped, failed }) => ({
+        label,
+        badge,
+        stopped,
+        failed
+      }))
+    ).toEqual([
+      {
+        label: 'Chat 1',
+        badge: 'failed',
+        stopped: true,
+        failed: { reason: 'source session a07a4f55-3140-47fa-96b9-2e5b6ea797fc not found' }
+      },
+      { label: 'Chat 2', badge: 'failed', stopped: true, failed: { reason: null } },
+      // A stopped one has no failure.
+      { label: 'Chat 3', badge: 'stopped', stopped: true, failed: undefined }
+    ])
+    expect(view.done.map((entry) => entry.kind === 'agent' && entry.sessionId).sort()).toEqual([
+      'aaaaaaa1',
+      'aaaaaaa2',
+      'aaaaaaa3'
+    ])
+
+    // Remove takes it off the list.
+    await service.removeSession('app', 'aaaaaaa1')
+    expect(service.view('app').stoppedAgents.map((agent) => agent.label)).toEqual([
+      'Chat 2',
+      'Chat 3'
+    ])
   })
 
   it('lists stopped chats from an earlier run under Done, and a gone one nowhere', async () => {

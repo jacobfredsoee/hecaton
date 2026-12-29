@@ -1,11 +1,13 @@
 // The SessionRunner that drives Claude Code background sessions through the
 // `claude` command: docs/wiki/sessions.md and docs/wiki/claude-code-sessions.md.
 
-import { isAbsolute } from 'node:path'
+import { readFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { isAbsolute, join } from 'node:path'
 import { isEffort } from '../../shared/effort'
 import { MODEL_NAME } from '../../shared/models'
 import { CommandError, firstLine, run, type RunOptions, type RunResult } from '../platform/exec'
-import { parseAgentsJson, parseNotTrusted, parseStartOutput } from './parse'
+import { parseAgentsJson, parseFailure, parseNotTrusted, parseStartOutput } from './parse'
 import {
   sessionEnv,
   SESSION_PREFIX,
@@ -27,6 +29,11 @@ export const EDIT_TOOLS = 'Edit|Write|NotebookEdit'
 export interface ClaudeRunnerOptions {
   /** The status line command every session gets, through --settings (#28). */
   statusLine?: string
+  /**
+   * Claude Code's own folder, which holds each session's job state (#574).
+   * Your `~/.claude` when left out; a test gives one of its own.
+   */
+  claudeDir?: string
 }
 
 export class ClaudeBackgroundRunner implements SessionRunner {
@@ -61,9 +68,20 @@ export class ClaudeBackgroundRunner implements SessionRunner {
   // With --all, stopped sessions are listed too, with no status. Without it
   // they would vanish from the list, and the app could not tell a stopped
   // session (attach resumes it) from one that is gone.
+  // The listing gives no reason for a failed session, so its job state is
+  // read for it, and for it alone: a poll opens no file per session (#574).
   async list(): Promise<SessionInfo[]> {
     const { stdout } = await this.claude(['agents', '--json', '--all'], { timeoutMs: 15_000 })
-    return parseAgentsJson(stdout).filter((session) => session.name.startsWith(SESSION_PREFIX))
+    const sessions = parseAgentsJson(stdout).filter((session) =>
+      session.name.startsWith(SESSION_PREFIX)
+    )
+    return Promise.all(
+      sessions.map(async (session) =>
+        session.state === 'failed'
+          ? { ...session, failure: await this.failure(session.id) }
+          : session
+      )
+    )
   }
 
   async stop(id: string): Promise<void> {
@@ -77,6 +95,21 @@ export class ClaudeBackgroundRunner implements SessionRunner {
   async logs(id: string): Promise<string> {
     const { stdout } = await this.claude(['logs', checkId(id)], { timeoutMs: 30_000 })
     return stdout
+  }
+
+  /**
+   * Why Claude Code could not start a session, from its job state. Null when
+   * that file is missing, cannot be read or says no reason.
+   */
+  private async failure(id: string): Promise<string | null> {
+    // The id names a folder: anything but a session id could point elsewhere.
+    if (!SESSION_ID.test(id)) return null
+    const claudeDir = this.options.claudeDir ?? join(homedir(), '.claude')
+    try {
+      return parseFailure(await readFile(jobStateFile(claudeDir, id), 'utf8'))
+    } catch {
+      return null
+    }
   }
 
   attachCommand(id: string): AttachCommand {
@@ -168,6 +201,15 @@ export function startArgs(
   // comes last (see docs/wiki/claude-code-permissions.md).
   if (allowedTools?.length) args.push('--allowed-tools', ...allowedTools)
   return args
+}
+
+/**
+ * Where Claude Code keeps a background session's job state, which says why
+ * it failed (#574): `<claudeDir>/jobs/<id>/state.json`, where `<id>` is the
+ * session's 8-character id (docs/wiki/claude-code-sessions.md). Pure.
+ */
+export function jobStateFile(claudeDir: string, id: string): string {
+  return join(claudeDir, 'jobs', id, 'state.json')
 }
 
 function checkId(id: string): string {

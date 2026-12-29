@@ -51,9 +51,12 @@ export function noteText(note: { role: string | null; text: string }): string {
   return `${note.role ? `${capitalized(note.role)}: ` : ''}${note.text}`
 }
 
-/** A short word for an agent's state, or Claude Code's own words when they are unknown. */
+/**
+ * A short word for an agent's state, or Claude Code's own words when they are
+ * unknown. `failed` is a session Claude Code could not start (#574).
+ */
 export type AgentBadge =
-  'working' | 'idle' | 'permission prompt' | 'stopped' | 'starting' | (string & {})
+  'working' | 'idle' | 'permission prompt' | 'stopped' | 'failed' | 'starting' | (string & {})
 
 export interface AgentView {
   sessionId: string
@@ -115,6 +118,13 @@ export interface AgentView {
   replaces?: string[]
   /** For a talk (#123): the key of the issue it is about, `owner/repo#number`. */
   talkAbout?: string
+  /**
+   * For a chat, talk, explainer or agent from the bar whose session Claude
+   * Code lists as failed (#574): it could not start, and attaching does not
+   * bring it back, so it has Remove and no Restart. `reason` is Claude Code's
+   * own words, shown as text, or null when they could not be read.
+   */
+  failed?: { reason: string | null }
 }
 
 /**

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
-import { mkdirSync, symlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, symlinkSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
+import { jobStateFile } from '../src/main/sessions/claude'
 import { createFakeScenario, fakeProgramsEnv, FAKES_BIN } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
@@ -89,6 +90,55 @@ test('starts a chat, talks to it, stops it to Done, restarts it, and removes it 
     await expect(done).toHaveCount(0)
     await expect(pane.getByText('No agents yet.')).toBeVisible()
     expect(scenario.sessions()).toEqual([])
+    await app.close()
+  } finally {
+    base.cleanup()
+    scenario.cleanup()
+  }
+})
+
+test("shows a chat Claude Code lists as failed under Done, with Claude Code's reason, and Remove in Restart's place (#574)", async () => {
+  const base = tempFolder('hecaton-failed-')
+  const scenario = createFakeScenario()
+  try {
+    const { app, page } = await launchApp({ scenario })
+    const pane = agentsPane(page)
+    await addProject(app, page, base.path, { fullSuite: true })
+    await newChat(page)
+    await expect(pane.getByRole('button', { name: /^Chat 1/ })).toContainText('idle')
+    const sessionId = scenario.sessions()[0]?.id ?? ''
+
+    // Claude Code could not start it, as a copy of a conversation that is not there (#573).
+    const reason = 'source session a07a4f55-3140-47fa-96b9-2e5b6ea797fc not found'
+    scenario.failSession(sessionId, reason)
+    const done = pane.locator('details.agents-done')
+    await expect(done.locator('summary')).toHaveText('Done (1)')
+    await done.locator('summary').click()
+    const doneList = pane.getByRole('list', { name: 'Done' })
+    const row = doneList.getByRole('button', { name: /^Chat 1/ })
+    await expect(row).toContainText('failed')
+    await expect(row).not.toContainText('stopped')
+    // Its reason, on a line under its type, all of it in the tooltip.
+    const why = pane.getByLabel('Why Chat 1 failed')
+    await expect(why).toHaveText(`Claude Code: ${reason}`)
+    await expect(why).toHaveAttribute('title', `Claude Code: ${reason}`)
+    // Attaching does not bring it back, so there is no Restart, here or in the terminal pane.
+    await expect(pane.getByRole('button', { name: /^Restart/ })).toHaveCount(0)
+    await expect(page.getByText('Chat 1 failed. Claude Code could not start it')).toBeVisible()
+    const terminalPane = page.getByRole('region', { name: 'Terminal' })
+    await expect(terminalPane.getByText(`Claude Code: ${reason}`)).toBeVisible()
+    await expect(terminalPane.getByRole('button', { name: 'Restart' })).toHaveCount(0)
+
+    // Remove takes it away, with its job state, as `claude rm` does.
+    await doneList.getByRole('button', { name: 'Remove', exact: true }).click()
+    await pane
+      .getByRole('dialog', { name: 'Remove Chat 1' })
+      .getByRole('button', { name: 'Remove' })
+      .click()
+    await expect(done).toHaveCount(0)
+    await expect(pane.getByText('No agents yet.')).toBeVisible()
+    expect(scenario.sessions()).toEqual([])
+    expect(existsSync(jobStateFile(scenario.claudeDir, sessionId))).toBe(false)
     await app.close()
   } finally {
     base.cleanup()
