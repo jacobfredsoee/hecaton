@@ -1,7 +1,7 @@
 ---
 title: Fake agents
-summary: How the fake `claude` plays a team's agents, an agent from the agent bar and a chat in the end-to-end tests from a script, a chat that starts idle and how a spec stops it, a typed line with no step for it, a team agent shown working once its step is done, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
-updated: 2026-12-27
+summary: How the fake `claude` plays a team's agents, an agent from the agent bar and a chat in the end-to-end tests from a script, a chat that starts idle, how a spec gives it a conversation and how it stops it, a typed line with no step for it, a team agent shown working once its step is done, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
+updated: 2026-12-29
 ---
 
 ## What it does
@@ -66,7 +66,11 @@ runs the steps for that line. A talk and a team's agent start with a
 prompt, so they start busy and run their `start` steps. With no `start`
 step for its role, a team's agent stays busy until the spec changes its
 session with `scenario.updateSession`, which is how `e2e/recover.spec.ts`
-holds a hand-off on a busy session (#517, [[busy-hand-offs]]). A spec stops
+holds a hand-off on a busy session (#517, [[busy-hand-offs]]). A chat
+that starts idle has no transcript until a line is typed into it, as in
+Claude Code, so **Model and effort** restarts it with no conversation to
+resume; a spec that needs one, as `e2e/models.spec.ts` does, gives it one
+with `scenario.converse` ([[restart-on-model]]). A spec stops
 a chat as you do, with `stopAgent` ([[end-to-end-helpers]]). The fake's `stop` takes
 the session's status away, so the app lists it stopped and the chat moves
 to Done, "Done (1)".

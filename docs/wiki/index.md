@@ -1,7 +1,7 @@
 ---
 title: Hecaton wiki
 summary: What Hecaton is, and one line per page of this wiki.
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Hecaton
@@ -65,7 +65,8 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[chat-names]]: the name each session shows: the one it gives itself with the chat-name command, every session the app starts, the one the app gives it, and for a chat the one you give it with Rename, which wins, where each shows, and how each is kept and forgotten.
 - [[chat-name-command]]: the chat-name command with which every session names itself, the brief that gives it the command, a chat's or the naming part at the end of every other brief, its allow rule, and what the command checks and writes.
 - [[typing-into-sessions]]: when the app types into a session, how a hand-off is typed only into an idle one, why one can wait on a busy session, and the answer line and the sent-back line.
-- [[models-and-effort]]: where an agent's model and effort come from, the taskmaster's choice among them, the Model and Effort fields, the model line, and a restart on another model or effort.
+- [[models-and-effort]]: where an agent's model and effort come from, the taskmaster's choice among them, the Model and Effort fields, and the model line.
+- [[restart-on-model]]: how Model and effort restarts an agent on another model or effort, when it does, which conversation it resumes, its own, the one it was copied from or none, and when it refuses.
 - [[new-team-agent]]: how a new agent is made in a team's record with `newTeamAgent`, its id, session name, token and naming key, and the five places that call it.
 - [[agent-start]]: how `TeamAgentStarts` gives a team's agent its brief and its session, which starts in the base folder whatever its step, with the edit guard while the project keeps agents in their checkout, how `launch` starts it on the model and effort of `startsOn` and saves it with its start time, and the one place to change each.
 - [[team-brief-values]]: where a team agent's brief values are built from the team's record, by its step and for a planner, and its report and request command lines from its report identity with `commandLines`.
@@ -146,14 +147,14 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[end-to-end-terminal-helpers]]: how an end-to-end spec finds the shown terminal and reads it with `shownTerminal` and `terminalText`, types a line with `typeLine`, writes through the app with `writeToTerminal`, also to a hidden terminal, opens a development terminal on the fake tty with `openFakeTerminal`, reads a terminal's size from the fake tty or the fake `claude attach`, which prints at 80 x 24 before its terminal is fitted, makes the fake tty print escape sequences and reads its echo, clicks text in a terminal with `{ force: true }`, and types `window.hecaton` with `HecatonApi`.
 - [[end-to-end-settings-helpers]]: the helpers the end-to-end specs open, change and save a project's settings with, `openSettings`, `saveSettings`, `autoMergeByDefault`, `switchRolesOn` and `switchRolesOff`, and the places that keep their own steps in the dialog.
 - [[recording-notifications]]: how an end-to-end spec keeps the system notifications and the Dock badge off your screen with `recordNotifications`, reads what the app showed and clicks a notification, and the specs that do not call it yet.
-- [[fake-agents]]: how the fake `claude` plays a team's agents, an agent from the agent bar and a chat in the end-to-end tests from a script, a chat that starts idle and how a spec stops it, a typed line with no step for it, a team agent shown working once its step is done, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
+- [[fake-agents]]: how the fake `claude` plays a team's agents, an agent from the agent bar and a chat in the end-to-end tests from a script, a chat that starts idle, how a spec gives it a conversation and how it stops it, a typed line with no step for it, a team agent shown working once its step is done, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
 - [[fake-gh-helpers]]: how an end-to-end spec shows pull request #12 on the fake `gh` with `pullRequest` and `shownRules`, takes it to a merge with `mergeableRules` and reads the merges with `merges`, lists an issue with `ghIssue` and `ghLabels`, and the `github` rules for issue #3, `SHA1`, `SHA2` and `wikiConflict`, all in `e2e/fix-setup.ts`.
 - [[first-team]]: how an end-to-end spec reads the selected project's id, its first team's record and the paths of the team's event log, pairs file and folder from the app's data folder, and runs the real report command as one of the team's agents, with `firstTeam` and `REPORT`, and the reads of the data folder that stay in specs.
 - [[measuring-the-window]]: why an end-to-end test must not depend on the window's size, how a test measures the window with `boxOf` and `within` and no DOM types, and how it checks that something moves and stands still with reduce motion.
-- [[claude-code-sessions]]: what was checked by hand about Claude Code's background sessions: starting, listing, attaching, stopping, resuming, a session's transcript, names, the trust prompt and the environment.
+- [[claude-code-sessions]]: what was checked by hand about Claude Code's background sessions: starting, listing, attaching, stopping, resuming, a session's transcript and job state, names, the trust prompt and the environment.
 - [[claude-code-terminal]]: what was checked by hand about Claude Code in the app's terminals: the screen, typing, resizing, scrolling, the alternate screen of `claude attach`, its OSC 8 links and a click on one, Shift+Enter, `/theme` and the colour queries.
-- [[claude-code-models-and-effort]]: what was checked by hand about `--model`, `/model`, a restart on the same conversation, `--effort` and `CLAUDE_EFFORT`.
+- [[claude-code-models-and-effort]]: what was checked by hand about `--model`, `/model`, a restart on the same conversation, a restart of a session with no conversation and of a copy, `--effort` and `CLAUDE_EFFORT`.
 - [[claude-code-status-line]]: what was checked by hand about the status line command, its JSON and the rate limits.
 - [[claude-code-permissions]]: what was checked by hand about permission prompts: `--allowed-tools`, hand-offs typed by the app, a request on standard input, Read rules, a `PreToolUse` hook that refuses an edit, and how Claude Code reads a hook's exit.
 - [[claude-code-plugins]]: what was checked by hand about loading the app's skills as one plugin folder with `--plugin-dir`, that a repo's own skills do not reach a session started in a base folder above it, and how a second plugin with a link gives them to it, while `--add-dir` is refused and a repo's `.claude` as a plugin runs its hooks.
-- [[hand-checks]]: how a check against the real Claude Code is set up and read: a trusted folder that no test run empties, the probe's transcript, and a probe started with the app's own arguments.
+- [[hand-checks]]: how a check against the real Claude Code is set up and read: a trusted folder that no test run empties, the probe's transcript and job state, and a probe started with the app's own arguments.

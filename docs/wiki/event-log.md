@@ -1,7 +1,7 @@
 ---
 title: The event log
 summary: The one log per team where its agents and the app record what happened, its lines, every event type with who writes it and how the timeline shows it, how the app reads and checks a line, and the order of the lines.
-updated: 2026-12-23
+updated: 2026-12-29
 ---
 
 ## What it does
@@ -96,7 +96,7 @@ step does, since the app reads its step ([[lead-pick]]).
 | `cleaned` | The clean-up after a merge ([[merging]]) | `branch`, and `branchDeleted` | Cleaned up |
 | `stopped` | The team is stopped | none | Team stopped |
 | `restarted` | Restart starts an agent's session again ([[stuck]]) | `agent`, `sessionId` | An agent was restarted |
-| `model-changed` | An agent is restarted on another model or effort (#103, [[models-and-effort]]) | `agent`, `sessionId`, `model`, `effort` | model-changed (see Gotchas) |
+| `model-changed` | An agent is restarted on another model or effort (#103, [[restart-on-model]]) | `agent`, `sessionId`, `model`, `effort` | model-changed (see Gotchas) |
 | `agent-stopped` | The app stopped a question librarian once it answered or failed (#220, [[question-librarian]]) | `agent`, and `source`, the line that made it done | Stopped librarian-q1 |
 | `edit-blocked` | The edit guard refused an edit of a team's agent outside its checkout (#300, [[edit-guard]]). Written by the guard, which Claude Code runs in the agent's session, not by the main process | `agent`, `path`, the edited file with `..` and links resolved | Blocked an edit outside the checkout: `<path>`, under the agent, the one app line shown under an agent. No badge, question or gate reads it |
 

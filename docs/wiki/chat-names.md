@@ -1,7 +1,7 @@
 ---
 title: Chat and agent names
 summary: The name each session shows, the one it gives itself with the chat-name command, the one the app gives it, and for a chat the one you give it with Rename, which wins, where each shows, and how each is kept and forgotten. The command and the brief that gives it are on chat-name-command.
-updated: 2026-12-27
+updated: 2026-12-29
 ---
 
 ## What it does
@@ -105,7 +105,7 @@ about, so it names itself by running a command.
 - **Kept** across a restart of the app, a restart from Done (the same
   session, which keeps its brief) and a **Model and effort** change, which
   passes the brief again with the same key, and the allow rule
-  ([[models-and-effort]]). An agent from the bar's brief file, which holds
+  ([[restart-on-model]]). An agent from the bar's brief file, which holds
   its naming part, is passed as it is; a chat's, a talk's and an
   explainer's brief is written again (`restartOnModel`). Their record
   follows the new session with its key and name: `replace`, `replaceTalk`

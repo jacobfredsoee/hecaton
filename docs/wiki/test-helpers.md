@@ -1,7 +1,7 @@
 ---
 title: Test helpers
 summary: The helpers tests share in test/helpers/, the one build of the agent commands, the one reader of a parse result and the one parsed role file, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, how a test reaches the fakes' files and calls only through FakeScenario, and how it keeps a fake's rules when it changes them.
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 ## What it does
@@ -28,14 +28,17 @@ on [[fake-gh-helpers]].
     `FAKES_BIN`, `FAKE_LOGIN_SHELL`, `createFakeScenario` (a scenario folder
     that says what the fake `claude` and `gh` answer, and an `env` that puts
     the fakes first on the `PATH`, and on Windows names them as test
-    programs), `fakeProgramsEnv()`, the variables that name Node with each
-    fake's script ([[checks-on-windows]]), `createFakeShell`,
+    programs, and names the fake's `claude-home` in
+    `HECATON_E2E_CLAUDE_DIR`), `fakeProgramsEnv()`, the variables that name
+    Node with each fake's script ([[checks-on-windows]]), `createFakeShell`,
     `isRunning`, and two free functions: `jsonLines(file)`, the one reader
     of the fakes' JSON Lines files, and `flagValue(args, flag)`, the value
     after a flag in a call's arguments. The `FakeScenario` it returns
     changes what the fakes answer with `setRules`, `untrust`,
-    `attachPrints`, `attachReportsSize`, `statusLine`, `updateSession` and
-    `removeSession`, runs
+    `attachPrints`, `attachReportsSize`, `statusLine`, `updateSession`,
+    `removeSession` and `converse`, which gives a fake session a transcript,
+    as its first message does, so a restart on another model resumes it
+    (#573, [[restart-on-model]]), runs
     a command under the scenario's environment with `run`, and reads what
     they hold and did with `rules`, `calls`, `starts`, `typed`, `briefs`,
     `sessions` and `caffeinates`.
@@ -46,7 +49,10 @@ on [[fake-gh-helpers]].
     whose `start` throws `WorkspaceNotTrustedError` for a folder in its
     `untrusted` set, and whose `logs` returns what its `output` map holds
     for a session, an empty string when it holds nothing, and throws for a
-    session not listed (#305).
+    session not listed (#305). Its `conversationToResume` answers what its
+    `conversations` map holds for a session, by id: the session id to
+    resume, null for none, or an error it throws; a session not there has
+    its own conversation (#573).
   - `fake-pty.ts`: `FakePty` and `fakePtySpawner`, an in-memory
     pseudo-terminal.
   - `git.ts`: temporary folders and git repositories, with `git`,

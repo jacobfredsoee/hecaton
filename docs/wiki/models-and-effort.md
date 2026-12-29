@@ -1,7 +1,7 @@
 ---
 title: Models and effort
-summary: Where an agent's model and effort come from, the Model and Effort fields, the model line that says what each agent really runs on, and how Model and effort restarts an agent on the same conversation.
-updated: 2026-12-23
+summary: Where an agent's model and effort come from, the Model and Effort fields, and the model line that says what each agent really runs on. A restart on another model or effort is on its own page.
+updated: 2026-12-29
 ---
 
 ## What it does
@@ -12,7 +12,7 @@ it ([[lead-choice]]), the role file's, or your Claude Code default.
 You choose them with two fields that look and work the same in the agent
 bar, in **Model and effort** on an agent, and for a role in a project's
 settings. Each agent's model line says what it really runs on. A change on
-an agent restarts it on the same conversation, once it is idle.
+an agent restarts it once it is idle ([[restart-on-model]]).
 
 What was checked by hand about `--model`, `/model`, `--effort` and
 `CLAUDE_EFFORT` is on [[claude-code-models-and-effort]]. The project's
@@ -49,12 +49,7 @@ settings for each role are on [[project-settings]].
 - `src/main/usage/service.ts`: `runningModel` and `runningEffort`, what a
   session runs, from its status line ([[claude-code-status-line]]).
   `ModelLine` in `AgentsPane.tsx` shows it.
-- `src/main/sessions/agents.ts`, on `AgentService`: `changeModel`,
-  `applyModelChanges`, `applyModelChange` and `restartOnModel`, with
-  `modelChanges`, the pending changes; and `whenToRestart`.
-- `src/main/pairs/service.ts`: `restartOnModel` and `restartAgentOnModel`
-  for a team's agent, and the `model-changed` event. The resume is
-  `TeamAgentStarts.resumeOnModel` in `src/main/pairs/agent-start.ts`.
+- The restart's code is on [[restart-on-model]].
 - Tests: `src/main/roles/model.test.ts`, `src/shared/models.test.ts`,
   `src/renderer/src/models/modelList.test.ts`, `claude.test.ts`,
   `agents.test.ts` and `src/main/pairs/service.test.ts`; end to end,
@@ -148,41 +143,6 @@ as the same when the running model's id has it as a part (`sameModel`), so
 `opus` matches `claude-opus-5-5`. A status line that names no effort shows
 the effort asked for, or none for your default. `modelLine` decides.
 
-**Restarting on another model or effort.** Typing `/model` into a session
-asks a question on screen ([[claude-code-models-and-effort]]), so the app
-never changes a running session that way. **Model and effort** on an agent
-restarts it instead:
-
-- It starts from the model and effort the agent was asked to run on, so
-  changing one keeps the other. Empty means your default: no `--model` or
-  `--effort`, even for an agent with a role.
-- The app stops the session, starts it again under the same name on the
-  same conversation, with `--resume <sessionId>` and the new `--model` and
-  `--effort`, and removes the old session, so the agent is listed once. A
-  restart passes the effort again, since a start without `--effort` runs at
-  your default, and so are an agent's brief, the brief of a chat (#144), a
-  talk and an explainer (#532), with the same key for its name file, a
-  role's skills folder, a project role's repo skills plugin (#538) and the
-  allow rules, an explainer's Read rule and the
-  chat-name command's among them (#305, #532), which a copy started with
-  `--resume` does not keep ([[sessions]]). The record follows the new
-  session with the name the agent gave itself ([[chat-names]]).
-- It does so only when the session is `idle` or stopped, by a fresh session
-  list right before (`whenToRestart`: now, pending or gone). While it is
-  `busy` or `waiting` the change shows as pending on the agent, naming what
-  changes (`pendingLine`): "Restarts on sonnet when idle", "Restarts on high
-  effort when idle". Nothing is typed and nothing is stopped meanwhile. The
-  pending changes are tried again each time the session list changes, a
-  newer change for the same agent replaces one, and they last while the app
-  runs.
-- A team's agent is restarted in its project's reconciler run
-  (`restartAgentOnModel`), which records the new session, model and effort
-  on the agent and writes a `model-changed` event with them. The window
-  keeps showing the agent across the restart, although its session id is
-  new.
-- A session that is gone drops the change, for any agent, a team's too:
-  "Could not restart on <model>, <effort>: its session is gone."
-
 ## Decisions
 
 - 2026-12-17 (#377): a project's setting for a role, in `roleModels`,
@@ -219,9 +179,6 @@ restarts it instead:
   the role file (`ROLE_CHOICE_EMPTY` says so), though the agent bar's
   placeholder reads "Default model". In **Model and effort** it means your
   Claude Code default, with no flag at all.
-- A pending change lives in memory only: it is lost when the app quits.
-- A restart of a team's agent passes the brief file written at its start,
-  not one written again ([[agent-start]]).
 
 ## Known debt
 

@@ -1,7 +1,7 @@
 ---
 title: The issue view
 summary: How selecting an issue shows it in the middle of the window, what the view shows and how its description is drawn, its actions with Clarify and Talk about it or Open talk, and what is selected in the middle of each project, kept per project while the app runs.
-updated: 2026-12-27
+updated: 2026-12-29
 ---
 
 ## What it does
@@ -123,7 +123,7 @@ instead: an agent, the trust terminal or a development terminal.
   ([[notifications]]).
 - Within a project, showing a terminal still closes the issue view.
 - An agent restarted on another model is still followed to its new session
-  ([[models-and-effort]]). A selected agent or development terminal that is
+  ([[restart-on-model]]). A selected agent or development terminal that is
   gone shows nothing selected.
 - With no project, a development terminal can still be selected; the window
   keeps that one apart from every project's (`NO_PROJECT`).

@@ -1,7 +1,7 @@
 ---
 title: Testing
 summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, how the fakes run and which tests skip on a Windows PC, that the window's tests have no DOM, the fake programs and how they pick a rule, that the code under test runs commands with the run's environment, that `electron` in a unit test gives no Electron API, that test data names no private host, what keeps a test run started by git off the repository it was started in, and where the tests are.
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 ## What it does
@@ -110,7 +110,12 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   same call never answers. A missing `<program>.json` is no rules
   (`loadRules`). A call no rule matches prints its arguments and exits 99, so
   a test that forgot a rule fails loudly. With no rule the fake `claude`
-  also keeps background sessions, as Claude Code does, answers `logs <id>`
+  also keeps background sessions, as Claude Code does, keeps their
+  transcripts and job states in `<scenario>/claude-home` as Claude Code
+  keeps them in `~/.claude` (a transcript is written with the first
+  message, a copy names its source until then, a copy of a conversation
+  with no transcript fails with no status, and `rm` deletes the job state,
+  #573, [[claude-code-models-and-effort]]), answers `logs <id>`
   with `<session name> recent output`, the name in bold, an escape code as
   the real one prints them (#305), and can play a team's agents from a
   script ([[fake-agents]]).

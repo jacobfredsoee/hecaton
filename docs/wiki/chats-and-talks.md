@@ -1,7 +1,7 @@
 ---
 title: Chats and talks
 summary: Chats, talks, explainers and agents from the agent bar once they stop, Done and when each stopped, talks about an issue, and explainers in short. The names they show are on chat-names, and explainers in full on explainers.
-updated: 2026-12-22
+updated: 2026-12-29
 ---
 
 ## What it does
@@ -100,7 +100,7 @@ pane. The button, and **Open talk** once the issue has a talk, are on
 - It runs on your Claude Code default model and effort, with a brief that
   is only its naming part (#532, [[chat-name-command]]). **Model and effort**
   changes it afterwards, as for any chat, and its record follows it to the
-  new session ([[models-and-effort]]).
+  new session ([[restart-on-model]]).
 - One talk per issue. The main process decides: while the record names a
   session that is listed, stopped or not, the button opens that one and
   starts nothing. A talk removed with **Remove** is
