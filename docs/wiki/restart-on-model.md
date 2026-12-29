@@ -63,30 +63,34 @@ fields you choose them with, are on [[models-and-effort]].
     ([[claude-code-sessions]]): `--resume <its sessionId>`.
   - **The one it was copied from.** A restart that resumes a session still
     listed makes a copy ([[glossary]]), which has no transcript of its own
-    until its next message. Its job state, `~/.claude/jobs/<id>/state.json`, names its source in
-    `copiedFromSessionId`, and if that one's transcript is there the restart
-    uses `--resume <source>`. Only this one step is followed: the chain of
-    copies does not grow, since `claude rm` deletes a job state and a
-    removed session resumed comes back as itself.
+    until its next message. Its job state, `~/.claude/jobs/<id>/state.json`,
+    names its source in `copiedFromSessionId`, and if that one's transcript
+    is there the restart uses `--resume <source>`. Only this one step is
+    followed: the chain of copies does not grow, since `claude rm` deletes a
+    job state and a removed session resumed comes back as itself.
   - **None**, for a chat or an agent from the agent bar changed before
     anyone wrote to it: the new session starts without `--resume`, and you
     see the same empty chat on the new model and effort.
-- If it cannot tell, because the job state is missing, is not JSON or names
-  a source that is not a session id, nothing is stopped: the agent keeps
-  running on its old model and conversation, the change is dropped, and the
-  project shows "Could not restart on <model>, <effort>: Could not tell
-  whether it has a conversation, from its job state: …".
+- If it cannot tell, nothing is stopped: the agent keeps running on its old
+  model and conversation, the change is dropped, and the project shows
+  "Could not restart on <model>, <effort>: …" with the reason. A job state
+  that is missing or is not a JSON object, or whose `copiedFromSessionId` is
+  not text, gives "Could not tell whether it has a conversation, from its
+  job state: …". A `copiedFromSessionId` that is text but not a session id
+  is checked after that, when its transcript is looked for, and gives "Not a
+  conversation's id: …".
 - Only then does the app stop the session, start it again under the same
   name with the `--resume` chosen above, if any, and the new `--model` and
-  `--effort`, and remove the old session, so the agent is listed once. A restart passes
-  the effort again, since a start without `--effort` runs at your default,
-  and so are an agent's brief, the brief of a chat (#144), a talk and an
-  explainer (#532), with the same key for its name file, a role's skills
-  folder, a project role's repo skills plugin (#538) and the allow rules, an
-  explainer's Read rule and the chat-name command's among them (#305, #532),
-  which a copy started with `--resume` does not keep, and which a start with
-  no conversation needs as much ([[sessions]]). The record follows the new
-  session with the name the agent gave itself ([[chat-names]]).
+  `--effort`, and remove the old session, so the agent is listed once. A
+  restart passes the effort again, since a start without `--effort` runs at
+  your default, and so are an agent's brief, the brief of a chat (#144), a
+  talk and an explainer (#532), with the same key for its name file, a
+  role's skills folder, a project role's repo skills plugin (#538) and the
+  allow rules, an explainer's Read rule and the chat-name command's among
+  them (#305, #532), which a copy started with `--resume` does not keep, and
+  which a start with no conversation needs as much ([[sessions]]). The
+  record follows the new session with the name the agent gave itself
+  ([[chat-names]]).
 - A team's agent is restarted in its project's reconciler run
   (`restartAgentOnModel`), which asks `conversationToResume` before the stop
   too, so one that cannot tell is refused and left running. With no
