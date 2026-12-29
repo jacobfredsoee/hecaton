@@ -36,7 +36,7 @@ Moved to three pages of the wiki: [`issue-list.md`](wiki/issue-list.md), [`label
 
 ## 9. Sessions
 
-Moved to eight pages of the wiki: [`sessions.md`](wiki/sessions.md), [`session-names.md`](wiki/session-names.md), [`chats-and-talks.md`](wiki/chats-and-talks.md), [`chat-names.md`](wiki/chat-names.md), [`typing-into-sessions.md`](wiki/typing-into-sessions.md) and [`models-and-effort.md`](wiki/models-and-effort.md), with the taskmaster's session in [`taskmaster.md`](wiki/taskmaster.md) and a question librarian's in [`asking-a-librarian.md`](wiki/asking-a-librarian.md).
+Moved to nine pages of the wiki: [`sessions.md`](wiki/sessions.md), [`session-names.md`](wiki/session-names.md), [`chats-and-talks.md`](wiki/chats-and-talks.md), [`chat-names.md`](wiki/chat-names.md), [`typing-into-sessions.md`](wiki/typing-into-sessions.md), [`models-and-effort.md`](wiki/models-and-effort.md) and [`restart-on-model.md`](wiki/restart-on-model.md), with the taskmaster's session in [`taskmaster.md`](wiki/taskmaster.md) and a question librarian's in [`asking-a-librarian.md`](wiki/asking-a-librarian.md).
 
 ## 10. Checkout slots
 

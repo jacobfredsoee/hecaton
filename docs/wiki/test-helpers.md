@@ -28,20 +28,20 @@ on [[fake-gh-helpers]].
     `FAKES_BIN`, `FAKE_LOGIN_SHELL`, `createFakeScenario` (a scenario folder
     that says what the fake `claude` and `gh` answer, and an `env` that puts
     the fakes first on the `PATH`, and on Windows names them as test
-    programs), `fakeProgramsEnv()`, the variables that name Node with each
-    fake's script ([[checks-on-windows]]), `createFakeShell`,
+    programs, and names the fake's `claude-home` in
+    `HECATON_E2E_CLAUDE_DIR`), `fakeProgramsEnv()`, the variables that name
+    Node with each fake's script ([[checks-on-windows]]), `createFakeShell`,
     `isRunning`, and two free functions: `jsonLines(file)`, the one reader
     of the fakes' JSON Lines files, and `flagValue(args, flag)`, the value
     after a flag in a call's arguments. The `FakeScenario` it returns
     changes what the fakes answer with `setRules`, `untrust`,
     `attachPrints`, `attachReportsSize`, `statusLine`, `updateSession`,
-    `removeSession` and `failSession`, which lists a session as failed with
-    its reason in its job state (#574), runs
+    `removeSession` and `converse`, which gives a fake session a transcript,
+    as its first message does, so a restart on another model resumes it
+    (#573, [[restart-on-model]]), runs
     a command under the scenario's environment with `run`, and reads what
     they hold and did with `rules`, `calls`, `starts`, `typed`, `briefs`,
-    `sessions` and `caffeinates`. Its `claudeDir` is where the fake `claude`
-    keeps job states, which a test gives the runner as its `claudeDir`
-    ([[claude-code-failed-sessions]]).
+    `sessions` and `caffeinates`.
   - `modes.ts`: `expectMode(path, mode)`, a file's permission bits, which
     checks nothing on Windows ([[checks-on-windows]]).
   - `fake-forge.ts`: `FakeForge`, an in-memory `Forge`.
@@ -49,7 +49,10 @@ on [[fake-gh-helpers]].
     whose `start` throws `WorkspaceNotTrustedError` for a folder in its
     `untrusted` set, and whose `logs` returns what its `output` map holds
     for a session, an empty string when it holds nothing, and throws for a
-    session not listed (#305).
+    session not listed (#305). Its `conversationToResume` answers what its
+    `conversations` map holds for a session, by id: the session id to
+    resume, null for none, or an error it throws; a session not there has
+    its own conversation (#573).
   - `fake-pty.ts`: `FakePty` and `fakePtySpawner`, an in-memory
     pseudo-terminal.
   - `git.ts`: temporary folders and git repositories, with `git`,

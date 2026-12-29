@@ -24,13 +24,15 @@ which start does what on [[team-agent-starts]].
 ## Where the code is
 
 - `src/main/sessions/claude.ts`: `ClaudeBackgroundRunner`, the one
-  `SessionRunner`: `start`, `list`, `stop`, `remove`, `logs` and
-  `attachCommand`;
-  and `startArgs`, the command line of a start.
+  `SessionRunner`: `start`, `list`, `stop`, `remove`, `logs`,
+  `attachCommand`, and `conversationToResume`, the conversation a restart on
+  another model continues, read from Claude Code's transcripts and job
+  states in `ClaudeRunnerOptions.claudeDir` ([[restart-on-model]]); and
+  `startArgs`, the command line of a start, and `transcriptFile`.
 - `src/main/sessions/runner.ts`: `StartOptions`, `SESSION_PREFIX`,
   `SessionStartError`, `WorkspaceNotTrustedError`, `isSessionMarker` and
   `sessionEnv`. `src/main/sessions/parse.ts`: `parseStartOutput`,
-  `parseNotTrusted` and `parseAgentsJson`.
+  `parseNotTrusted`, `parseAgentsJson` and `parseCopiedFrom`.
 - `src/main/sessions/agents.ts`, on `AgentService`: `newChat`,
   `newRoleAgent` and `talk`; `startInBaseFolder` and `terminalExited`, for
   an untrusted folder; `sync` and `attach`, the terminals.
@@ -67,8 +69,9 @@ claude --bg --name <name> --append-system-prompt-file <brief> --plugin-dir <skil
 After the name, each part is there only when it is given: the brief for
 every session but a talk; the skills folder for a session with a role, and
 the repo skills plugin for a project role whose repo is not the base folder
-(below); the model and effort when chosen and `--resume` on another model
-([[models-and-effort]]); the settings, below; the first prompt, which a
+(below); the model and effort when chosen ([[models-and-effort]]), and
+`--resume` on another model when there is a conversation to resume
+([[restart-on-model]]); the settings, below; the first prompt, which a
 chat has none of;
 and the allow rules, last, since `--allowed-tools` takes a list and would
 swallow a prompt after it ([[claude-code-permissions]]). `startArgs`
@@ -233,6 +236,10 @@ with the native installer instead.
 
 ## Known debt
 
+- 2026-12-29 (#575): in `src/main/sessions/claude.ts`, `startArgs` still
+  checks its folders with `isAbsolute` from `node:path`, while
+  `conversationToResume` checks the session's `cwd` with `isFullPath`, the
+  project's way since #565 ([[full-paths]]). They were left as they were.
 - 2026-12-16 (#341): in the opening comment of `src/main/roles/skills.ts`,
   which #268 repointed to this wiki, the line that names
   `docs/wiki/claude-code-plugins.md` runs past 80 columns.

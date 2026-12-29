@@ -1,6 +1,7 @@
 // Test helpers around the fake programs in test/fakes/.
 
 import {
+  appendFileSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -14,7 +15,7 @@ import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { run, type RunOptions, type RunResult } from '../../src/main/platform/exec'
 import { TEST_PROGRAMS_VARIABLE } from '../../src/main/platform/test-programs'
-import { jobStateFile } from '../../src/main/sessions/claude'
+import { jobStateFile, transcriptFile } from '../../src/main/sessions/claude'
 
 export const FAKES_BIN = resolve(__dirname, '..', 'fakes', 'bin')
 export const FAKE_LOGIN_SHELL = resolve(__dirname, '..', 'fakes', 'shell', 'fake-login-shell.sh')
@@ -82,6 +83,11 @@ export interface FakeScenario {
   updateSession(id: string, change: Partial<FakeSession>): void
   /** Removes a fake session, as `claude rm` does. */
   removeSession(id: string): void
+  /**
+   * Gives a fake session a conversation, as its first message does: the
+   * transcript Claude Code writes then, which a restart resumes (#573).
+   */
+  converse(id: string): void
   /**
    * Makes a fake session one Claude Code could not start (#574): listed with
    * `state: "failed"` and no status, with the reason in its job state, or no
@@ -197,8 +203,8 @@ export function createFakeScenario(
     }
     return JSON.parse(text) as { next: number; sessions: FakeSession[] }
   }
-  // Where the fake `claude` keeps job states, as Claude Code does in
-  // ~/.claude, and where the app reads them in a test (#574).
+  // Where the fake `claude` keeps transcripts and job states, as Claude Code
+  // does in ~/.claude, and where the app reads them in a test (#573, #574).
   const claudeDir = join(dir, 'claude-home')
   const env = {
     PATH: [FAKES_BIN, process.env['PATH'] ?? ''].join(delimiter),
@@ -233,6 +239,13 @@ export function createFakeScenario(
       const store = readSessions()
       store.sessions = store.sessions.filter((session) => session.id !== id)
       writeAtomic(sessionsFile, JSON.stringify(store))
+    },
+    converse: (id) => {
+      const session = readSessions().sessions.find((candidate) => candidate.id === id)
+      if (!session) throw new Error(`No fake session ${id}`)
+      const file = transcriptFile(claudeDir, session.cwd, String(session['sessionId']))
+      mkdirSync(dirname(file), { recursive: true })
+      appendFileSync(file, `${JSON.stringify({ type: 'user', message: 'Hello' })}\n`)
     },
     failSession: (id, reason) => {
       const store = readSessions()

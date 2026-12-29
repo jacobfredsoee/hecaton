@@ -1,6 +1,6 @@
 ---
 title: Claude Code sessions
-summary: What was checked by hand about Claude Code background sessions: starting, listing, attaching, stopping, resuming, names, the trust prompt and the environment.
+summary: What was checked by hand about Claude Code background sessions: starting, listing, attaching, stopping, resuming, a session's transcript and job state, names, the trust prompt and the environment.
 updated: 2026-12-29
 ---
 
@@ -13,8 +13,7 @@ with `claude attach`, and stops and removes it with `claude stop` and
 Code about those sessions. What the app builds on it is on [[sessions]] and
 the pages it links.
 
-The hand checks are on seven pages: this one,
-[[claude-code-failed-sessions]], [[claude-code-terminal]],
+The hand checks are on six pages: this one, [[claude-code-terminal]],
 [[claude-code-models-and-effort]], [[claude-code-status-line]],
 [[claude-code-permissions]] and [[claude-code-plugins]]. A new hand check
 records what it found on the page it belongs to, with the Claude Code version
@@ -29,11 +28,14 @@ own, like [[claude-code-plugins]], says them once at the top of the block.
 - `src/main/sessions/claude.ts`: `ClaudeBackgroundRunner`, the one
   `SessionRunner` that runs `claude`: `start` (`claude --bg`, its command line
   from `startArgs`), `list` (`claude agents --json --all`), `stop`, `remove`
-  (`claude rm`), `logs` (`claude logs`, for an explainer, [[explainers]])
-  and `attachCommand` (`claude attach`).
+  (`claude rm`), `logs` (`claude logs`, for an explainer, [[explainers]]),
+  `attachCommand` (`claude attach`), and `conversationToResume`, which reads
+  a session's transcript and job state ([[restart-on-model]]).
+  `transcriptFile` builds a transcript's path by the folder rule below.
 - `src/main/sessions/parse.ts`: `parseStartOutput`, `parseNotTrusted` and
-  `parseAgentsJson` read what `claude` prints. `parse.test.ts` holds what
-  Claude Code 2.1.332 printed in the checks below.
+  `parseAgentsJson` read what `claude` prints, and `parseCopiedFrom` a job
+  state. `parse.test.ts` holds what Claude Code 2.1.332 and 2.1.352 printed
+  and wrote in the checks below.
 - `src/main/sessions/runner.ts`: `SessionInfo`, a session as the list gives
   it; `SESSION_PREFIX`, `hecaton-`; `isSessionMarker` and `sessionEnv`, which
   take the markers out of every `claude` the app runs.
@@ -96,11 +98,8 @@ most of them in a trusted folder that is not a git repository.
 - A stopped session is not in `claude agents --json`. With `--all` it is
   listed with no `status` and `state: "done"`. (2.1.332, 2026-12-11, #7) One
   stopped after a `/rename` was listed with `state: "stopped"`. (2.1.332,
-  2026-12-12, #115) A session Claude Code could not start has no `status`
-  either, and `state: "failed"`, with its reason only in its job state
-  ([[claude-code-failed-sessions]]). (2.1.352, 2026-12-29, #574) So a
-  missing `status` means stopped or failed: the app tells them apart by
-  `state: "failed"`, and reads any other `state` as stopped.
+  2026-12-12, #115) The app tells a stopped session by its missing `status`,
+  so either value is fine.
 - A session just started can be listed for a moment with no `status`, so it
   reads as stopped until the next poll. (2.1.332, 2026-12-11, #10)
 
@@ -118,11 +117,26 @@ So the app lists with `--all` ([[sessions]]).
   how a line redrawn in place looks, which `logsText` turns into one line per
   carriage return (#305).
 - What a session did, each tool call and its result, is in its transcript,
-  `~/.claude/projects/<folder>/<sessionId>.jsonl`, where `<folder>` is the
-  session's `cwd` with each `/` and `.` as `-`, and `<sessionId>` the UUID
-  `claude agents --json --all` lists. A hand check reads it to see what a
-  tool was answered, which `claude logs` does not show whole. (2.1.352,
+  `~/.claude/projects/<folder>/<sessionId>.jsonl`, where `<sessionId>` is the
+  UUID `claude agents --json --all` lists. A hand check reads it to see what
+  a tool was answered, which `claude logs` does not show whole. (2.1.352,
   2026-12-21, #300)
+- `<folder>` is the session's `cwd` with every character that is not a
+  letter or a digit as `-`, not only `/` and `.`: a session in
+  `…/test-results/probe_573 a.b` wrote to `…-test-results-probe-573-a-b`.
+  (2.1.352, 2026-12-29, #573) Not checked: the folder of a very long `cwd`,
+  or of a path on Windows.
+- The transcript is written with the session's first message. A session
+  started with no prompt, idle, has none until you write to it, and a copy
+  started with `--resume` has none of its own until its own first message
+  ([[claude-code-models-and-effort]]). (2.1.352, 2026-12-29, #573)
+- Every listed background session has a job state,
+  `~/.claude/jobs/<id>/state.json`, also one that was never written to. It
+  holds the session's state, the `detail` of a failure, and for a copy the
+  session it was copied from ([[claude-code-models-and-effort]]). (2.1.352,
+  2026-12-29, #573)
+- `claude rm <id>` keeps the session's transcript and deletes its job state,
+  the folder `~/.claude/jobs/<id>/`. (2.1.352, 2026-12-29, #573)
 - `claude attach <id>` on a stopped session resumes it, with its conversation.
   It keeps running after the attaching process ends. (2.1.332, 2026-12-11, #7)
 
@@ -212,13 +226,10 @@ on [[claude-code-models-and-effort]].
 - **Not verified:** the full set of `status`, `state` and `waitingFor` values.
   Unknown values must be shown as they are, never hidden: `parseAgentsJson`
   keeps them and `badgeFor` shows them. The first issue that depends on it
-  checks it. `state: "failed"` was first seen on a session that failed in
-  use (#574).
+  checks it.
 - A session just started can read as stopped, or be missing, for a poll or
   two. Do not take that as its end: a missing session counts as gone only
   after the grace, and `pastGrace` decides it (see [[agent-session-state]]).
-  One about to fail reads as stopped for about 11 seconds before it is
-  listed as `failed` ([[claude-code-failed-sessions]]).
 - A start with `--resume` and flags is a copy: a new session with a new `id`.
   See [[claude-code-models-and-effort]].
 - How a hand check is set up and read, in a trusted folder that no test run

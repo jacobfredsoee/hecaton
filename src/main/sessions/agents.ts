@@ -1333,6 +1333,9 @@ export class AgentService {
     }
     const project = this.requireProject(projectId)
     if (!session.sessionId) throw new Error('Claude Code did not say which conversation it holds.')
+    // Asked before anything is stopped: one that cannot tell is left as it is.
+    // A chat with no message yet has no conversation, and starts without one (#573).
+    const resume = await this.options.runner.conversationToResume(session)
     const library = this.options.roleAgents
     const record = library?.store.list(projectId).find((agent) => agent.sessionId === session.id)
     const talk = this.talkSessions(projectId).some(
@@ -1386,7 +1389,7 @@ export class AgentService {
     const restarted = await this.options.runner.start({
       name: session.name,
       cwd: project.baseFolder,
-      resume: session.sessionId,
+      ...(resume ? { resume } : {}),
       ...(brief ?? {}),
       ...(choice.model ? { model: choice.model } : {}),
       // Without --effort a restarted session runs at your default, not at its old effort

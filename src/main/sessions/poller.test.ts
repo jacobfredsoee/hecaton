@@ -29,6 +29,7 @@ function fakeRunner(lists: (SessionInfo[] | Error)[]): SessionRunner {
     start: vi.fn(),
     stop: vi.fn(),
     remove: vi.fn(),
+    conversationToResume: vi.fn(),
     logs: vi.fn(),
     attachCommand: vi.fn()
   }

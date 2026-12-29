@@ -112,6 +112,12 @@ does, and most specs in which something needs you do not yet
 - `HECATON_E2E_KEEP_AWAKE`, `1` or `0`: whether keep awake is available, so
   the CI workflow on Linux, where the toggle is hidden, can test it against
   the fake `caffeinate` ([[keep-awake]]).
+- `HECATON_E2E_CLAUDE_DIR`: the folder the app reads transcripts and job
+  states from in place of your `~/.claude`, the fake `claude`'s
+  `<scenario>/claude-home`, which `createFakeScenario` sets (#573,
+  [[restart-on-model]]). `src/main/index.ts` reads it only when
+  `launchedByTest()` and gives it to `ClaudeBackgroundRunner` as
+  `claudeDir`.
 
 **The fake `claude` plays the agents** of a team from a script the spec
 writes with `script`, with the real report and request commands from each

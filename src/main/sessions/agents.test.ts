@@ -1859,6 +1859,53 @@ You plan for {{project}}.
     }
   })
 
+  it('restarts a chat with no message since its last restart on the conversation it was copied from (#573)', async () => {
+    const { runner, service, folder } = modelSetup()
+    try {
+      await service.selectProject('app')
+      const { sessionId: first } = await service.newChat('app')
+      await service.changeModel('app', first ?? '', { model: 'opus', effort: null })
+      const second = runner.sessions[0]?.id ?? ''
+      // A copy has no transcript of its own until its first message.
+      runner.conversations.set(second, `${first}-uuid`)
+
+      await service.changeModel('app', second, { model: 'sonnet', effort: null })
+      expect(runner.started.at(-1)).toEqual({
+        name: 'hecaton-app-chat-1',
+        cwd: '/code/app',
+        resume: `${first}-uuid`,
+        model: 'sonnet'
+      })
+      expect(runner.sessions.map((session) => session.name)).toEqual(['hecaton-app-chat-1'])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('restarts nothing when it cannot tell whether the agent has a conversation (#573)', async () => {
+    const { runner, service, folder } = modelSetup()
+    try {
+      await service.selectProject('app')
+      const { sessionId } = await service.newChat('app')
+      const id = sessionId ?? ''
+      runner.conversations.set(id, new Error('Could not read its job state'))
+
+      await expect(service.changeModel('app', id, { model: 'opus', effort: null })).rejects.toThrow(
+        'Could not read its job state'
+      )
+      // Still the same session, running, on the conversation it has.
+      expect(runner.started).toHaveLength(1)
+      expect(runner.sessions).toMatchObject([{ id, status: 'idle' }])
+      expect(service.view('app').error).toBe(
+        'Could not restart on opus, your default effort: Could not read its job state'
+      )
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
   it('waits while the agent works, shown as pending, and restarts it once it is idle', async () => {
     const { runner, service, folder } = modelSetup()
     try {
@@ -2445,6 +2492,41 @@ describe('AgentService: the name a chat gives itself (#144)', () => {
     }
   })
 
+  it('starts a chat with no message yet again without --resume, on the new model and effort, with its brief and key (#573)', async () => {
+    const { runner, service, store, folder, briefOf, labels } = ownNameSetup()
+    try {
+      await service.selectProject('app')
+      const { sessionId } = await service.newChat('app')
+      const first = sessionId ?? ''
+      const brief = briefOf('hecaton-app-chat-1')
+      // Claude Code writes a conversation with its first message: there is none to resume.
+      runner.conversations.set(first, null)
+
+      expect(await service.changeModel('app', first, { model: 'fable', effort: 'xhigh' })).toEqual({
+        status: 'restarted'
+      })
+      expect(runner.started.at(-1)).toEqual({
+        name: 'hecaton-app-chat-1',
+        cwd: '/code/app',
+        briefFile: join(folder.path, 'briefs', 'app', 'hecaton-app-chat-1.md'),
+        allowedTools: ['Bash(node /app/out/cli/chat-name.cjs *)'],
+        model: 'fable',
+        effort: 'xhigh'
+      })
+      expect(briefOf('hecaton-app-chat-1')).toBe(brief)
+      // The old session is removed, and the record follows the new one.
+      const second = runner.sessions[0]?.id ?? ''
+      expect(runner.sessions.map((session) => session.id)).toEqual([second])
+      expect(second).not.toBe(first)
+      expect(store.nameKey('app', second)).toBe(KEYS[0])
+      expect(store.chatChoice('app', second)).toEqual({ model: 'fable', effort: 'xhigh' })
+      expect(labels()).toEqual(['Chat 1'])
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
   it('leaves a chat started before alone: Chat N, and no brief on a model change', async () => {
     const { runner, service, folder, labels } = ownNameSetup()
     try {
@@ -2640,6 +2722,35 @@ describe('AgentService: every agent names itself (#532)', () => {
       expect(store.ownName('app', second)).toBeNull()
       expect(store.nameKey('app', second)).toBeNull()
       expect(existsSync(nameFile)).toBe(false)
+      service.stop()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('starts an agent from the bar with no message yet again without --resume, with its brief, skills and key (#573)', async () => {
+    const { runner, service, store, folder, briefOf } = namingSetup()
+    try {
+      await service.selectProject('app')
+      const first = await started(service.newRoleAgent('app', 'reviewer'))
+      const brief = briefOf('hecaton-app-reviewer-1')
+      runner.conversations.set(first, null)
+
+      await service.changeModel('app', first, { model: 'opus', effort: 'low' })
+      expect(runner.started.at(-1)).toEqual({
+        name: 'hecaton-app-reviewer-1',
+        cwd: '/code/app',
+        briefFile: join(folder.path, 'briefs', 'app', 'hecaton-app-reviewer-1.md'),
+        skillsDir: SKILLS_DIR,
+        allowedTools: [ALLOW],
+        model: 'opus',
+        effort: 'low'
+      })
+      expect(briefOf('hecaton-app-reviewer-1')).toBe(brief)
+      const second = runner.sessions[0]?.id ?? ''
+      expect(runner.sessions.map((session) => session.id)).toEqual([second])
+      expect(store.list('app')).toMatchObject([{ sessionId: second, model: 'opus', effort: 'low' }])
+      expect(store.nameKey('app', second)).toBe(KEYS[0])
       service.stop()
     } finally {
       folder.cleanup()

@@ -110,7 +110,12 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   same call never answers. A missing `<program>.json` is no rules
   (`loadRules`). A call no rule matches prints its arguments and exits 99, so
   a test that forgot a rule fails loudly. With no rule the fake `claude`
-  also keeps background sessions, as Claude Code does, answers `logs <id>`
+  also keeps background sessions, as Claude Code does, keeps their
+  transcripts and job states in `<scenario>/claude-home` as Claude Code
+  keeps them in `~/.claude` (a transcript is written with the first
+  message, a copy names its source until then, a copy of a conversation
+  with no transcript fails with no status, and `rm` deletes the job state,
+  #573, [[claude-code-models-and-effort]]), answers `logs <id>`
   with `<session name> recent output`, the name in bold, an escape code as
   the real one prints them (#305), and can play a team's agents from a
   script ([[fake-agents]]). It keeps job states in

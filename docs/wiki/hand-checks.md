@@ -1,6 +1,6 @@
 ---
 title: Hand checks
-summary: How a check against the real Claude Code is set up and read in this repo: a trusted folder that no test run empties, the session markers taken out, attaching from an agent's shell, the probe's transcript, and a probe started with the arguments the app itself builds.
+summary: How a check against the real Claude Code is set up and read in this repo: a trusted folder that no test run empties, the probe's transcript and job state, and a probe started with the arguments the app itself builds.
 updated: 2026-12-29
 ---
 
@@ -11,7 +11,7 @@ for one are in `CLAUDE.md`, under "Checking against the real Claude Code":
 throwaway `hecaton-probe-` sessions with a prompt that touches no files,
 stopped and removed afterwards, never the installed app or its data folder.
 This page is how such a check is set up and read. What the checks found is
-on the seven `claude-code-*` pages, listed on [[claude-code-sessions]].
+on the six `claude-code-*` pages, listed on [[claude-code-sessions]].
 
 ## Where the code is
 
@@ -23,6 +23,8 @@ A probe that should start as the app does imports these:
 - `src/main/roles/project-roles.ts`: `roleSkillsRepo`.
 - `src/main/sessions/runner.ts`: `sessionEnv`, the session markers to take
   out of a probe's environment ([[sessions]]).
+- `src/main/sessions/claude.ts`: `transcriptFile`, which a probe can import
+  too, to find its transcript (#573).
 
 ## How it works
 
@@ -33,22 +35,19 @@ A probe that should start as the app does imports these:
   was not (#533). A git repo inside it is not trusted
   ([[claude-code-sessions]]).
 - **Started as the app starts a session:** with `--bg` and the session
-  markers removed. An agent's own shell has them, so run each `claude` of
-  the check with `env -u <name>` for every variable whose name
-  `isSessionMarker` matches (#574).
-- **Attaching from an agent's shell.** `claude attach` needs a
-  pseudo-terminal, which an agent's shell is not. On macOS,
-  `script -q <file> claude attach <id> < /dev/null` gives it one and keeps
-  what it printed in `<file>` (#574).
+  markers removed.
 - **With the app's own arguments.** A small TypeScript script that imports
   the functions above and prints or runs their arguments runs with
   `node_modules/.bin/jiti <script>.ts` (#538). `jiti` comes with ESLint and
   Vite, not as a dependency of the repo's own.
 - **Reading what it did.** Which skills a probe was offered, which it
   called and what each tool answered are in its transcript,
-  `~/.claude/projects/<folder>/<sessionId>.jsonl`, where `<folder>` is the
-  session's `cwd` with each `/` and `.` as `-` ([[claude-code-sessions]]).
-  `claude logs` does not show them whole.
+  `~/.claude/projects/<folder>/<sessionId>.jsonl`. [[claude-code-sessions]]
+  says how `<folder>` is named, and that a probe started with no prompt has
+  no transcript until its first message. `claude logs` does not show them
+  whole. Why a start failed, and which session a copy came from, are in its
+  job state, `~/.claude/jobs/<id>/state.json`
+  ([[claude-code-models-and-effort]]).
 - **Recorded** on the `claude-code-*` page it belongs to, each fact with
   the Claude Code version, the date and the issue.
 

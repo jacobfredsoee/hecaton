@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { logsText, parseAgentsJson, parseFailure, parseNotTrusted, parseStartOutput } from './parse'
+import {
+  logsText,
+  parseAgentsJson,
+  parseCopiedFrom,
+  parseFailure,
+  parseNotTrusted,
+  parseStartOutput
+} from './parse'
 
 // What Claude Code 2.1.332 printed in the hand check (see docs/wiki/claude-code-sessions.md).
 const FIRST_START = `Starting background service…
@@ -132,6 +139,40 @@ describe('parseAgentsJson', () => {
   it('refuses output that is not a JSON array', () => {
     expect(() => parseAgentsJson('{"sessions":[]}')).toThrow('did not print a JSON array')
     expect(() => parseAgentsJson('not json')).toThrow()
+  })
+})
+
+describe('parseCopiedFrom (#573)', () => {
+  // Parts of the job state of a copy that had no message yet, as Claude Code
+  // 2.1.352 wrote it in the hand check of #573, and of a chat started with no
+  // prompt.
+  const COPY = `{
+    "state": "working",
+    "detail": "(idle \\u2014 send a prompt to start)",
+    "respawnFlags": ["--name", "hecaton-probe-573", "--effort", "low", "--model", "opus"],
+    "sessionId": "4fb12b55-c3bd-4a14-92ea-c70e25124db7",
+    "resumeSessionId": "4fb12b55-c3bd-4a14-92ea-c70e25124db7",
+    "backend": "daemon",
+    "copiedFromSessionId": "874de933-81ce-40f2-81c3-e06e6937a1a2"
+  }`
+  const NEW_CHAT = `{
+    "state": "done",
+    "sessionId": "1f40f57d-ba1e-483e-a695-cec090c05595",
+    "resumeSessionId": "1f40f57d-ba1e-483e-a695-cec090c05595"
+  }`
+
+  it('reads the session a copy came from, and none for a session that is no copy', () => {
+    expect(parseCopiedFrom(COPY)).toBe('874de933-81ce-40f2-81c3-e06e6937a1a2')
+    expect(parseCopiedFrom(NEW_CHAT)).toBeNull()
+    expect(parseCopiedFrom('{"copiedFromSessionId":null}')).toBeNull()
+  })
+
+  it('throws for a job state it does not understand', () => {
+    expect(() => parseCopiedFrom('')).toThrow()
+    expect(() => parseCopiedFrom('[]')).toThrow('The job state is not a JSON object')
+    expect(() => parseCopiedFrom('{"copiedFromSessionId":{"id":"x"}}')).toThrow(
+      `The job state's copiedFromSessionId is not text: {"id":"x"}`
+    )
   })
 })
 

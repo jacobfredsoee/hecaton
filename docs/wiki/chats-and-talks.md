@@ -1,6 +1,6 @@
 ---
 title: Chats and talks
-summary: Chats, talks, explainers and agents from the agent bar once they stop, Done and when each stopped, one Claude Code could not start, talks about an issue, and explainers in short. The names they show are on chat-names, and explainers in full on explainers.
+summary: Chats, talks, explainers and agents from the agent bar once they stop, Done and when each stopped, talks about an issue, and explainers in short. The names they show are on chat-names, and explainers in full on explainers.
 updated: 2026-12-29
 ---
 
@@ -13,9 +13,7 @@ with **Explain** on its heading ([[explainers]]). They, and the agents you
 start from the agent bar with a role (#201), are the sessions the app starts
 outside a team. Each is recorded in `agents/<project-id>.json`
 ([[data-on-disk]]), listed in the agents pane while it runs and under
-**Done** once it stops, and can be restarted from there. One that Claude
-Code could not start is under Done as "failed", with Claude Code's reason,
-and can only be removed (#574).
+**Done** once it stops, and can be restarted from there.
 
 A chat is called "Chat N" until it names itself or you give it a name.
 The others name themselves too, and show "Worker 2", "Talk #12" or
@@ -25,13 +23,10 @@ its start and its name among them, is on [[sessions]] and
 
 ## Where the code is
 
-- `src/main/sessions/agents.ts`: `agentGroup`, `badgeFor` and
-  `RESUME_GRACE_MS`; on `AgentService`, `view`, `stopSession`,
-  `removeSession`, `resumeSession`, `newChat` and `talk`, and the private
-  `noteStops`, `startTalk` and `restartOnModel`.
-- A failed session's reason: `ClaudeBackgroundRunner.list` and
-  `jobStateFile` in `src/main/sessions/claude.ts`, and `parseFailure` in
-  `parse.ts` ([[claude-code-failed-sessions]]).
+- `src/main/sessions/agents.ts`: `agentGroup` and `RESUME_GRACE_MS`; on
+  `AgentService`, `view`, `stopSession`, `removeSession`, `resumeSession`,
+  `newChat` and `talk`, and the private `noteStops`, `startTalk` and
+  `restartOnModel`.
 - `src/main/sessions/done.ts`: `stopTimes`, `sameStopTimes` and `doneOrder`.
 - `src/main/sessions/role-agents.ts`: `RoleAgentStore`, with each record's
   talk, explainer and stop time: `addTalk`, which replaces any talk on the
@@ -42,12 +37,11 @@ its start and its name among them, is on [[sessions]] and
   talk's session name ([[session-names]]).
 - `src/main/sessions/explainers.ts`: an explainer's prompt, label, session
   name and `explainAction`, with the rest of its code on [[explainers]].
-- `src/shared/agents.ts`: `AgentView.talkAbout` and `AgentView.failed`.
-- The window: `AgentRow`, `FailureLine` and `DoneGroup` in
+- `src/shared/agents.ts`: `AgentView.talkAbout`.
+- The window: `AgentRow` and `DoneGroup` in
   `src/renderer/src/agents/AgentsPane.tsx`, `DoneArea.tsx`,
-  `src/renderer/src/terminals/TerminalPane.tsx` with its `stopped` and
-  `failed` props, set in `App.tsx`, and `IssueTalk` and `TalkAction` in
-  `src/renderer/src/issues/IssueView.tsx`.
+  `src/renderer/src/terminals/TerminalPane.tsx`, and `IssueTalk` and
+  `TalkAction` in `src/renderer/src/issues/IssueView.tsx`.
 - Tests: `agents.test.ts`, `done.test.ts`, `role-agents.test.ts` and
   `talks.test.ts` in `src/main/sessions/`; end to end, `e2e/agents.spec.ts`,
   `e2e/talk.spec.ts` and `e2e/agents-scroll.spec.ts`.
@@ -64,8 +58,7 @@ Done or nowhere out.
   conversation ([[claude-code-sessions]]). It is back in the top list at
   once, as "starting" while Claude Code still lists it as stopped, for at
   most 30 seconds (`RESUME_GRACE_MS`). If the attach ends before the
-  session runs, it goes back under Done. A failed one has no Restart
-  (below).
+  session runs, it goes back under Done.
 - Stop's confirmation says where it goes: "Stop Chat 1? Its conversation is
   kept, and you can restart it from Done." Its terminal pane then says
   "Chat 1 is stopped. Its conversation is kept."
@@ -74,29 +67,6 @@ Done or nowhere out.
   restarts the same agents are under Done.
 - A stopped team leaves the agents pane. Its agents are restarted from the
   team ([[stuck]]).
-
-**Failed (#574).** Claude Code lists a session it could not start, such as
-one started on a conversation that is gone (#573), with no status, as a
-stopped one, but with `state: "failed"`. Attaching does not bring it back
-([[claude-code-failed-sessions]]). Such a chat, talk, explainer or agent
-from the bar:
-
-- is under **Done**, as a stopped one (`agentGroup`), with the badge
-  "failed" in place of "stopped" (`badgeFor`);
-- shows "Claude Code: <reason>" on a muted line under its second line, cut
-  at its end with all of it in its tooltip, and named "Why Chat 1 failed"
-  (`FailureLine`). With no reason, the badge still says "failed" and there
-  is no such line;
-- offers **Remove** in place of **Restart**, whether it is selected or not,
-  since it is the only way out. **Model and effort** stays (Gotchas);
-- in the terminal pane, says "Chat 1 failed. Claude Code could not start
-  it, and it cannot be restarted." with the reason under it, and no
-  Restart ([[terminal-pane]]).
-
-The main process sends it as `AgentView.failed`, `{ reason }`, with
-`reason` null when it could not be read. The reason is Claude Code's own
-words, from the session's job state, and is only ever shown as text. A
-team's agent is not this: "failed" on it is a report ([[badges]]).
 
 **When it stopped (#150).** Claude Code's listing has no stop time, so the
 app keeps one, by which Done is ordered (`doneOrder`, see [[agents-pane]]).
@@ -130,7 +100,7 @@ pane. The button, and **Open talk** once the issue has a talk, are on
 - It runs on your Claude Code default model and effort, with a brief that
   is only its naming part (#532, [[chat-name-command]]). **Model and effort**
   changes it afterwards, as for any chat, and its record follows it to the
-  new session ([[models-and-effort]]).
+  new session ([[restart-on-model]]).
 - One talk per issue. The main process decides: while the record names a
   session that is listed, stopped or not, the button opens that one and
   starts nothing. A talk removed with **Remove** is
@@ -158,17 +128,6 @@ How it starts, its prompt and the output files are on [[explainers]].
 
 ## Decisions
 
-- 2026-12-29 (#574): a failed session has no **Restart**, in its row or in
-  the terminal pane, since the hand check showed that `claude attach`
-  refuses one and leaves it failed. **Remove** takes Restart's place and
-  shows whether or not the row is selected, since it is the only way out; a
-  stopped row keeps Remove behind selection. Ruled out: Restart, which
-  attached, ended at once and dropped the agent back under Done without a
-  word.
-- 2026-12-29 (#574): one optional field, `AgentView.failed: { reason }`.
-  Ruled out: a `failed` flag beside a nullable reason. A failed session with
-  no reason still differs from a stopped one, and no other row needs a
-  change.
 - 2026-12-21 (#305): an explainer is kept in its own `explainers` list in
   `agents/<project-id>.json`, by team. Ruled out: a talk's record with a
   team id, since a talk is one per issue and `addTalk` replaces any record
@@ -181,26 +140,9 @@ The decisions about the names of chats and the other sessions are on
 
 ## Gotchas
 
-- **Model and effort** on a failed chat starts it again on the same
-  conversation. When the conversation is gone, as in #573, that start fails
-  the same way. It stays offered because #573 makes it start a fresh session,
-  which would be the way back for a failed chat.
+Nothing yet.
 
 ## Known debt
-
-- 2026-12-29 (#576): "Claude Code: <reason>" is written twice, in
-  `FailureLine` in `src/renderer/src/agents/AgentsPane.tsx` and in
-  `src/renderer/src/terminals/TerminalPane.tsx`.
-- 2026-12-29 (#576): `AgentService.view` in `src/main/sessions/agents.ts`
-  sets `failed` when the status is null, not when the agent is stopped and
-  not being restarted. A failed session being restarted would show its
-  reason line in the top list. Nothing in the window restarts one now.
-- 2026-12-29 (#576): `resumeSession` in `src/main/sessions/agents.ts` does
-  not refuse a failed session. Only the window leaves Restart out.
-- 2026-12-29 (#576): a session about to fail is listed for about 11 seconds
-  with no status and `state: "blocked"`, so it shows as "stopped" under Done,
-  with Restart, until it is listed as failed
-  ([[claude-code-failed-sessions]]).
 
 - 2026-12-17 (#424): `RoleAgentStore` in `src/main/sessions/role-agents.ts`
   keeps a project's writer in its `writers` map after the project is

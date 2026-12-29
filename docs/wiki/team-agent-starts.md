@@ -1,7 +1,7 @@
 ---
 title: Which start does what
 summary: Which method of PairService, and which of TeamAgentStarts, starts a team's agent when, with which first prompt and who saves it, from Start and Clarify to the steps of the path, a question librarian, Restart and a change of model; that a step's start reads the team's record again first; how a failed start is tried again; and which rules read when an agent was started.
-updated: 2026-12-19
+updated: 2026-12-29
 ---
 
 ## What it does
@@ -54,9 +54,11 @@ role at lead when the project has one on, with `leadValues` and
 saves the record again after each agent with its own `save`.
 
 **Every start** writes the brief and starts a new conversation, except
-restart on another model. The methods in the table are those of
-`TeamAgentStarts` except `startPair`, `startClarify`, `startStepAgents` and
-`restartAgentOnModel`, which are `PairService`'s.
+restart on another model, which writes no brief and resumes the
+conversation the agent holds, if it holds one ([[restart-on-model]]). The
+methods in the table are those of `TeamAgentStarts` except `startPair`,
+`startClarify`, `startStepAgents` and `restartAgentOnModel`, which are
+`PairService`'s.
 
 | Method | When | Saved by |
 | --- | --- | --- |
@@ -66,7 +68,7 @@ restart on another model. The methods in the table are those of
 | `planner` | An agent at the before step: from `fromBrief`, Restart of a Clarify planner (called from `restartAgent`), and a planning round (`startPlanning`, #207, its planner added first by `addStepAgent`) | `launch` |
 | `startStepAgents` | A step's agents with no session, when `advance` comes to the step (#318), each with `fromBrief`: at build of a led team, once its lead has settled the before step (#211), with `workerKickoff`, or `continueKickoff` when the `started` event says the branch had work; at review, once the pull request is reported (#198), with `reviewerKickoff`; at after, on an approved, signed-off pull request (#217), with `librarianKickoff`, in a led team only when the lead did not decide (#219) | `fromBrief` |
 | `questionLibrarian` | A question librarian, at no step (#220, [[asking-a-librarian]]): for the taskmaster's `ask-librarian` request, its agent added first by `askLibrarian`, and Restart of a removed one ([[question-librarian]]). Its own brief, `questionBrief`, and `questionKickoff`, which names the question's file | `launch` |
-| `restartAgentOnModel` | **Model and effort**: resumes the conversation, writes no brief, through `resumeOnModel` | `saveSession`, with the model and effort |
+| `restartAgentOnModel` | **Model and effort**: resumes the conversation `conversationToResume` names, or with none starts without `--resume` and with no kickoff (#573), writes no brief, through `resumeOnModel` | `saveSession`, with the model and effort |
 
 **A step's start (#318).** `advance` works out the step's kickoff once, for
 all its agents, and calls `startStepAgents` with the agents, the pull request

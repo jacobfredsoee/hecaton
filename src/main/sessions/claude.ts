@@ -5,9 +5,18 @@ import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { isEffort } from '../../shared/effort'
+import { errorMessage } from '../../shared/errors'
 import { MODEL_NAME } from '../../shared/models'
 import { CommandError, firstLine, run, type RunOptions, type RunResult } from '../platform/exec'
-import { parseAgentsJson, parseFailure, parseNotTrusted, parseStartOutput } from './parse'
+import { fileExists } from '../platform/files'
+import { isFullPath } from '../platform/full-paths'
+import {
+  parseAgentsJson,
+  parseCopiedFrom,
+  parseFailure,
+  parseNotTrusted,
+  parseStartOutput
+} from './parse'
 import {
   sessionEnv,
   SESSION_PREFIX,
@@ -22,6 +31,8 @@ import {
 type Run = (command: string, args: readonly string[], options?: RunOptions) => Promise<RunResult>
 
 const SESSION_ID = /^[0-9a-f]{8}$/
+/** A conversation's id, the `sessionId` that `claude agents --json` lists: a UUID. */
+const CONVERSATION_ID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/
 
 /** The tools that edit files, which the guard runs before (#300): a hook's matcher. */
 export const EDIT_TOOLS = 'Edit|Write|NotebookEdit'
@@ -30,8 +41,9 @@ export interface ClaudeRunnerOptions {
   /** The status line command every session gets, through --settings (#28). */
   statusLine?: string
   /**
-   * Claude Code's own folder, which holds each session's job state (#574).
-   * Your `~/.claude` when left out; a test gives one of its own.
+   * Claude Code's own folder, which holds each session's transcript and job
+   * state (#573, #574). Your `~/.claude` when left out; a test gives one of
+   * its own.
    */
   claudeDir?: string
 }
@@ -92,6 +104,33 @@ export class ClaudeBackgroundRunner implements SessionRunner {
     await this.claude(['rm', checkId(id)], { timeoutMs: 30_000 })
   }
 
+  /**
+   * Its own conversation once its transcript is there, else the one its job
+   * state says it was copied from, if that one's transcript is there, else
+   * none (#573). Throws when its job state cannot be read.
+   */
+  async conversationToResume(
+    session: Pick<SessionInfo, 'id' | 'cwd' | 'sessionId'>
+  ): Promise<string | null> {
+    if (!isFullPath(session.cwd)) {
+      throw new Error(`Claude Code did not say which folder it runs in: ${session.cwd}`)
+    }
+    const claudeDir = this.claudeDir()
+    const hasTranscript = (sessionId: string): Promise<boolean> =>
+      fileExists(transcriptFile(claudeDir, session.cwd, checkConversation(sessionId)))
+    if (await hasTranscript(session.sessionId)) return session.sessionId
+    let source: string | null
+    try {
+      source = parseCopiedFrom(await readFile(jobStateFile(claudeDir, checkId(session.id)), 'utf8'))
+    } catch (error) {
+      throw new Error(
+        `Could not tell whether it has a conversation, from its job state: ${errorMessage(error)}`,
+        { cause: error }
+      )
+    }
+    return source !== null && (await hasTranscript(source)) ? source : null
+  }
+
   async logs(id: string): Promise<string> {
     const { stdout } = await this.claude(['logs', checkId(id)], { timeoutMs: 30_000 })
     return stdout
@@ -104,9 +143,8 @@ export class ClaudeBackgroundRunner implements SessionRunner {
   private async failure(id: string): Promise<string | null> {
     // The id names a folder: anything but a session id could point elsewhere.
     if (!SESSION_ID.test(id)) return null
-    const claudeDir = this.options.claudeDir ?? join(homedir(), '.claude')
     try {
-      return parseFailure(await readFile(jobStateFile(claudeDir, id), 'utf8'))
+      return parseFailure(await readFile(jobStateFile(this.claudeDir(), id), 'utf8'))
     } catch {
       return null
     }
@@ -114,6 +152,11 @@ export class ClaudeBackgroundRunner implements SessionRunner {
 
   attachCommand(id: string): AttachCommand {
     return { command: 'claude', args: ['attach', checkId(id)], env: sessionEnv() }
+  }
+
+  /** Claude Code's own folder: your `~/.claude`, or the one a test gives. */
+  private claudeDir(): string {
+    return this.options.claudeDir ?? join(homedir(), '.claude')
   }
 
   private claude(args: string[], options: RunOptions): Promise<RunResult> {
@@ -158,7 +201,7 @@ export function startArgs(
   if (effort !== undefined && !isEffort(effort)) {
     throw new SessionStartError(`Not an effort level: ${String(effort)}`)
   }
-  if (resume !== undefined && !/^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(resume)) {
+  if (resume !== undefined && !CONVERSATION_ID.test(resume)) {
     throw new SessionStartError(`Not a session id to resume: ${resume}`)
   }
   // A relative folder would depend on the session's folder, and one that
@@ -204,9 +247,21 @@ export function startArgs(
 }
 
 /**
- * Where Claude Code keeps a background session's job state, which says why
- * it failed (#574): `<claudeDir>/jobs/<id>/state.json`, where `<id>` is the
- * session's 8-character id (docs/wiki/claude-code-sessions.md). Pure.
+/**
+ * Where Claude Code keeps a session's transcript, which it writes with the
+ * session's first message (#573): `<claudeDir>/projects/<folder>/<sessionId>.jsonl`,
+ * where `<folder>` is the folder the session runs in with every character that
+ * is not a letter or a digit as `-` (docs/wiki/claude-code-sessions.md). Pure.
+ */
+export function transcriptFile(claudeDir: string, cwd: string, sessionId: string): string {
+  return join(claudeDir, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`)
+}
+
+/**
+ * Where Claude Code keeps a background session's job state, which names the
+ * session a copy came from (#573) and says why one failed (#574):
+ * `<claudeDir>/jobs/<id>/state.json`, where `<id>` is the session's
+ * 8-character id (docs/wiki/claude-code-sessions.md). Pure.
  */
 export function jobStateFile(claudeDir: string, id: string): string {
   return join(claudeDir, 'jobs', id, 'state.json')
@@ -215,4 +270,11 @@ export function jobStateFile(claudeDir: string, id: string): string {
 function checkId(id: string): string {
   if (!SESSION_ID.test(id)) throw new Error(`Not a session id: ${JSON.stringify(id)}`)
   return id
+}
+
+function checkConversation(sessionId: string): string {
+  if (!CONVERSATION_ID.test(sessionId)) {
+    throw new Error(`Not a conversation's id: ${JSON.stringify(sessionId)}`)
+  }
+  return sessionId
 }
