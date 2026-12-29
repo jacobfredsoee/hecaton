@@ -1,7 +1,7 @@
 ---
 title: End-to-end tests
 summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, and remove what a launch made, the variables for tests, which spec covers what, and the screenshot script that is not a test.
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 ## What it does
@@ -105,6 +105,10 @@ does, and most specs in which something needs you do not yet
   as Node with a fake's script, which `createFakeScenario` sets on Windows
   only. It is read in every command's own environment, so it works in the
   unit and integration tests too ([[checks-on-windows]]).
+- `HECATON_E2E_CLAUDE_DIR`: the folder the app reads job states from in
+  place of your `~/.claude`, the runner's `claudeDir`
+  ([[claude-code-failed-sessions]], #574). `createFakeScenario` sets it to
+  `<fake dir>/claude-home`, where the fake `claude` keeps them.
 - `HECATON_E2E_KEEP_AWAKE`, `1` or `0`: whether keep awake is available, so
   the CI workflow on Linux, where the toggle is hidden, can test it against
   the fake `caffeinate` ([[keep-awake]]).

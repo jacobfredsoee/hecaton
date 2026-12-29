@@ -1,7 +1,7 @@
 ---
 title: Testing
 summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, how the fakes run and which tests skip on a Windows PC, that the window's tests have no DOM, the fake programs and how they pick a rule, that the code under test runs commands with the run's environment, that `electron` in a unit test gives no Electron API, that test data names no private host, what keeps a test run started by git off the repository it was started in, and where the tests are.
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 ## What it does
@@ -113,7 +113,11 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   also keeps background sessions, as Claude Code does, answers `logs <id>`
   with `<session name> recent output`, the name in bold, an escape code as
   the real one prints them (#305), and can play a team's agents from a
-  script ([[fake-agents]]).
+  script ([[fake-agents]]). It keeps job states in
+  `<fake dir>/claude-home/jobs/<id>/state.json`, as Claude Code keeps them in
+  `~/.claude`: `attach` refuses a session listed as failed, with the reason
+  from its job state, and `rm` removes its job state with it (#574,
+  [[claude-code-failed-sessions]]).
 - **The code under test runs commands with the run's environment.** `run`
   in `src/main/platform/exec.ts` takes `commandEnvironment` from
   `src/main/platform/environment.ts`, which is `process.env` until

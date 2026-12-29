@@ -1,7 +1,7 @@
 ---
 title: Test helpers
 summary: The helpers tests share in test/helpers/, the one build of the agent commands, the one reader of a parse result and the one parsed role file, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, how a test reaches the fakes' files and calls only through FakeScenario, and how it keeps a fake's rules when it changes them.
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 ## What it does
@@ -34,11 +34,14 @@ on [[fake-gh-helpers]].
     of the fakes' JSON Lines files, and `flagValue(args, flag)`, the value
     after a flag in a call's arguments. The `FakeScenario` it returns
     changes what the fakes answer with `setRules`, `untrust`,
-    `attachPrints`, `attachReportsSize`, `statusLine`, `updateSession` and
-    `removeSession`, runs
+    `attachPrints`, `attachReportsSize`, `statusLine`, `updateSession`,
+    `removeSession` and `failSession`, which lists a session as failed with
+    its reason in its job state (#574), runs
     a command under the scenario's environment with `run`, and reads what
     they hold and did with `rules`, `calls`, `starts`, `typed`, `briefs`,
-    `sessions` and `caffeinates`.
+    `sessions` and `caffeinates`. Its `claudeDir` is where the fake `claude`
+    keeps job states, which a test gives the runner as its `claudeDir`
+    ([[claude-code-failed-sessions]]).
   - `modes.ts`: `expectMode(path, mode)`, a file's permission bits, which
     checks nothing on Windows ([[checks-on-windows]]).
   - `fake-forge.ts`: `FakeForge`, an in-memory `Forge`.
