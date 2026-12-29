@@ -1,7 +1,7 @@
 ---
 title: End-to-end tests
 summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, and remove what a launch made, the variables for tests, which spec covers what, and the screenshot script that is not a test.
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 ## What it does
@@ -108,6 +108,12 @@ does, and most specs in which something needs you do not yet
 - `HECATON_E2E_KEEP_AWAKE`, `1` or `0`: whether keep awake is available, so
   the CI workflow on Linux, where the toggle is hidden, can test it against
   the fake `caffeinate` ([[keep-awake]]).
+- `HECATON_E2E_CLAUDE_DIR`: the folder the app reads transcripts and job
+  states from in place of your `~/.claude`, the fake `claude`'s
+  `<scenario>/claude-home`, which `createFakeScenario` sets (#573,
+  [[restart-on-model]]). `src/main/index.ts` reads it only when
+  `launchedByTest()` and gives it to `ClaudeBackgroundRunner` as
+  `claudeDir`.
 
 **The fake `claude` plays the agents** of a team from a script the spec
 writes with `script`, with the real report and request commands from each

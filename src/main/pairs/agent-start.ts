@@ -301,8 +301,9 @@ export class TeamAgentStarts {
   /**
    * Starts an agent's session again on the conversation it held, with the
    * brief written at its start and a new model and effort (#39, #103), and
-   * keeps them on the agent with the time it started. Returns the new
-   * session's id.
+   * keeps them on the agent with the time it started. With no conversation
+   * to resume, as for an agent that has had no message yet, it starts
+   * without one and with no first prompt (#573). Returns the new session's id.
    */
   async resumeOnModel(
     projectId: string,
@@ -311,7 +312,7 @@ export class TeamAgentStarts {
     agent: AgentRecord,
     roleFile: LoadedRole | undefined,
     store: PairStore,
-    resume: string,
+    resume: string | null,
     choice: ModelAndEffort
   ): Promise<string> {
     const sessionId = await this.startSession(
@@ -320,7 +321,7 @@ export class TeamAgentStarts {
       record,
       { ...agent, ...choice },
       roleFile,
-      { resume }
+      resume ? { resume } : {}
     )
     await this.saveSession(store, record, agent.id, {
       sessionId,
@@ -388,7 +389,8 @@ export class TeamAgentStarts {
    * its repo's own folder, never the team's checkout (#538), its model and
    * effort, the tools it runs with no prompt, and, while the project keeps
    * agents in their checkout, the guard (#300). `start` is the first prompt of a new
-   * conversation, or the conversation to resume. Returns the new session's id.
+   * conversation, the conversation to resume, or neither for a new one that
+   * waits (#573). Returns the new session's id.
    */
   private async startSession(
     projectId: string,
@@ -396,7 +398,7 @@ export class TeamAgentStarts {
     record: Pick<PairRecord, 'id' | 'slot'>,
     agent: AgentRecord,
     roleFile: Pick<LoadedRole, 'step' | 'placeholders' | 'repo'> | undefined,
-    start: { kickoff: string } | { resume: string }
+    start: { kickoff: string } | { resume?: string }
   ): Promise<string> {
     const pairId = record.id
     const briefFile = this.options.paths.briefFile(projectId, pairId, agent.id)

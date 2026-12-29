@@ -1,7 +1,7 @@
 ---
 title: Explainers
 summary: Explain on a running team's heading, the explainer it starts or opens, one per team, the output files the app writes for it on every click, its Read rule and fixed first prompt, and why it only reads.
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 ## What it does
@@ -136,7 +136,7 @@ emblem and no **Rename**, and the actions of a talk: **Model and effort**,
 survives a restart of the app. A change of model or effort passes its brief
 and both allow rules again, since `--resume` keeps the conversation and not
 the brief or the allow rules, and its record follows the new session
-(`replaceExplainer`, [[models-and-effort]]). While it runs it is an open
+(`replaceExplainer`, [[restart-on-model]]). While it runs it is an open
 agent of the project ([[project-activity]]), and a permission prompt of it
 is a notification, as a chat's is ([[notifications]]).
 

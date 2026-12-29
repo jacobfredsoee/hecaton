@@ -1,11 +1,16 @@
 // The SessionRunner that drives Claude Code background sessions through the
 // `claude` command: docs/wiki/sessions.md and docs/wiki/claude-code-sessions.md.
 
-import { isAbsolute } from 'node:path'
+import { readFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { isAbsolute, join } from 'node:path'
 import { isEffort } from '../../shared/effort'
+import { errorMessage } from '../../shared/errors'
 import { MODEL_NAME } from '../../shared/models'
 import { CommandError, firstLine, run, type RunOptions, type RunResult } from '../platform/exec'
-import { parseAgentsJson, parseNotTrusted, parseStartOutput } from './parse'
+import { fileExists } from '../platform/files'
+import { isFullPath } from '../platform/full-paths'
+import { parseAgentsJson, parseCopiedFrom, parseNotTrusted, parseStartOutput } from './parse'
 import {
   sessionEnv,
   SESSION_PREFIX,
@@ -20,6 +25,8 @@ import {
 type Run = (command: string, args: readonly string[], options?: RunOptions) => Promise<RunResult>
 
 const SESSION_ID = /^[0-9a-f]{8}$/
+/** A conversation's id, the `sessionId` that `claude agents --json` lists: a UUID. */
+const CONVERSATION_ID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/
 
 /** The tools that edit files, which the guard runs before (#300): a hook's matcher. */
 export const EDIT_TOOLS = 'Edit|Write|NotebookEdit'
@@ -27,6 +34,11 @@ export const EDIT_TOOLS = 'Edit|Write|NotebookEdit'
 export interface ClaudeRunnerOptions {
   /** The status line command every session gets, through --settings (#28). */
   statusLine?: string
+  /**
+   * Claude Code's own folder, which holds each session's transcript and job
+   * state (#573). Your `~/.claude` when left out; a test gives one of its own.
+   */
+  claudeDir?: string
 }
 
 export class ClaudeBackgroundRunner implements SessionRunner {
@@ -72,6 +84,35 @@ export class ClaudeBackgroundRunner implements SessionRunner {
 
   async remove(id: string): Promise<void> {
     await this.claude(['rm', checkId(id)], { timeoutMs: 30_000 })
+  }
+
+  /**
+   * Its own conversation once its transcript is there, else the one its job
+   * state says it was copied from, if that one's transcript is there, else
+   * none (#573). Throws when its job state cannot be read.
+   */
+  async conversationToResume(
+    session: Pick<SessionInfo, 'id' | 'cwd' | 'sessionId'>
+  ): Promise<string | null> {
+    if (!isFullPath(session.cwd)) {
+      throw new Error(`Claude Code did not say which folder it runs in: ${session.cwd}`)
+    }
+    const claudeDir = this.options.claudeDir ?? join(homedir(), '.claude')
+    const hasTranscript = (sessionId: string): Promise<boolean> =>
+      fileExists(transcriptFile(claudeDir, session.cwd, checkConversation(sessionId)))
+    if (await hasTranscript(session.sessionId)) return session.sessionId
+    let source: string | null
+    try {
+      source = parseCopiedFrom(
+        await readFile(join(claudeDir, 'jobs', checkId(session.id), 'state.json'), 'utf8')
+      )
+    } catch (error) {
+      throw new Error(
+        `Could not tell whether it has a conversation, from its job state: ${errorMessage(error)}`,
+        { cause: error }
+      )
+    }
+    return source !== null && (await hasTranscript(source)) ? source : null
   }
 
   async logs(id: string): Promise<string> {
@@ -125,7 +166,7 @@ export function startArgs(
   if (effort !== undefined && !isEffort(effort)) {
     throw new SessionStartError(`Not an effort level: ${String(effort)}`)
   }
-  if (resume !== undefined && !/^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(resume)) {
+  if (resume !== undefined && !CONVERSATION_ID.test(resume)) {
     throw new SessionStartError(`Not a session id to resume: ${resume}`)
   }
   // A relative folder would depend on the session's folder, and one that
@@ -170,7 +211,24 @@ export function startArgs(
   return args
 }
 
+/**
+ * Where Claude Code keeps a session's transcript, which it writes with the
+ * session's first message (#573): `<claudeDir>/projects/<folder>/<sessionId>.jsonl`,
+ * where `<folder>` is the folder the session runs in with every character that
+ * is not a letter or a digit as `-` (docs/wiki/claude-code-sessions.md). Pure.
+ */
+export function transcriptFile(claudeDir: string, cwd: string, sessionId: string): string {
+  return join(claudeDir, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`)
+}
+
 function checkId(id: string): string {
   if (!SESSION_ID.test(id)) throw new Error(`Not a session id: ${JSON.stringify(id)}`)
   return id
+}
+
+function checkConversation(sessionId: string): string {
+  if (!CONVERSATION_ID.test(sessionId)) {
+    throw new Error(`Not a conversation's id: ${JSON.stringify(sessionId)}`)
+  }
+  return sessionId
 }

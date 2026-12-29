@@ -2949,6 +2949,56 @@ describe('PairService: models (#39) and efforts (#103)', () => {
     ).toMatchObject([{ line: { agent: 'worker-1', model: 'sonnet', effort: null } }])
   })
 
+  it('starts an agent with no conversation yet again without --resume, with its brief (#573)', async () => {
+    const { worker } = await inReview()
+    runner.update(worker, { status: 'idle' })
+    // Claude Code writes a conversation with its first message: there is none to resume.
+    runner.conversations.set(worker, null)
+    const result = await service.restartOnModel('p', 'pair-1', 'worker-1', {
+      model: 'fable',
+      effort: 'xhigh'
+    })
+    const restarted = runner.sessions.find((session) => session.name === 'hecaton-p-3-worker')
+    expect(result).toEqual({ result: 'restarted', sessionId: restarted?.id })
+    expect(runner.started.at(-1)).not.toHaveProperty('resume')
+    expect(runner.started.at(-1)).toMatchObject({
+      name: 'hecaton-p-3-worker',
+      briefFile: paths.briefFile('p', 'pair-1', 'worker-1'),
+      skillsDir: SKILLS,
+      model: 'fable',
+      effort: 'xhigh'
+    })
+    expect(runner.started.at(-1)?.kickoff).toBeUndefined()
+    expect(runner.sessions.some((session) => session.id === worker)).toBe(false)
+    expect((await service.records('p'))[0]?.agents[0]).toMatchObject({
+      sessionId: restarted?.id,
+      model: 'fable',
+      effort: 'xhigh'
+    })
+  })
+
+  it('restarts an agent with no message since its last restart on the conversation it was copied from (#573)', async () => {
+    const { worker } = await inReview()
+    runner.update(worker, { status: 'idle' })
+    await service.restartOnModel('p', 'pair-1', 'worker-1', { model: 'opus', effort: null })
+    const copy = (await service.records('p'))[0]?.agents[0]?.sessionId ?? ''
+    runner.conversations.set(copy, `${worker}-uuid`)
+    await service.restartOnModel('p', 'pair-1', 'worker-1', { model: 'sonnet', effort: null })
+    expect(runner.started.at(-1)).toMatchObject({ resume: `${worker}-uuid`, model: 'sonnet' })
+  })
+
+  it('leaves the agent running when it cannot tell whether it has a conversation (#573)', async () => {
+    const { worker } = await inReview()
+    runner.update(worker, { status: 'idle' })
+    runner.conversations.set(worker, new Error('Could not read its job state'))
+    expect(
+      await service.restartOnModel('p', 'pair-1', 'worker-1', { model: 'opus', effort: null })
+    ).toEqual({ result: 'refused', reason: 'Could not read its job state' })
+    expect(runner.sessions.find((session) => session.id === worker)?.status).toBe('idle')
+    expect(runner.started).toHaveLength(2)
+    expect((await service.records('p'))[0]?.agents[0]?.sessionId).toBe(worker)
+  })
+
   it('leaves a busy or waiting agent alone, and refuses a gone one', async () => {
     const opus = { model: 'opus', effort: null }
     const { worker, reviewer } = await inReview()

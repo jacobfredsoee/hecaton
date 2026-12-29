@@ -25,7 +25,9 @@ test('shows the model an agent runs, and restarts it on another once it is no lo
     const [first] = scenario.sessions()
     expect(flagValue(scenario.starts()[0], '--model')).toBe('opus')
 
-    // Busy: the change waits, shown on the agent, and nothing is stopped or typed.
+    // Busy with a message, so it has a conversation (#573): the change waits,
+    // shown on the agent, and nothing is stopped or typed.
+    scenario.converse(first?.id ?? '')
     scenario.updateSession(first?.id ?? '', { status: 'busy', state: 'working' })
     await expect(chat).toContainText('working')
     await chat.click()

@@ -1,7 +1,7 @@
 ---
 title: The agents pane
 summary: The left pane of the window: each agent's row with its emblem, name, badge and second line, the order of a team's agents, a team's block, Queued, Done and its order, a selected agent's actions and Rename, and how the pane scrolls in its own areas. The mark on a project's tab for its open agents is on project-activity.
-updated: 2026-12-23
+updated: 2026-12-29
 ---
 
 ## What it does
@@ -140,7 +140,7 @@ polls. The pure `doneOrder` decides in the main process, and the view sends
 the order as `done`. Each stopped agent there has **Restart**.
 
 **A selected agent.** It has **Model and effort**, which restarts it on another
-model or effort ([[models-and-effort]]). A chat, talk, explainer or role agent
+model or effort ([[restart-on-model]]). A chat, talk, explainer or role agent
 has **Stop**, or **Remove** once stopped. A team's agent that is stopped or gone
 has **Restart** while its team runs ([[stuck]]); the main process decides it and
 sends it as `AgentView.canRestart`, and the window draws the button when it is

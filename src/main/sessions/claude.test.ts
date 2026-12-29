@@ -1,8 +1,10 @@
-import { realpathSync } from 'node:fs'
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createFakeScenario, type FakeScenario } from '../../../test/helpers/fakes'
+import { tempFolder } from '../../../test/helpers/git'
 import { run } from '../platform/exec'
-import { ClaudeBackgroundRunner, startArgs } from './claude'
+import { ClaudeBackgroundRunner, startArgs, transcriptFile } from './claude'
 import { SessionStartError, WorkspaceNotTrustedError, isSessionMarker, sessionEnv } from './runner'
 
 let scenario: FakeScenario | undefined
@@ -387,6 +389,121 @@ describe('ClaudeBackgroundRunner against the fake claude', () => {
       expect(Object.values(attach.env).every((value) => value === undefined)).toBe(true)
     } finally {
       process.env = saved
+    }
+  })
+})
+
+describe('ClaudeBackgroundRunner: the conversation a restart resumes (#573)', () => {
+  // A folder with a dot, a space and an underscore, each of which Claude Code
+  // writes as a dash in its transcripts' folder (checked by hand on 2.1.352).
+  const CWD = '/Users/me/my_work dir/godot.app'
+  const CHAT = { id: 'a07a4f55', cwd: CWD, sessionId: 'a07a4f55-3140-47fa-96b9-2e5b6ea797fc' }
+  const SOURCE = '874de933-81ce-40f2-81c3-e06e6937a1a2'
+
+  /** A runner whose Claude Code folder is a temporary one, and what it writes there. */
+  function claudeSetup() {
+    const folder = tempFolder('hecaton-claude-dir-')
+    const runner = new ClaudeBackgroundRunner(
+      () => Promise.reject(new Error('No claude command is run to find a conversation')),
+      { claudeDir: folder.path }
+    )
+    const write = (path: string, text: string): void => {
+      mkdirSync(dirname(path), { recursive: true })
+      writeFileSync(path, text)
+    }
+    const transcript = (sessionId: string): void =>
+      write(transcriptFile(folder.path, CWD, sessionId), '{"type":"user"}\n')
+    const jobState = (id: string, text: string): void =>
+      write(join(folder.path, 'jobs', id, 'state.json'), text)
+    return { folder, runner, transcript, jobState }
+  }
+
+  it('finds a transcript in a folder named for the session folder, every character not a letter or digit as a dash', () => {
+    expect(transcriptFile('/home/me/.claude', CWD, CHAT.sessionId)).toBe(
+      join(
+        '/home/me/.claude',
+        'projects',
+        '-Users-me-my-work-dir-godot-app',
+        'a07a4f55-3140-47fa-96b9-2e5b6ea797fc.jsonl'
+      )
+    )
+  })
+
+  it('resumes its own conversation once its transcript is there', async () => {
+    const { folder, runner, transcript } = claudeSetup()
+    try {
+      transcript(CHAT.sessionId)
+      expect(await runner.conversationToResume(CHAT)).toBe(CHAT.sessionId)
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('has none for a session with no message yet, whose job state names no source', async () => {
+    const { folder, runner, jobState } = claudeSetup()
+    try {
+      jobState(CHAT.id, JSON.stringify({ state: 'working', sessionId: CHAT.sessionId }))
+      expect(await runner.conversationToResume(CHAT)).toBeNull()
+      jobState(CHAT.id, JSON.stringify({ sessionId: CHAT.sessionId, copiedFromSessionId: null }))
+      expect(await runner.conversationToResume(CHAT)).toBeNull()
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('resumes the session a copy came from while the copy has had no message, and none when that has no transcript either', async () => {
+    const { folder, runner, transcript, jobState } = claudeSetup()
+    try {
+      jobState(CHAT.id, JSON.stringify({ sessionId: CHAT.sessionId, copiedFromSessionId: SOURCE }))
+      // A copy of a chat that never had a message, as the failed restart of #573 left it.
+      expect(await runner.conversationToResume(CHAT)).toBeNull()
+      transcript(SOURCE)
+      expect(await runner.conversationToResume(CHAT)).toBe(SOURCE)
+      // Once the copy has its own transcript, that one is the conversation.
+      transcript(CHAT.sessionId)
+      expect(await runner.conversationToResume(CHAT)).toBe(CHAT.sessionId)
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('throws, so nothing restarts, when its job state is missing or not understood', async () => {
+    const { folder, runner, jobState } = claudeSetup()
+    try {
+      await expect(runner.conversationToResume(CHAT)).rejects.toThrow(
+        'Could not tell whether it has a conversation, from its job state: ENOENT'
+      )
+      jobState(CHAT.id, 'not json')
+      await expect(runner.conversationToResume(CHAT)).rejects.toThrow(
+        'Could not tell whether it has a conversation'
+      )
+      jobState(CHAT.id, JSON.stringify({ copiedFromSessionId: 7 }))
+      await expect(runner.conversationToResume(CHAT)).rejects.toThrow(
+        "The job state's copiedFromSessionId is not text: 7"
+      )
+      jobState(CHAT.id, JSON.stringify({ copiedFromSessionId: '../../secrets' }))
+      await expect(runner.conversationToResume(CHAT)).rejects.toThrow(
+        `Not a conversation's id: "../../secrets"`
+      )
+    } finally {
+      folder.cleanup()
+    }
+  })
+
+  it('refuses a session whose folder or ids are not what Claude Code lists', async () => {
+    const { folder, runner } = claudeSetup()
+    try {
+      await expect(runner.conversationToResume({ ...CHAT, cwd: '' })).rejects.toThrow(
+        'Claude Code did not say which folder it runs in'
+      )
+      await expect(runner.conversationToResume({ ...CHAT, sessionId: '' })).rejects.toThrow(
+        "Not a conversation's id"
+      )
+      await expect(runner.conversationToResume({ ...CHAT, id: '../a07a4f55' })).rejects.toThrow(
+        'Not a session id'
+      )
+    } finally {
+      folder.cleanup()
     }
   })
 })

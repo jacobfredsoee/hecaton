@@ -15,6 +15,12 @@ export class FakeSessionRunner implements SessionRunner {
   readonly started: StartOptions[] = []
   /** What `logs` prints for a session, by id; a session with none prints an empty string. */
   readonly output = new Map<string, string>()
+  /**
+   * What `conversationToResume` answers for a session, by id: the session id
+   * to resume, null for none, or an error it throws. A session not here has
+   * its own conversation.
+   */
+  readonly conversations = new Map<string, string | null | Error>()
   private next = 1
 
   async start(options: StartOptions): Promise<string> {
@@ -46,6 +52,14 @@ export class FakeSessionRunner implements SessionRunner {
 
   async remove(id: string): Promise<void> {
     this.sessions = this.sessions.filter((session) => session.id !== id)
+  }
+
+  async conversationToResume(
+    session: Pick<SessionInfo, 'id' | 'sessionId'>
+  ): Promise<string | null> {
+    const answer = this.conversations.get(session.id)
+    if (answer instanceof Error) throw answer
+    return answer === undefined ? session.sessionId : answer
   }
 
   async logs(id: string): Promise<string> {

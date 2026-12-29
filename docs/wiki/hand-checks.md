@@ -1,7 +1,7 @@
 ---
 title: Hand checks
-summary: How a check against the real Claude Code is set up and read in this repo: a trusted folder that no test run empties, the probe's transcript, and a probe started with the arguments the app itself builds.
-updated: 2026-12-23
+summary: How a check against the real Claude Code is set up and read in this repo: a trusted folder that no test run empties, the probe's transcript and job state, and a probe started with the arguments the app itself builds.
+updated: 2026-12-29
 ---
 
 ## What it does
@@ -23,6 +23,8 @@ A probe that should start as the app does imports these:
 - `src/main/roles/project-roles.ts`: `roleSkillsRepo`.
 - `src/main/sessions/runner.ts`: `sessionEnv`, the session markers to take
   out of a probe's environment ([[sessions]]).
+- `src/main/sessions/claude.ts`: `transcriptFile`, which a probe can import
+  too, to find its transcript (#573).
 
 ## How it works
 
@@ -40,9 +42,12 @@ A probe that should start as the app does imports these:
   Vite, not as a dependency of the repo's own.
 - **Reading what it did.** Which skills a probe was offered, which it
   called and what each tool answered are in its transcript,
-  `~/.claude/projects/<folder>/<sessionId>.jsonl`, where `<folder>` is the
-  session's `cwd` with each `/` and `.` as `-` ([[claude-code-sessions]]).
-  `claude logs` does not show them whole.
+  `~/.claude/projects/<folder>/<sessionId>.jsonl`. [[claude-code-sessions]]
+  says how `<folder>` is named, and that a probe started with no prompt has
+  no transcript until its first message. `claude logs` does not show them
+  whole. Why a start failed, and which session a copy came from, are in its
+  job state, `~/.claude/jobs/<id>/state.json`
+  ([[claude-code-models-and-effort]]).
 - **Recorded** on the `claude-code-*` page it belongs to, each fact with
   the Claude Code version, the date and the issue.
 

@@ -1,7 +1,7 @@
 ---
 title: The chat-name command
 summary: The chat-name command, with which every session the app starts names itself: the brief that gives it the command, a chat's own or the naming part at the end of every other brief, its allow rule, and what the command checks and writes.
-updated: 2026-12-22
+updated: 2026-12-29
 ---
 
 ## What it does
@@ -70,7 +70,7 @@ to the session's other rules ([[sessions]]), at every start: a chat's, an
 agent from the bar's, a talk's and an explainer's from `naming`, and a team
 agent's from `allowedTools` when it has a `nameKey`. A restart on another
 model gives it again, since `--resume` does not keep the rules
-([[models-and-effort]]).
+([[restart-on-model]]).
 
 **The command.**
 

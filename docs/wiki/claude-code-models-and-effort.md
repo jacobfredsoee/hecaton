@@ -1,17 +1,18 @@
 ---
 title: Claude Code models and effort
-summary: What was checked by hand about `--model`, `/model`, a restart on the same conversation, `--effort` and `CLAUDE_EFFORT`.
-updated: 2026-12-16
+summary: What was checked by hand about `--model`, `/model`, a restart on the same conversation, a restart of a session with no conversation and of a copy, `--effort` and `CLAUDE_EFFORT`.
+updated: 2026-12-29
 ---
 
 ## What it does
 
 The app runs each agent on a model and an effort you choose, or on your own
 Claude Code default, and changes them by starting the session again on the
-same conversation. This page holds what was checked by hand against the real
-Claude Code about `--model`, `/model`, a restart on the same conversation,
-`--effort` and `CLAUDE_EFFORT`. How the app offers the choices and restarts an
-agent is on [[models-and-effort]].
+conversation it holds, if it holds one. This page holds what was checked by
+hand against the real Claude Code about `--model`, `/model`, a restart on the
+same conversation, a restart of a session that has no conversation yet and of
+a copy, `--effort` and `CLAUDE_EFFORT`. How the app offers the choices is on
+[[models-and-effort]], and how it restarts an agent on [[restart-on-model]].
 
 The sessions themselves are on [[claude-code-sessions]]. The other hand checks
 are listed there.
@@ -25,6 +26,10 @@ are listed there.
   `claude --effort`.
 - `src/main/sessions/agents.ts`: `changeModel` and `restartOnModel` start an
   agent again on another model or effort; `whenToRestart` says when.
+- `src/main/sessions/claude.ts`: `ClaudeBackgroundRunner.conversationToResume`
+  reads which conversation a restart continues from Claude Code's own files,
+  with `transcriptFile` for the transcript's path. `src/main/sessions/parse.ts`:
+  `parseCopiedFrom` reads `copiedFromSessionId` from a job state (#573).
 - `src/main/usage/service.ts`: `runningModel` and `runningEffort`, what each
   session really runs, read from its status line ([[claude-code-status-line]]).
 
@@ -50,7 +55,7 @@ those of #103 ran on macOS in a trusted folder that is not a git repository.
   the status line still names the old model. (2.1.332, 2026-12-12, #39)
 
 Answering would mean typing into a `waiting` session, which the app never
-does, so it does not switch a running session this way ([[models-and-effort]]).
+does, so it does not switch a running session this way ([[restart-on-model]]).
 
 **A restart on the same conversation**
 
@@ -64,11 +69,50 @@ does, so it does not switch a running session this way ([[models-and-effort]]).
 - `--append-system-prompt-file` is not part of the conversation, so a brief is
   passed again on the restart. (2.1.332, 2026-12-12, #39)
 - `claude rm <id>` of the old session leaves its transcript in place, and the
-  restarted session keeps working after it. (2.1.332, 2026-12-12, #39)
+  restarted session keeps working after it. (2.1.332, 2026-12-12, #39) What
+  `claude rm` keeps and deletes is on [[claude-code-sessions]].
 - With flags, Claude Code first prints "note: background session <id> keeps
   its own saved options, so the flags you passed started a copy as <new id>",
   then the usual `backgrounded · <new id> · <name>` line: a new session.
   (2.1.332, 2026-12-12, #103)
+
+**A restart of a session with no conversation, and of a copy**
+
+Claude Code writes a session's transcript only with its first message
+([[claude-code-sessions]]). The facts below were seen on a chat changed
+before its first message, and checked with `hecaton-probe-573` sessions in a
+folder named `probe_573 a.b`.
+
+- `--resume` of a session that has no transcript fails. The new session
+  fails about 10 seconds after `claude --bg` returns: `claude agents --json
+  --all` lists it with `"state": "failed"` and no `status`, so it reads as
+  stopped, and its job state, `~/.claude/jobs/<id>/state.json`, says
+  `"state": "failed"` and `"detail": "source session <sessionId> not
+  found"`. (2.1.352, 2026-12-29, #573)
+- A copy started with `--resume` and flags has no transcript of its own until
+  its own first message. Started with `--resume <sessionId> --effort low` and
+  no prompt, the copy was idle with a new `sessionId`, and no
+  `<new sessionId>.jsonl` was written. Its job state names the session it was
+  started from: `"copiedFromSessionId": "<sessionId>"`. (2.1.352, 2026-12-29,
+  #573)
+- So a second restart in a row, with no message in between, fails the same
+  way: `--resume` of the copy's own `sessionId` failed with
+  `source session <copy's sessionId> not found`. (2.1.352, 2026-12-29, #573)
+- Once a copy has its first message, it writes its own transcript, which
+  holds the whole conversation, the prompts from before the restart too, and
+  its job state no longer has `copiedFromSessionId`. Asked, the copy answered
+  with the word from before the restart. (2.1.352, 2026-12-29, #573)
+- `--resume` of a session that was removed with `claude rm` brings it back as
+  itself: `claude --bg --name <name> --resume <sessionId> --effort low`
+  printed `backgrounded · <same id>`, with no note about a copy. It is listed
+  with the same `id` and `sessionId`, idle, on the new effort, its screen shows
+  the prompt from before, and its job state has no
+  `copiedFromSessionId`. (2.1.352, 2026-12-29, #573)
+
+So the chain of copies does not grow. The app removes the old session after
+each restart. A second restart of a copy with no message resumes the copy's
+source, which was removed after the first restart, and that comes back as
+itself. How the app picks the conversation is on [[restart-on-model]].
 
 **`--effort`**
 
@@ -110,11 +154,17 @@ Nothing yet.
 
 ## Gotchas
 
-- A start with `--resume` and any flag is a copy, with a new `id` and
-  `sessionId`. It keeps the conversation but none of the old start's options:
-  pass the brief, the effort and the app's skills folder again
-  ([[claude-code-plugins]]), and remove the old session, which is still listed
-  under the same name.
+- A start with `--resume` and any flag, while the session is listed, is a
+  copy, with a new `id` and `sessionId`. It keeps the conversation but none
+  of the old start's options: pass the brief, the effort and the app's skills
+  folder again ([[claude-code-plugins]]), and remove the old session, which is
+  still listed under the same name.
+- A `sessionId` is no conversation to resume until its session has had a
+  message. `--resume` of a chat never written to fails, and so does
+  `--resume` of a copy's own `sessionId` before its first message: the copy's
+  conversation is still in the transcript of the session it was copied from,
+  which its job state names. The failure comes after `claude --bg` has
+  returned, so nothing tells the app at the start.
 - Typing `/model` into a session leaves it `waiting` on a dialog, so nothing
   may be typed into it after that.
 

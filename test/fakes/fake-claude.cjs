@@ -25,6 +25,15 @@
 // A session started with --append-system-prompt-file has the brief's text
 // kept in <dir>/claude-briefs.json, by session name.
 //
+// Transcripts and job states are kept in <dir>/claude-home as Claude Code
+// keeps them in ~/.claude (docs/wiki/claude-code-models-and-effort.md), and
+// the app reads them there through HECATON_E2E_CLAUDE_DIR (#573). A session
+// writes its transcript with its first message: a prompt at its start, or a
+// line typed into it. A copy started with --resume names the session it came
+// from in its job state until then, and one started from a conversation with
+// no transcript fails, with no status. `rm <id>` removes its job state and
+// keeps its transcript.
+//
 // With --settings naming a status line command and canned JSON in
 // <dir>/claude-statusline.json, a new background session runs that command
 // through /bin/sh, or Git Bash's sh on Windows, with the JSON on stdin, as
@@ -127,6 +136,7 @@ function fakeSessions(dir, args) {
           writeAtomic(file, JSON.stringify(current, null, 2))
         }
         fs.writeSync(1, `${session.name} heard: ${line}\n`)
+        converse(dir, session, line)
         runScript(dir, session.id, line)
       })
       .on('close', () => process.exit(0))
@@ -164,7 +174,10 @@ function fakeSessions(dir, args) {
       .slice(1)
       .find((arg, i, rest) => !arg.startsWith('--') && !optionsWithValues.has(rest[i - 1]))
     store.next += 1
-    store.sessions.push({
+    const resumed = option('--resume') ?? null
+    // Claude Code fails a copy of a conversation it has no transcript of (#573).
+    const failed = resumed !== null && !fs.existsSync(transcriptFile(dir, process.cwd(), resumed))
+    const session = {
       pid: 50000 + store.next,
       id,
       cwd: process.cwd(),
@@ -176,12 +189,17 @@ function fakeSessions(dir, args) {
       // The model and effort it was asked to run, and the conversation it continues.
       model: option('--model') ?? null,
       effort: option('--effort') ?? null,
-      resumed: option('--resume') ?? null,
+      resumed,
       // Without a prompt a session waits idle (see docs/wiki/claude-code-sessions.md).
-      status: prompt ? 'busy' : 'idle',
-      state: prompt ? 'working' : 'blocked'
-    })
+      // A failed one is listed with no status, as a stopped one is.
+      ...(failed
+        ? { state: 'failed' }
+        : { status: prompt ? 'busy' : 'idle', state: prompt ? 'working' : 'blocked' })
+    }
+    store.sessions.push(session)
     save()
+    writeJobState(dir, session, resumed)
+    if (prompt && !failed) converse(dir, session, prompt)
     if (brief) {
       // The brief each session started with, by name, for tests to read.
       const briefsFile = path.join(dir, 'claude-briefs.json')
@@ -196,7 +214,7 @@ function fakeSessions(dir, args) {
       option('--model'),
       option('--effort')
     )
-    if (prompt) runScript(dir, id, 'start')
+    if (prompt && !failed) runScript(dir, id, 'start')
     const note = prompt ? '' : ' (idle — send a prompt to start)'
     fs.writeSync(
       1,
@@ -229,6 +247,7 @@ function fakeSessions(dir, args) {
       fs.writeSync(1, `stopped ${session.id}\n`)
     } else {
       store.sessions = store.sessions.filter((candidate) => candidate !== session)
+      fs.rmSync(path.dirname(jobStateFile(dir, session.id)), { recursive: true, force: true })
       fs.writeSync(1, `removed ${session.id}\n`)
     }
     save()
@@ -236,6 +255,41 @@ function fakeSessions(dir, args) {
   }
 
   return false
+}
+
+// Where Claude Code keeps a session's transcript: <folder> is the session's
+// folder with every character that is not a letter or a digit as a dash, as
+// `transcriptFile` in src/main/sessions/claude.ts reads it.
+function transcriptFile(dir, cwd, sessionId) {
+  const folder = cwd.replace(/[^a-zA-Z0-9]/g, '-')
+  return path.join(dir, 'claude-home', 'projects', folder, `${sessionId}.jsonl`)
+}
+
+function jobStateFile(dir, id) {
+  return path.join(dir, 'claude-home', 'jobs', id, 'state.json')
+}
+
+// A session's job state, with the conversation it was copied from while it has none of its own.
+function writeJobState(dir, session, copiedFrom) {
+  const file = jobStateFile(dir, session.id)
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  writeAtomic(
+    file,
+    JSON.stringify({
+      sessionId: session.sessionId,
+      cwd: session.cwd,
+      ...(copiedFrom ? { copiedFromSessionId: copiedFrom } : {})
+    })
+  )
+}
+
+// A message to a session: its transcript gets it, and a copy no longer names its source.
+function converse(dir, session, line) {
+  const file = transcriptFile(dir, session.cwd, session.sessionId)
+  const first = !fs.existsSync(file)
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.appendFileSync(file, `${JSON.stringify({ type: 'user', message: line })}\n`)
+  if (first) writeJobState(dir, session, null)
 }
 
 // Runs the session's status line command, as Claude Code does after an

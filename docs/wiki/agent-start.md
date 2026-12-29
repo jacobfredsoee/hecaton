@@ -1,7 +1,7 @@
 ---
 title: Starting a team's agent
 summary: How TeamAgentStarts writes a team agent's brief, starts its session, with the edit guard while the project keeps agents in their checkout, and keeps it on the agent with its start time, and the one place to change each.
-updated: 2026-12-23
+updated: 2026-12-29
 ---
 
 ## What it does
@@ -141,8 +141,10 @@ and `questionLibrarian` end with it, and so every start of a new
 conversation, Start's and Clarify's included (#408): `startPair` and
 `startClarify` call `fromBrief` and `planner` and keep no copy of the brief or
 the start. Only `resumeOnModel` does not use it: it resumes the conversation
-and saves the model and effort too, with the time taken after the session
-starts. `restartAgentOnModel` in `PairService` calls it.
+the agent holds, or with none starts without one and with no first prompt
+(#573, [[restart-on-model]]), and saves the model and effort too, with the
+time taken after the session starts. `restartAgentOnModel` in `PairService`
+calls it.
 
 ## Decisions
 
