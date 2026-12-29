@@ -2339,6 +2339,9 @@ export class PairService {
     if (!(await (this.options.fileExists ?? fileExists)(briefFile))) {
       return refuse('Its brief is missing.')
     }
+    // Asked before it is stopped: one that cannot tell is left running. An
+    // agent with no message yet has no conversation, and starts without one (#573).
+    const resume = await this.options.runner.conversationToResume(session)
     if (session.status !== null) await this.options.runner.stop(session.id)
     const sessionId = await this.starts.resumeOnModel(
       projectId,
@@ -2347,7 +2350,7 @@ export class PairService {
       agent,
       this.options.roles(projectId).find((candidate) => candidate.name === agent.role),
       store,
-      session.sessionId,
+      resume,
       { model: request.choice.model, effort: request.choice.effort }
     )
     // The old session would list under the same name. Its conversation is kept by Claude Code.

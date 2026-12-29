@@ -55,6 +55,27 @@ export function parseAgentsJson(output: string): SessionInfo[] {
   return sessions
 }
 
+/**
+ * The session a background session was copied from, by its session id, from
+ * its job state, `~/.claude/jobs/<id>/state.json`: `copiedFromSessionId`,
+ * which a copy started with --resume keeps until its first message (#573).
+ * Null when it names none. Throws for text that is not a JSON object, and for
+ * a value that is not text, so that a job state the app does not understand
+ * never reads as one with no source.
+ */
+export function parseCopiedFrom(stateJson: string): string | null {
+  const parsed: unknown = JSON.parse(stateJson)
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error('The job state is not a JSON object')
+  }
+  const source = (parsed as Record<string, unknown>)['copiedFromSessionId']
+  if (source === undefined || source === null) return null
+  if (typeof source !== 'string') {
+    throw new Error(`The job state's copiedFromSessionId is not text: ${JSON.stringify(source)}`)
+  }
+  return source
+}
+
 /** A string as is, any other present value as its JSON, and null for nothing. */
 function text(value: unknown): string | null {
   if (value === undefined || value === null) return null

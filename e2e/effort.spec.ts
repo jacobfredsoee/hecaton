@@ -37,7 +37,9 @@ test('starts a chat at the effort chosen for it, and restarts it at another when
     expect(flagValue(start, '--effort')).toBe('high')
     expect(start).not.toContain('--model')
 
-    // Idle: changing it to low restarts it now, on the same conversation.
+    // Idle, with no message yet: changing it to low restarts it now, with no
+    // conversation to resume, since Claude Code writes one with the first
+    // message (#573).
     await chat.click()
     await pane.getByRole('button', { name: 'Model and effort', exact: true }).click()
     const dialog = pane.getByRole('dialog', { name: 'Model and effort for Chat 1' })
@@ -66,12 +68,12 @@ test('starts a chat at the effort chosen for it, and restarts it at another when
       name: first?.name,
       effort: 'low',
       model: null,
-      resumed: first?.sessionId
+      resumed: null,
+      status: 'idle'
     })
     const restart = scenario.starts()[1]
-    expect(restart).toEqual(
-      expect.arrayContaining(['--resume', first?.sessionId, '--effort', 'low'])
-    )
+    expect(flagValue(restart, '--effort')).toBe('low')
+    expect(restart).not.toContain('--resume')
     await expect(chat).toHaveAttribute('data-selected', 'true')
     expect(scenario.typed()).toEqual([])
 

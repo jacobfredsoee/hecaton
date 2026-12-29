@@ -92,6 +92,19 @@ export interface SessionRunner {
   /** Removes a stopped session from the list. Its conversation is kept. */
   remove(id: string): Promise<void>
   /**
+   * The conversation a restart of this session continues, as the session id to
+   * give --resume (#573): its own once it has a transcript, else, for a copy
+   * started with --resume that has had no message since, the session it was
+   * copied from. Null when it has none: Claude Code writes a conversation with
+   * its first message, so a chat started with no prompt has none until you
+   * write to it, and --resume of a session with none fails. Throws when it
+   * cannot tell, so that nothing is restarted without a conversation it has.
+   * See docs/wiki/claude-code-models-and-effort.md.
+   */
+  conversationToResume(
+    session: Pick<SessionInfo, 'id' | 'cwd' | 'sessionId'>
+  ): Promise<string | null>
+  /**
    * A session's recent terminal output, as `claude logs` prints it, escape
    * codes included (docs/wiki/claude-code-sessions.md). For an explainer (#305).
    */
