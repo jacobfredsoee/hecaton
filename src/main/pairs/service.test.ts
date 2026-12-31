@@ -1578,6 +1578,60 @@ describe('PairService: after a merge', () => {
     expect((await service.records('p'))[0]?.status).toBe('done')
   })
 
+  describe("the repo's own folder after the merge (#578)", () => {
+    const cleaned = async () =>
+      (await events('pair-1')).filter((event) => event.line.type === 'cleaned')
+
+    it('fast-forwards it to the merged default branch, and says so', async () => {
+      const { checkout, head } = await mergedPair()
+      // GitHub merged it: the default branch on origin has the work now.
+      git(checkout, 'push', '--quiet', 'origin', 'HEAD:main')
+      await service.reconcile('p')
+
+      expect(git(repo.path, 'rev-parse', 'main')).toBe(head)
+      expect(existsSync(join(repo.path, 'feature.txt'))).toBe(true)
+      expect(await cleaned()).toMatchObject([
+        { line: { folder: { repo: 'o/app', defaultBranch: 'main', updated: true } } }
+      ])
+    })
+
+    it('leaves it on another branch as it is, says why, and still cleans up', async () => {
+      git(repo.path, 'checkout', '--quiet', '-b', 'my-work')
+      const { checkout } = await mergedPair()
+      git(checkout, 'push', '--quiet', 'origin', 'HEAD:main')
+      await service.reconcile('p')
+
+      expect(git(repo.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('my-work')
+      expect(existsSync(join(repo.path, 'feature.txt'))).toBe(false)
+      expect(await cleaned()).toMatchObject([
+        {
+          line: {
+            folder: {
+              repo: 'o/app',
+              defaultBranch: 'main',
+              updated: false,
+              reason: 'branch',
+              branch: 'my-work'
+            }
+          }
+        }
+      ])
+      expect((await service.records('p'))[0]).toMatchObject({ status: 'done', attention: null })
+    })
+
+    it('says nothing of it after a team in the main checkout, which is fast-forwarded as before', async () => {
+      settings.firstPairUsesMainCheckout = true
+      const { checkout, head } = await mergedPair()
+      expect(checkout).toBe(repo.path)
+      git(checkout, 'push', '--quiet', 'origin', 'HEAD:main')
+      await service.reconcile('p')
+
+      expect(git(repo.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main')
+      expect(git(repo.path, 'rev-parse', 'main')).toBe(head)
+      expect(await cleaned()).toMatchObject([{ line: { folder: null } }])
+    })
+  })
+
   it('marks the repo red when its default branch fails after the merge, until a later run passes', async () => {
     await mergedPair()
     forge.pipelines.set('o/app', { status: 'failed', headSha: 'ccc', url: 'u' })

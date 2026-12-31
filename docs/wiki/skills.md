@@ -121,7 +121,10 @@ is on [[shipped-skills]].
 - The link reads the repo's own folder as it is at the session's start, on
   whatever branch is checked out there. A skill changed on an issue's
   branch reaches the role's sessions only once the repo's own folder has
-  it.
+  it. After the app merges the change, the clean-up fast-forwards that
+  folder when it is on the default branch with no changes to tracked files
+  ([[repo-folder-after-merge]]); otherwise, or after a merge outside the
+  app, pull there by hand.
 
 ## Known debt
 

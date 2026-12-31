@@ -1,6 +1,6 @@
 ---
 title: Project roles
-summary: How the app reads each project's project roles from its repos, keeps them current, checks them against the role library, and gives a project its roles as one list, with the role packs it added.
+summary: How the app reads each project's project roles from its repos' own folders, keeps them current, how a merged role reaches them, checks them against the role library, and gives a project its roles as one list, with the role packs it added.
 updated: 2026-12-31
 ---
 
@@ -48,6 +48,12 @@ its repos followed.
 - A read that finds other files or drawings, or a change to a project's
   repos, calls the same `onChange` as the role library, so the agent bar
   follows within a few seconds.
+- The folder holds whatever branch is checked out there. After the app
+  merges a change to a role from a worktree slot, the clean-up fast-forwards
+  the folder to the merged default branch when it is on that branch with no
+  changes to tracked files, so the change reaches every project that has the
+  role on the next read, with no `git pull` ([[repo-folder-after-merge]]).
+  A pull request merged outside the app still needs a pull there.
 - `rolesOf(projectId, packs)` gives the library's roles, then the
   project's own, then the role packs it added, with the invalid files of
   the library and the project's repos and the packs that cannot run
@@ -76,6 +82,11 @@ its repos followed.
   folder, so a project with many repos is not read again whole on every
   poll. Ruled out: one poll for all the folders, since `watchFolder` always
   polls and making that optional was ruled out in #375.
+- 2026-12-31 (#578): roles are still read from the repo's own folder, and a
+  merged role reaches it because the app fast-forwards that folder after its
+  own merge. Decided by Jacob while planning #577: "It only updates after a
+  merge and is then fast-forwarded." How, and what was ruled out, is on
+  [[repo-folder-after-merge]].
 
 ## Gotchas
 

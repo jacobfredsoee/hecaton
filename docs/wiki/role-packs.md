@@ -149,9 +149,10 @@ names it.
   when the app changes.
 - 2026-12-31 (#577, decided with Jacob): a pack is read from its repo's own
   folder as it is checked out, on whatever branch is there, as a project
-  role is. A merged change reaches it once that folder has it: after a merge
-  the app is to fast-forward it (#578, open). Ruled out: a `git pull` by hand, and reading packs from
-  GitHub's default branch.
+  role is. A merged change reaches it once that folder has it: after its own
+  merge the app fast-forwards the folder when it safely can (#578,
+  [[repo-folder-after-merge]]). Ruled out: a `git pull` by hand, and reading
+  packs from GitHub's default branch.
 - 2026-12-31 (#577): a pack is saved by its project's id and its role's
   name, and its switch, model, effort and more skills by its name, like any
   role's. Ruled out: clearing the switch on Add or Remove, which, with a

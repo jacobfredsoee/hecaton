@@ -1,7 +1,7 @@
 ---
 title: Merging
-summary: How the app merges a team's pull request, from the Merge button or by auto-merge, what it records, and what follows a merge: clean-up, the watch on the default branch and the red mark, and the issue list fetched again.
-updated: 2026-12-21
+summary: How the app merges a team's pull request, from the Merge button or by auto-merge, what it records, and what follows a merge: clean-up with the repo's own folder fast-forwarded, the watch on the default branch and the red mark, and the issue list fetched again.
+updated: 2026-12-31
 ---
 
 ## What it does
@@ -76,7 +76,10 @@ A draft pull request keeps the Checks gate, or Conflicts, closed.
 
 **After a merge** the reconciler's next run cleans the team up (step 7,
 [[reconciler]]): it stops the team's sessions and keeps them, releases its slot,
-writes `cleaned` and marks the team done. Then:
+writes `cleaned` and marks the team done. Releasing a worktree slot also
+fast-forwards the repo's own folder to the merged default branch when it
+safely can, and `cleaned` says whether it did (#578,
+[[repo-folder-after-merge]]). Then:
 
 - **The default branch is watched** for an hour after a merge, and for as long
   as the repo is red. If its latest run fails, the repo is marked red: a
@@ -137,7 +140,8 @@ Nothing yet.
 - A pull request merged on GitHub is not seen as a merge: only the app's own
   merge marks a team `merged`. The team stays running, its Checks or
   Conflicts gate says "PR #N is merged.", and it is not cleaned up until you
-  stop it.
+  stop it. Nor does it update the repo's own folder
+  ([[repo-folder-after-merge]]).
 - The red mark is kept in memory only. After a restart it comes back only for
   a repo with a merge in the last hour whose latest run still fails.
 - The red mark and its notice do not read the Main healthy switch. With that
