@@ -1,13 +1,17 @@
 ---
 title: The lead's pick of a role
-summary: How the taskmaster picks the role that runs a step of an issue, the built-in role there or a project role at that step, with a `pick` request before that step's agent first starts; what its brief lists, the rules that refuse a pick, how it takes the place of the role at the step, and how it holds across Restart, a choice and a planning round.
-updated: 2026-12-23
+summary: How the taskmaster picks the role that runs a step of an issue, the built-in role there or a project role at that step, a role pack the project added included, with a `pick` request before that step's agent first starts; what its brief lists, the rules that refuse a pick, how it takes the place of the role at the step, and how it holds across Restart, a choice and a planning round.
+updated: 2026-12-31
 ---
 
 ## What it does
 
 A project can have project roles, each a variant of the built-in role at its
-step ([[role-files]], #533). In a led team, the taskmaster decides per issue
+step ([[role-files]], #533), its own and the role packs it added from other
+projects (#577, [[role-packs]]). A pack is one of the project's roles in
+`rolesOf`, so what its brief lists, the rules and the pick treat it as a
+project role of its own, and a pack that cannot run is not listed and its
+pick is refused. In a led team, the taskmaster decides per issue
 which role runs each step of its path: the built-in role there, or one of
 its variants, such as a Game dev in place of the worker on a gameplay issue
 (#222). It asks with a `pick` request, before that step's agent first
@@ -213,7 +217,8 @@ letter ([[agents-pane]], [[icons-and-emblems]]).
   ([[teams]], Gotchas).
 - A picked project role gets its own skills from its repo's own folder, not
   the team's checkout, also where the base folder holds several repos
-  ([[skills]], [[agent-start]]).
+  ([[skills]], [[agent-start]]). A picked role pack gets them from its repo
+  in the project it was added from ([[role-packs]]).
 
 ## Known debt
 

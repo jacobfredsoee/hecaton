@@ -1,7 +1,7 @@
 ---
 title: End-to-end tests
 summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, and remove what a launch made, the variables for tests, which spec covers what, and the screenshot script that is not a test.
-updated: 2026-12-29
+updated: 2026-12-31
 ---
 
 ## What it does
@@ -152,6 +152,7 @@ cover the flow and the cases a unit test cannot show:
 | `questions.spec.ts` | A led team's questions (#213): the taskmaster answers the worker's first question with the real request command and passes the second on. Only the second needs you, on the taskmaster (#544), with one notification, the team's only needs-you mark, the tab count and the Dock badge, and its click opens the taskmaster's terminal. You answer there, the taskmaster passes your words on with the answer request, and the Questions list says "answered" with them. It checks the badges, the strip, the Questions list and exactly what the app typed. A second test leaves a question unanswered past the shortened wait, and it comes to you on the worker with "The taskmaster did not answer." |
 | `ask-librarian.spec.ts` | A led team's question looked up (#220): the worker asks the taskmaster, which asks a librarian with the real request command; the app saves the question's file, starts `librarian-q1`, which answers the taskmaster, types the answer's line to it and stops the librarian, and the taskmaster passes the answer on. It checks the files, the strip's "with a librarian" and what the librarian found, the librarian stopped with Restart, the timeline, that nothing needs you, and exactly what the app typed |
 | `project-roles.spec.ts` | Project roles (#533): a repo's role is listed in its project only, on, and starts from the bar on its step's brief while an issue's team stays built in. A led team's taskmaster picks one, `gamedev`, at build with the real request command; it builds the issue on the worker's brief with its own skill, shows by its title with its own emblem, is reviewed and merged, is stopped in the clean-up, and no worker ever starts (#222, [[lead-pick]]). In a base folder of two repos, a bar start of a project role passes the app's skills and then its repo skills plugin, only a manifest and a link to its own repo's skills, while the worker gets the app's alone (#538, [[skills]]). Its own icon, kept to simple shapes, in the bar and on its tile, and its letter with the reason when its drawing is wrongly sized (#534, [[role-drawings]]) |
+| `role-packs.spec.ts` | Role packs (#577, [[role-packs]]): a project role of the project `godot` added to two projects from Settings > Roles, with Add, and Remove before Save; its icon in the bar, its repo's skills linked into its session, a change to it reaching both, kept across a restart, its row with the reason once `godot` is removed and back once it is added again, and Remove saved. A led team's taskmaster has the added pack in its brief, its pick is accepted, and a pick of a pack whose file is gone is refused |
 | `auto-queue.spec.ts` | Auto queue (#430) against the fake `gh`: with the switch on, a Ready issue starts and a Blocked one waits for it with the "auto" mark, an `idea` issue and one from someone who cannot push are left alone, the team's log starts with `auto-queued`, an issue that appears later is queued after the next fetch, and turning it off leaves the queue as it is ([[auto-queue]]) |
 | `clarify.spec.ts` | Clarify starts a planner alone on an issue, which asks you and updates it (#206), and Start and Clarify sit one gap apart at the right of a row with a short title ([[issue-list]], #310) |
 | `open-folder.spec.ts` | `hecaton <folder>` (#303), as a launch with `args` and as a second start with `startAgain` while the app is open: a subfolder of a repo in a folder of repos selects that project, a base folder inside another project's selects the nearer project, and a base folder its own; a folder that is no project is added, at its git repository's top folder at start and as it is in the open app; a plain second start changes nothing; and a missing folder adds nothing and shows its message, also when it was sent before the window loaded ([[hecaton-command]]) |
@@ -224,3 +225,6 @@ shown: see [[screenshots]].
   `e2e/skills.spec.ts` and one in `e2e/planner.spec.ts`, each the first.
   They read different things, so they are not copies, but a shared reader
   of a start's arguments in `e2e/` would serve all three.
+- 2026-12-31 (#580): `e2e/role-packs.spec.ts` has a second copy of
+  `pluginDirs`, the one in `e2e/project-roles.spec.ts`. Two copies are
+  fine; a third is the time for a shared helper ([[test-helpers]]).

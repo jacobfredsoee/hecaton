@@ -1,7 +1,7 @@
 ---
 title: Glossary
 summary: The project's words, one term for one thing.
-updated: 2026-12-29
+updated: 2026-12-31
 ---
 
 The project's words. Use these terms in the pages, and add a term here when a
@@ -9,7 +9,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 
 | Term | Meaning |
 | --- | --- |
-| Project | A base folder you added to the app. Projects are isolated: they share nothing but the role library (decision 41). Each sees only its own project roles. |
+| Project | A base folder you added to the app. Projects are isolated: they share the role library (decision 41) and nothing else, except the project roles one adds from another as role packs. Its id is its base folder's name made a slug ([[projects-and-repos]]). |
 | Repo | A git repository in a project: the base folder itself, or a direct child folder. |
 | Data folder | Where the app keeps everything it stores: `~/Library/Application Support/Hecaton/` on macOS, or `Hecaton Dev/` beside it for a run from the source folder. See [[data-on-disk]]. |
 | Full path | A path from the top of its system, not from a folder: one that starts with `/` on macOS and Linux, and with a drive, such as `C:\` or `C:/`, on Windows. Code and some messages say "absolute". `isFullPath` tells one in the main process, given the platform, and `isAbsolute` of the path rules given in the agent commands. See [[full-paths]]. |
@@ -22,7 +22,8 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Power save blocker | Electron's `powerSaveBlocker`, which keeps a Windows PC from sleeping while the keep-awake toggle is on (#461). Always called by its whole name, so it is not taken for a blocker. See [[keep-awake]]. |
 | Role | The job an agent has, defined by a role file ([[role-files]]): a few facts and a brief. Built in are the taskmaster, the planner, the worker, the reviewer and the librarian. You can add roles of your own, and a project can have project roles. |
 | Role library | Every role the app has loaded: the built-in ones and your own, as one list (decision 41). Kept by `RoleLibrary` in `src/main/roles/loader.ts`. A project's project roles are not in it. See [[roles]]. |
-| Project role | A role file in a repo of a project, at `.hecaton/roles/<name>.md`: a variant of the built-in role at its step, with facts and no brief, running on that role's brief with skills of its own after that role's (#533), its own skills in its repo's `.claude/skills/`, given through the repo skills plugin where its repo is not the base folder (#538). Only its project sees it. It is made through an issue in its repo, which the planner writes from a role you describe (#535). It is on by default, starts from the agent bar, and runs a step of an issue only when the taskmaster picks it for that step ([[lead-pick]], #222). Not one of your own roles, which live in your roles folder. See [[role-files]] and [[project-roles]]. |
+| Project role | A role file in a repo of a project, at `.hecaton/roles/<name>.md`: a variant of the built-in role at its step, with facts and no brief, running on that role's brief with skills of its own after that role's (#533), its own skills in its repo's `.claude/skills/`, given through the repo skills plugin where its repo is not the base folder (#538). Its project has it, and any other project of the app can add it as a role pack (#577). It is made through an issue in its repo, which the planner writes from a role you describe (#535). It is on by default, starts from the agent bar, and runs a step of an issue only when the taskmaster picks it for that step ([[lead-pick]], #222). Not one of your own roles, which live in your roles folder. See [[role-files]] and [[project-roles]]. |
+| Role pack | A project role of another project of the app that a project added from Settings > Roles (#577): one of its roles from then on, read from its repo as it is checked out, with its own icon and its repo's skills. Every project role is one; nothing in its repo marks it. A pack that cannot run, its project removed, its file gone or invalid, or its name taken in the project, keeps its row with the reason. Not transitive: a project lends only its own project roles. See [[role-packs]]. |
 | Role drawing | A project role's own icon: the SVG file `.hecaton/roles/<name>.svg` next to its role file, of which the main process keeps only simple shapes in the emblem's cream, gold and purple (#534). Without one the role shows its letter. See [[role-drawings]]. |
 | Roles round | The design talk with Jacob on 2026-12-14 (#193) that decided the five built-in roles and the path: decisions 25 to 43. See [[path]]. |
 | Skill | A Claude Code skill: a reusable piece of know-how. A role can list the skills it uses, and a project can give a role more. |
