@@ -17,7 +17,8 @@ import {
   DivergedBranchError,
   excludeFile,
   SlotLimitError,
-  SlotManager
+  SlotManager,
+  type Slot
 } from './slots'
 
 let base: { path: string; cleanup(): void }
@@ -154,7 +155,11 @@ describe('SlotManager', () => {
     const head = git(slot.path, 'rev-parse', 'HEAD')
     origin.pushToOrigin('AFTER.md', 'merged')
 
-    expect(await slots.release(slot, repo, { mergedHead: head })).toEqual({ branch, deleted: true })
+    expect(await slots.release(slot, repo, { mergedHead: head })).toEqual({
+      branch,
+      deleted: true,
+      folder: { updated: true }
+    })
     expect(git(slot.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('HEAD')
     expect(git(slot.path, 'rev-parse', 'HEAD')).toBe(git(repo.path, 'rev-parse', 'origin/main'))
     expect(git(repo.path, 'branch', '--list', 'hecaton/*')).toBe('')
@@ -173,6 +178,149 @@ describe('SlotManager', () => {
     expect(git(repo.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main')
     expect(existsSync(join(repo.path, 'MERGED.md'))).toBe(true)
     expect(git(repo.path, 'branch', '--list', 'hecaton/*')).toBe('')
+  })
+
+  describe("the repo's own folder, after a worktree slot is released (#578)", () => {
+    /** A team's worktree with a commit, and the pull request merged on origin. */
+    async function merged(): Promise<{
+      slots: SlotManager
+      slot: Slot
+      branch: string
+      head: string
+    }> {
+      alive.add('team-1')
+      const slots = manager()
+      const slot = await slots.acquire({
+        repo,
+        team: 'team-1',
+        kind: 'worktree',
+        limit: 1,
+        isTeamAlive
+      })
+      const { branch } = await slots.prepare(slot, repo, { number: 12, title: 'Mirror figure' })
+      writeFileSync(join(slot.path, 'feature.txt'), 'work')
+      git(slot.path, 'add', 'feature.txt')
+      git(slot.path, 'commit', '--quiet', '-m', 'Work')
+      const head = git(slot.path, 'rev-parse', 'HEAD')
+      origin.pushToOrigin('MERGED.md', 'merged')
+      return { slots, slot, branch, head }
+    }
+
+    /** The slot is given back and the merged branch deleted, whatever the folder's fate. */
+    async function expectReleased(slots: SlotManager): Promise<void> {
+      expect(git(repo.path, 'branch', '--list', 'hecaton/*')).toBe('')
+      expect(await slots.slots(repo)).toMatchObject([{ heldBy: null, branch: null }])
+    }
+
+    it('fast-forwards it to the merged default branch, keeping its untracked files', async () => {
+      const { slots, slot, branch, head } = await merged()
+      writeFileSync(join(repo.path, 'notes.txt'), 'mine')
+
+      expect(await slots.release(slot, repo, { mergedHead: head })).toEqual({
+        branch,
+        deleted: true,
+        folder: { updated: true }
+      })
+      expect(git(repo.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main')
+      expect(git(repo.path, 'rev-parse', 'main')).toBe(git(repo.path, 'rev-parse', 'origin/main'))
+      expect(existsSync(join(repo.path, 'MERGED.md'))).toBe(true)
+      expect(readFileSync(join(repo.path, 'notes.txt'), 'utf8')).toBe('mine')
+      await expectReleased(slots)
+    })
+
+    it('leaves it on another branch, with its files as they were', async () => {
+      git(repo.path, 'checkout', '--quiet', '-b', 'my-work')
+      const before = git(repo.path, 'rev-parse', 'main')
+      const { slots, slot, branch, head } = await merged()
+
+      expect(await slots.release(slot, repo, { mergedHead: head })).toEqual({
+        branch,
+        deleted: true,
+        folder: { updated: false, reason: 'branch', branch: 'my-work' }
+      })
+      expect(git(repo.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('my-work')
+      expect(git(repo.path, 'rev-parse', 'main')).toBe(before)
+      expect(existsSync(join(repo.path, 'MERGED.md'))).toBe(false)
+      await expectReleased(slots)
+    })
+
+    it('leaves it on a detached HEAD as it is', async () => {
+      git(repo.path, 'checkout', '--quiet', '--detach')
+      const before = git(repo.path, 'rev-parse', 'HEAD')
+      const { slots, slot, head } = await merged()
+
+      expect((await slots.release(slot, repo, { mergedHead: head })).folder).toEqual({
+        updated: false,
+        reason: 'branch',
+        branch: null
+      })
+      expect(git(repo.path, 'rev-parse', 'HEAD')).toBe(before)
+      await expectReleased(slots)
+    })
+
+    it('leaves it as it was with a change to a tracked file, and keeps the change', async () => {
+      const before = git(repo.path, 'rev-parse', 'main')
+      writeFileSync(join(repo.path, 'README.md'), 'my unsaved work')
+      const { slots, slot, head } = await merged()
+
+      expect((await slots.release(slot, repo, { mergedHead: head })).folder).toEqual({
+        updated: false,
+        reason: 'changes'
+      })
+      expect(git(repo.path, 'rev-parse', 'main')).toBe(before)
+      expect(readFileSync(join(repo.path, 'README.md'), 'utf8')).toBe('my unsaved work')
+      expect(existsSync(join(repo.path, 'MERGED.md'))).toBe(false)
+      await expectReleased(slots)
+    })
+
+    it('leaves it as it was with a staged change', async () => {
+      writeFileSync(join(repo.path, 'README.md'), 'staged')
+      git(repo.path, 'add', 'README.md')
+      const { slots, slot, head } = await merged()
+
+      expect((await slots.release(slot, repo, { mergedHead: head })).folder).toEqual({
+        updated: false,
+        reason: 'changes'
+      })
+      expect(git(repo.path, 'diff', '--cached', '--name-only')).toBe('README.md')
+      await expectReleased(slots)
+    })
+
+    it('leaves it as it was when git refuses for an untracked file in the way, and ends the release', async () => {
+      const before = git(repo.path, 'rev-parse', 'main')
+      writeFileSync(join(repo.path, 'MERGED.md'), 'my own')
+      const { slots, slot, branch, head } = await merged()
+
+      expect(await slots.release(slot, repo, { mergedHead: head })).toEqual({
+        branch,
+        deleted: true,
+        folder: {
+          updated: false,
+          reason: 'refused',
+          error: 'error: The following untracked working tree files would be overwritten by merge:'
+        }
+      })
+      expect(git(repo.path, 'rev-parse', 'main')).toBe(before)
+      expect(readFileSync(join(repo.path, 'MERGED.md'), 'utf8')).toBe('my own')
+      await expectReleased(slots)
+    })
+
+    it("leaves it as it was when its default branch has commits origin's lacks, with git's error, not its hints", async () => {
+      writeFileSync(join(repo.path, 'local.txt'), 'local')
+      git(repo.path, 'add', 'local.txt')
+      git(repo.path, 'commit', '--quiet', '-m', 'Local')
+      const before = git(repo.path, 'rev-parse', 'main')
+      const { slots, slot, head } = await merged()
+
+      expect((await slots.release(slot, repo, { mergedHead: head })).folder).toEqual({
+        updated: false,
+        reason: 'refused',
+        error: 'fatal: Not possible to fast-forward, aborting.'
+      })
+      expect(git(repo.path, 'rev-parse', 'main')).toBe(before)
+      expect(git(repo.path, 'status', '--porcelain')).toBe('')
+      await expectReleased(slots)
+    })
   })
 
   it('never has more slots than the limit, and one team per slot', async () => {
@@ -377,7 +525,8 @@ describe('SlotManager', () => {
 
     expect(await slots.release(slot, repo, { mergedHead: merged })).toEqual({
       branch,
-      deleted: false
+      deleted: false,
+      folder: { updated: true }
     })
     expect(git(repo.path, 'log', '--format=%s', '-1', branch)).toBe('b.txt')
     expect(await slots.slots(repo)).toMatchObject([{ heldBy: null, branch: null }])
@@ -396,7 +545,7 @@ describe('SlotManager', () => {
     const { branch } = await slots.prepare(slot, repo, { number: 6, title: 'Y' })
     expect(
       await slots.release(slot, repo, { mergedHead: 'abc1234567890abcdef1234567890abcdef12345' })
-    ).toEqual({ branch, deleted: false })
+    ).toEqual({ branch, deleted: false, folder: { updated: true } })
     expect(git(repo.path, 'branch', '--list', branch)).toContain(branch)
 
     const again = await slots.acquire({
@@ -409,7 +558,8 @@ describe('SlotManager', () => {
     const { branch: other } = await slots.prepare(again, repo, { number: 7, title: 'Z' })
     expect(await slots.release(again, repo, { mergedHead: null })).toEqual({
       branch: other,
-      deleted: false
+      deleted: false,
+      folder: { updated: true }
     })
   })
 
@@ -540,7 +690,8 @@ describe('SlotManager', () => {
 
         expect(await slots.release(slot, repo, { mergedHead: head })).toEqual({
           branch,
-          deleted: true
+          deleted: true,
+          folder: { updated: true }
         })
         expect(git(repo.path, 'branch', '--list', 'hecaton/*')).toBe('')
         expect(await slots.slots(repo)).toMatchObject([{ heldBy: null, branch: null }])
@@ -605,7 +756,9 @@ describe('SlotManager', () => {
 
         expect(await slots.release(slot, repo, { mergedHead: head })).toEqual({
           branch,
-          deleted: true
+          deleted: true,
+          // The edit in the repo's own folder keeps it from being fast-forwarded (#578).
+          folder: { updated: false, reason: 'changes' }
         })
         expectMainCheckoutUntouched()
         expect(await slots.slots(repo)).toMatchObject([{ heldBy: null, branch: null }])

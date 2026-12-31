@@ -573,6 +573,29 @@ function agentText(line: Extract<TeamEvent, { kind: 'agent' }>['line']): string 
   }
 }
 
+/**
+ * Whether the clean-up fast-forwarded the repo's own folder, and if not why
+ * (#578), from the `cleaned` event's `folder`. Null when it has none: after a
+ * team in the main checkout, or in a log from before #578.
+ */
+function folderText(folder: unknown): string | null {
+  if (typeof folder !== 'object' || folder === null) return null
+  const { repo, defaultBranch, updated, reason, branch, error } = folder as Record<string, unknown>
+  if (typeof repo !== 'string' || typeof defaultBranch !== 'string') return null
+  if (updated === true) return `Updated the folder of ${repo} to the merged ${defaultBranch}.`
+  const left = `Left the folder of ${repo} as it is:`
+  if (reason === 'branch') {
+    const on = typeof branch === 'string' ? `on branch ${branch}` : 'on a detached HEAD'
+    return `${left} it is ${on}, not ${defaultBranch}.`
+  }
+  if (reason === 'changes') return `${left} it has changes not committed.`
+  // Git's own line ends as git ends it, as other errors in app text do.
+  if (reason === 'refused' && typeof error === 'string') {
+    return `${left} git could not fast-forward it: ${error}`
+  }
+  return null
+}
+
 function appText(line: AppEventLine): string {
   // The app's answer to a request (#208), as the request command prints it.
   const answer = requestAnswerText(line)
@@ -612,8 +635,11 @@ function appText(line: AppEventLine): string {
       return 'Hand-off delivered'
     case 'merged':
       return 'Merged'
-    case 'cleaned':
-      return 'Cleaned up'
+    case 'cleaned': {
+      // What became of the repo's own folder after a worktree slot (#578).
+      const folder = folderText(line['folder'])
+      return folder === null ? 'Cleaned up' : `Cleaned up. ${folder}`
+    }
     case 'stopped':
       return 'Team stopped'
     case 'restarted':
