@@ -1,7 +1,7 @@
 ---
 title: Stack and tooling
 summary: The tools the app is built with, the React Compiler lint rules in the window and the way through them, one Hecaton at a time and what a second start hands the open one, how its version, the base in `package.json` plus a count of merges, is worked out from git, and its MIT licence, with `"private": true` kept.
-updated: 2026-12-31
+updated: 2026-12-28
 ---
 
 ## What it does
@@ -60,7 +60,7 @@ running. It is MIT licensed.
 | Packaging | electron-builder: an app for a Mac, ad hoc signed, or an installer for Windows, not signed ([[packaging-and-installing]]) |
 | Licence | MIT, never published to npm (`"private": true`) |
 | CI | None on GitHub (#158): the worker runs the pre-PR checks in `CLAUDE.md` before every push ([[testing]]) |
-| Git | 2.38 or later, for the trial merge ([[trial-merge]]) |
+| Git | 2.38 or later, for the trial merge ([[checkout-slots]]) |
 
 **One Hecaton at a time.** `app.requestSingleInstanceLock` in
 `src/main/index.ts` takes a lock per data folder, so a run from source, on

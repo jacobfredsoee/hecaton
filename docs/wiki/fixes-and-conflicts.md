@@ -1,7 +1,7 @@
 ---
 title: Fixes and conflicts
 summary: How the app brings an agent back when a pull request cannot merge, failed checks or a conflict with the default branch, when such a fix is due, the checks limit, and how a conflict goes to whoever wrote the files, worked out by a trial merge, with the docs redo and the hold it brings.
-updated: 2026-12-31
+updated: 2026-12-21
 ---
 
 ## What it does
@@ -27,7 +27,7 @@ gates that a fix opens again are on [[merge-gates]].
   `ConflictSide`.
 - `src/main/pairs/hold.ts`: `owedRedo`, and `mergeHold`, which holds the
   merge for the redo.
-- `src/main/checkouts/trial-merge.ts`: `trialMerge` ([[trial-merge]]).
+- `src/main/checkouts/trial-merge.ts`: `trialMerge` ([[checkout-slots]]).
 - `src/main/roles/builtin.ts`: `fixLine` and `FixKind`.
 - `src/main/pairs/service.ts`, on `PairService`: `advance` reads the gates
   first (`updateGates`), runs the trial merge when `decideTeam` asks for it,
@@ -89,7 +89,7 @@ with the usual line, and the app works nothing out.
 
 - **The trial merge.** Once the librarian has pushed, a conflict on a head
   waits, when its hand-off is due, for a trial merge of that head with the
-  default branch, in the repo's own folder ([[trial-merge]]).
+  default branch, in the repo's own folder ([[checkout-slots]]).
   `decideTeam` asks for it (`lookUpConflict`), `advance` runs it, keeps what
   it found in memory by head commit, and decides again: one trial merge per
   head commit, and one more after a restart only if the hand-off is still

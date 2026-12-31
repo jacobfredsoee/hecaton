@@ -1,6 +1,6 @@
 ---
 title: Checkout slots
-summary: The working copies teams use, worktree or main checkout, how one is prepared on an issue's branch, released after a merge or freed after a stop, made again when its folder is gone, and how a git failure in them becomes text.
+summary: The working copies teams use, worktree or main checkout, how one is prepared on an issue's branch, released after a merge or freed after a stop, made again when its folder is gone, how a git failure in them becomes text, and the trial merge.
 updated: 2026-12-31
 ---
 
@@ -17,8 +17,8 @@ also fast-forwards the repo's own folder to the merged default branch when it
 safely can ([[repo-folder-after-merge]]). A team that clarifies an issue has
 no slot: its planner runs in the project's base folder ([[team-records]]).
 
-The trial merge, which tells whose files a conflict is in, is in the same
-module but runs in no slot: [[trial-merge]].
+The trial merge, which tells whose files a conflict is in, also lives here,
+though it runs in no slot.
 
 ## Where the code is
 
@@ -33,15 +33,18 @@ module but runs in no slot: [[trial-merge]].
 - `src/main/checkouts/branch.ts`: `issueBranch`, the branch name
   `hecaton/<number>-<slug>`, from a slug of the title of at most 40
   characters, or `issue`.
+- `src/main/checkouts/trial-merge.ts`: `trialMerge(repoPath, defaultBranch,
+  head)`.
 - `src/main/pairs/assignment.ts`: `defaultAssignment` picks the kind of slot.
 - `src/main/pairs/service.ts`: Start acquires and prepares the slot and frees
   it if the start fails; `cleanUp` releases it after a merge, from the steps
-  of `decideCleanup` in `src/main/pairs/cleanup.ts`; Stop frees it.
+  of `decideCleanup` in `src/main/pairs/cleanup.ts`; Stop frees it; the
+  trial merge is run from here for `decideTeam`.
 - `src/main/roles/builtin.ts`: `continueKickoff`, the worker's first prompt
   when its branch already has work.
-- Tests: `src/main/checkouts/slots.test.ts` and `branch.test.ts`,
-  `src/main/pairs/cleanup.test.ts`, and `e2e/pairs.spec.ts` and
-  `e2e/cleanup.spec.ts`.
+- Tests: `src/main/checkouts/slots.test.ts`, `branch.test.ts` and
+  `trial-merge.test.ts`, `src/main/pairs/cleanup.test.ts`, and
+  `e2e/pairs.spec.ts` and `e2e/cleanup.spec.ts`.
 
 ## How it works
 
@@ -103,21 +106,22 @@ committed are dropped; a main slot is switched back to the default branch and
 fast-forwarded. The local branch is deleted only if its tip is the merged pull
 request's head commit, or comes before it. A branch with commits the merge did
 not have, or whose merged commit is not known here, is kept, and the
-`cleaned` event says so with `branchDeleted: false`. `release` returns the
-branch, whether it was deleted, and `folder`.
-
-After a worktree team's merge, `release` also fast-forwards the repo's own
-folder when it safely can, and `folder` says what became of it; after a main
-slot it is `null` ([[repo-folder-after-merge]]).
+`cleaned` event says so with `branchDeleted: false`. A worktree slot's
+release also fast-forwards the repo's own folder when it safely can, and the
+`folder` that `release` returns says what became of it: `null` after a main
+slot ([[repo-folder-after-merge]]).
 
 **Git's errors.** `gitCommand` runs git with an argument array through
-`platform`'s `run`, and a failure throws "git <command> failed in <folder>: "
-with the first line of git's stderr, keeping the `CommandError`, with the
-whole stderr, as its `cause`. That message is what the clean-up's attention
-shows when a main slot's release fails. `gitError` reads the `cause` instead
-and gives git's own first line that is not a `hint:` line, without the
-command and the folder, or with no stderr the error's message: the reason
-the timeline gives when git would not fast-forward the repo's own folder.
+`platform`'s `run`. When git exits with an error, it throws "git <command>
+failed in <folder>: " with the first line of git's stderr, or the
+`CommandError`'s message when stderr is empty, and keeps that
+`CommandError`, with the whole stderr, as its `cause`. Any other failure,
+such as git not found or a timeout, is thrown as the `CommandError` itself.
+That message is what the clean-up's attention shows when a main slot's
+release fails. `gitError` reads the `cause` instead and gives git's own first
+line that is not a `hint:` line, without the command and the folder, or,
+with no such line, the error's message: the reason the timeline gives when
+git would not fast-forward the repo's own folder.
 
 **After a stop, or a start that failed,** the slot is freed without being
 reset: a worktree's HEAD is detached, with its files left as they are, so
@@ -151,6 +155,20 @@ already on disk, such as one left from a lost slot registry.
 **Slots isolate files only.** Simulators and local ports are shared by the
 whole machine, so a project whose checks need them should keep `pairsAtOnce`
 at 1.
+
+**The trial merge (#218)** tells which files a pull request's head conflicts
+in with the default branch, so a conflict goes to whoever wrote those files
+([[fixes-and-conflicts]]). It runs in the repo's own folder, never in a slot:
+`git fetch --quiet origin`, a check that the head commit is there
+(`git cat-file -e <head>^{commit}`), then
+`git merge-tree --write-tree --name-only -z --no-messages origin/<default branch> <head>`,
+which prints the merged tree and the files that conflict. It writes objects to
+the repo's object store and the fetch moves `origin/` refs, which every
+worktree shares, but it touches no checkout: no branch, no index and no
+working file, the main checkout's included. Only a full commit id is passed
+as the head, so nothing from GitHub reaches git as an option. It needs git
+2.38 or later. When it cannot be done, the worker gets the usual conflict
+line, with "The trial merge could not be done:" and why.
 
 ## Decisions
 
@@ -190,9 +208,13 @@ at 1.
   "Cleaning up after the merge failed: ... Fix it, and the app tries again."
   A worktree slot's release never fails over the repo's own folder
   ([[repo-folder-after-merge]]).
+- Nothing checks the git version. With git older than 2.38, every trial merge
+  fails and the worker gets the conflict line with the reason.
+- The trial merge fetches branches only, so the head of a pull request from a
+  fork is usually not there: "The commit <sha> is not in the repo after the
+  fetch."
 - The release deletes a branch only for a merged head of 7 to 40 hex
-  characters, while the trial merge also takes a 64-character one
-  ([[trial-merge]]).
+  characters, while the trial merge also takes a 64-character one.
 
 ## Known debt
 

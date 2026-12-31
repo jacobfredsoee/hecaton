@@ -6,8 +6,8 @@ updated: 2026-12-31
 
 ## What it does
 
-A team in a worktree slot never touches the repo's own folder, the one you
-added to the app ([[checkout-slots]]). Project roles, their skills and their
+A team in a worktree slot never touches the repo's own folder, the repo's
+checkout in your project ([[projects-and-repos]], [[checkout-slots]]). Project roles, their skills and their
 drawings are read from that folder ([[project-roles]], [[skills]]). So after
 the app merges such a team's pull request, the clean-up fast-forwards the
 repo's own folder to the merged default branch when it safely can, and a
@@ -21,7 +21,8 @@ timeline shows it with the clean-up ([[event-log]]).
 ## Where the code is
 
 - `src/main/checkouts/slots.ts`: `SlotManager.release`, which calls the
-  private `fastForwardFolder` after a worktree slot is checked out; the type
+  private `fastForwardFolder` after a worktree slot is checked out, or
+  forgotten when its folder is gone; the type
   `FolderUpdate`; and `gitError`, git's line for a refusal.
 - `src/main/pairs/service.ts`: `cleanUp`, which writes `folder` into the
   `cleaned` event.
