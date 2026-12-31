@@ -1,7 +1,7 @@
 ---
 title: Checkout slots
-summary: The working copies teams use, worktree or main checkout, how one is prepared on an issue's branch, released after a merge or freed after a stop, made again when its folder is gone, and the trial merge.
-updated: 2026-12-28
+summary: The working copies teams use, worktree or main checkout, how one is prepared on an issue's branch, released after a merge or freed after a stop, made again when its folder is gone, how a git failure in them becomes text, and the trial merge.
+updated: 2026-12-31
 ---
 
 ## What it does
@@ -12,8 +12,10 @@ in one repo do not touch each other's files, and the worker and the reviewer
 of a team share it, in turns (decisions 11 and 12, see [[decisions]]). The
 app prepares a slot on the issue's branch when a team starts, gives it back
 after the merge, and keeps worktrees afterwards, with their installed
-dependencies and build caches. A team that clarifies an issue has no slot:
-its planner runs in the project's base folder ([[team-records]]).
+dependencies and build caches. Giving back a worktree after the app's merge
+also fast-forwards the repo's own folder to the merged default branch when it
+safely can ([[repo-folder-after-merge]]). A team that clarifies an issue has
+no slot: its planner runs in the project's base folder ([[team-records]]).
 
 The trial merge, which tells whose files a conflict is in, also lives here,
 though it runs in no slot.
@@ -21,11 +23,13 @@ though it runs in no slot.
 ## Where the code is
 
 - `src/main/checkouts/slots.ts`: `SlotManager`, one per project, with
-  `acquire`, `prepare`, `release` and `free`; the types `Slot` and
-  `SlotKind`; the errors `SlotLimitError`, `DivergedBranchError` and
-  `DirtyCheckoutError`; and `excludeFile`, the pure function that finds the
-  repo's exclude file. Every change goes through one queue per project, and
-  the registry is `slots/<project-id>.json` ([[data-on-disk]]).
+  `acquire`, `prepare`, `release` and `free`; the types `Slot`, `SlotKind`
+  and `FolderUpdate` ([[repo-folder-after-merge]]); the errors
+  `SlotLimitError`, `DivergedBranchError` and `DirtyCheckoutError`;
+  `excludeFile`, the pure function that finds the repo's exclude file; and
+  `gitCommand` and `gitError`, how a git failure becomes text. Every change
+  goes through one queue per project, and the registry is
+  `slots/<project-id>.json` ([[data-on-disk]]).
 - `src/main/checkouts/branch.ts`: `issueBranch`, the branch name
   `hecaton/<number>-<slug>`, from a slug of the title of at most 40
   characters, or `issue`.
@@ -102,7 +106,22 @@ committed are dropped; a main slot is switched back to the default branch and
 fast-forwarded. The local branch is deleted only if its tip is the merged pull
 request's head commit, or comes before it. A branch with commits the merge did
 not have, or whose merged commit is not known here, is kept, and the
-`cleaned` event says so with `branchDeleted: false`.
+`cleaned` event says so with `branchDeleted: false`. A worktree slot's
+release also fast-forwards the repo's own folder when it safely can, and the
+`folder` that `release` returns says what became of it: `null` after a main
+slot ([[repo-folder-after-merge]]).
+
+**Git's errors.** `gitCommand` runs git with an argument array through
+`platform`'s `run`. When git exits with an error, it throws "git <command>
+failed in <folder>: " with the first line of git's stderr, or the
+`CommandError`'s message when stderr is empty, and keeps that
+`CommandError`, with the whole stderr, as its `cause`. Any other failure,
+such as git not found or a timeout, is thrown as the `CommandError` itself.
+That message is what the clean-up's attention shows when a main slot's
+release fails. `gitError` reads the `cause` instead and gives git's own first
+line that is not a `hint:` line, without the command and the folder, or,
+with no such line, the error's message: the reason the timeline gives when
+git would not fast-forward the repo's own folder.
 
 **After a stop, or a start that failed,** the slot is freed without being
 reset: a worktree's HEAD is detached, with its files left as they are, so
@@ -187,6 +206,8 @@ line, with "The trial merge could not be done:" and why.
 - The release of a main slot fails if local edits overlap the default branch
   or the local default branch has moved away from origin. The team then shows
   "Cleaning up after the merge failed: ... Fix it, and the app tries again."
+  A worktree slot's release never fails over the repo's own folder
+  ([[repo-folder-after-merge]]).
 - Nothing checks the git version. With git older than 2.38, every trial merge
   fails and the worker gets the conflict line with the reason.
 - The trial merge fetches branches only, so the head of a pull request from a
@@ -197,6 +218,12 @@ line, with "The trial merge could not be done:" and why.
 
 ## Known debt
 
+- 2026-12-31 (#579): `gitCommand` in `src/main/checkouts/slots.ts` still
+  takes git's first stderr line for its message, which for a default branch
+  that diverged is a `hint:` line. A main slot whose fast-forward fails then
+  shows "git merge failed in ...: hint: Diverging branches ..." in
+  "Cleaning up after the merge failed". It was so before #578; the hint skip
+  in `gitError` could serve that message too.
 - 2026-12-28 (#562): the Windows case of the `excludeFile` test in
   `src/main/checkouts/slots.test.ts` builds its expected path with the host's
   `join` too. It shows which folder is picked, but not how Windows joins the

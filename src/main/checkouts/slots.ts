@@ -5,6 +5,7 @@
 import { appendFile, mkdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
+import { errorMessage } from '../../shared/errors'
 import type { Repo } from '../../shared/projects'
 import { counted } from '../../shared/words'
 import { CommandError, firstLine, run } from '../platform/exec'
@@ -72,6 +73,18 @@ export class DirtyCheckoutError extends Error {
     this.name = 'DirtyCheckoutError'
   }
 }
+
+/**
+ * What releasing a worktree slot did to the repo's own folder (#578): it was
+ * fast-forwarded to the merged default branch, or left as it is, because it
+ * is on another branch (`null` when its HEAD is detached), has changes to
+ * tracked files, or git refused, with the first line of git's error.
+ */
+export type FolderUpdate =
+  | { updated: true }
+  | { updated: false; reason: 'branch'; branch: string | null }
+  | { updated: false; reason: 'changes' }
+  | { updated: false; reason: 'refused'; error: string }
 
 export interface AcquireOptions {
   repo: Repo
@@ -213,8 +226,10 @@ export class SlotManager {
 
   /**
    * Gives the slot back after a merge. A worktree is left detached on the
-   * default branch; the repo's own checkout is switched to the default branch
-   * and fast-forwarded. The issue branch is deleted only if everything on it
+   * default branch, and the repo's own folder is fast-forwarded to it when it
+   * safely can be (#578), which `folder` says; the repo's own checkout, as a
+   * main slot, is switched to the default branch and fast-forwarded, and
+   * `folder` is null. The issue branch is deleted only if everything on it
    * was merged: its tip is `mergedHead`, the merged pull request's head, or
    * comes before it. Otherwise it is kept, and the result says why. A worktree
    * slot that is not a worktree any more is not checked out; the next
@@ -224,11 +239,12 @@ export class SlotManager {
     slot: Slot,
     repo: Repo,
     { mergedHead }: { mergedHead: string | null }
-  ): Promise<{ branch: string | null; deleted: boolean }> {
+  ): Promise<{ branch: string | null; deleted: boolean; folder: FolderUpdate | null }> {
     return this.serial(async () => {
       const recorded = this.recorded(slot, repo)
       const base = `origin/${repo.defaultBranch}`
       await this.git(repo.path, ['fetch', '--quiet', 'origin'])
+      let folder: FolderUpdate | null = null
       if (slot.kind === 'worktree') {
         if (await isWorktree(slot.path)) {
           await this.git(slot.path, ['checkout', '--quiet', '--force', '--detach', base])
@@ -237,6 +253,7 @@ export class SlotManager {
           // lists, even one whose folder was deleted.
           await this.forgetMissingWorktrees(repo.path)
         }
+        folder = await this.fastForwardFolder(repo, base)
       } else {
         await this.git(slot.path, ['checkout', '--quiet', repo.defaultBranch])
         await this.git(slot.path, ['merge', '--quiet', '--ff-only', base])
@@ -250,8 +267,33 @@ export class SlotManager {
       recorded.branch = null
       recorded.heldBy = null
       await this.save()
-      return { branch, deleted }
+      return { branch, deleted, folder }
     })
+  }
+
+  /**
+   * Fast-forwards the repo's own folder to `base`, the default branch on
+   * origin as just fetched, so a merged project role reaches every project
+   * that has it without a pull (decided by Jacob on 2026-12-31, #578). Only
+   * when the folder is on the default branch with no changes to tracked
+   * files, untracked ones being fine, and only a fast-forward: never a merge
+   * commit, a reset, a stash or a checkout. Otherwise, or when git refuses,
+   * the folder is left as it is. It never fails the release.
+   */
+  private async fastForwardFolder(repo: Repo, base: string): Promise<FolderUpdate> {
+    try {
+      // Empty when HEAD is detached.
+      const branch = await this.git(repo.path, ['branch', '--show-current'])
+      if (branch !== repo.defaultBranch) {
+        return { updated: false, reason: 'branch', branch: branch || null }
+      }
+      const changes = await this.git(repo.path, ['status', '--porcelain', '--untracked-files=no'])
+      if (changes !== '') return { updated: false, reason: 'changes' }
+      await this.git(repo.path, ['merge', '--quiet', '--ff-only', base])
+      return { updated: true }
+    } catch (error) {
+      return { updated: false, reason: 'refused', error: gitError(error) }
+    }
   }
 
   /** Whether everything on a local branch is in a commit: its tip is that commit or comes before it. */
@@ -401,6 +443,21 @@ async function gitCommand(cwd: string, args: string[]): Promise<string> {
     }
     throw error
   }
+}
+
+/**
+ * The first line of git's own error from `gitCommand`, after the `hint:`
+ * lines git may print before it, such as for branches that diverged. Else
+ * the error's message.
+ */
+function gitError(error: unknown): string {
+  const cause = error instanceof Error ? error.cause : undefined
+  const stderr = cause instanceof CommandError ? (cause.details.stderr ?? '') : ''
+  const line = stderr
+    .split('\n')
+    .map((text) => text.trim())
+    .find((text) => text !== '' && !text.startsWith('hint:'))
+  return line ?? errorMessage(error)
 }
 
 /**

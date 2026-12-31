@@ -111,6 +111,46 @@ describe('describePair', () => {
     expect(description.agents.map((agent) => agent.label)).toEqual(['working', 'not started'])
   })
 
+  it("says with the clean-up whether the repo's own folder was updated, and if not why (#578)", () => {
+    const folder = { repo: 'o/app', defaultBranch: 'main' }
+    const cleaned = (fields: Record<string, unknown>): TeamEvent =>
+      app('cleaned', { branch: 'hecaton/3-x', branchDeleted: true, ...fields })
+    const description = describePair({
+      now: NOW,
+      agents: agents(),
+      events: [
+        cleaned({ folder: { ...folder, updated: true } }),
+        cleaned({ folder: { ...folder, updated: false, reason: 'branch', branch: 'my-work' } }),
+        cleaned({ folder: { ...folder, updated: false, reason: 'branch', branch: null } }),
+        cleaned({ folder: { ...folder, updated: false, reason: 'changes' } }),
+        cleaned({
+          folder: {
+            ...folder,
+            updated: false,
+            reason: 'refused',
+            error: 'fatal: Not possible to fast-forward, aborting.'
+          }
+        }),
+        // After a team in the main checkout, and in a log from before #578.
+        cleaned({ folder: null }),
+        cleaned({})
+      ],
+      maxRounds: 3
+    })
+    expect(description.timeline.map((entry) => [entry.agent, entry.text])).toEqual([
+      [null, 'Cleaned up. Updated the folder of o/app to the merged main.'],
+      [null, 'Cleaned up. Left the folder of o/app as it is: it is on branch my-work, not main.'],
+      [null, 'Cleaned up. Left the folder of o/app as it is: it is on a detached HEAD, not main.'],
+      [null, 'Cleaned up. Left the folder of o/app as it is: it has changes not committed.'],
+      [
+        null,
+        'Cleaned up. Left the folder of o/app as it is: git could not fast-forward it: fatal: Not possible to fast-forward, aborting.'
+      ],
+      [null, 'Cleaned up'],
+      [null, 'Cleaned up']
+    ])
+  })
+
   it('follows a pull request through review, changes and approval', () => {
     const events = [
       report('worker-1', 'implementing'),

@@ -51,7 +51,7 @@ import {
   type Repo
 } from '../../shared/projects'
 import { errorMessage } from '../../shared/errors'
-import type { SlotManager, Slot } from '../checkouts/slots'
+import type { FolderUpdate, SlotManager, Slot } from '../checkouts/slots'
 import type { TrialMerge } from '../checkouts/trial-merge'
 import type { ReportRuntime } from '../events/command'
 import { appendAppEvent, type TeamEvent } from '../events/log'
@@ -2759,7 +2759,8 @@ export class PairService {
       cleaned: appEvent('cleaned') !== undefined
     })
     const log = this.options.paths.eventLog(projectId, record.id)
-    let released: { branch: string | null; deleted: boolean } | null = null
+    let released: { branch: string | null; deleted: boolean; folder: FolderUpdate | null } | null =
+      null
     try {
       for (const step of steps) {
         if (step.type === 'stop-sessions') {
@@ -2774,7 +2775,17 @@ export class PairService {
           await appendAppEvent(log, 'cleaned', {
             branch: released?.branch ?? record.branch,
             // Kept when it had work the merged pull request did not have.
-            branchDeleted: released?.deleted ?? null
+            branchDeleted: released?.deleted ?? null,
+            // The repo's own folder after a team in a worktree slot (#578),
+            // with what its timeline line names. Null after a main slot, or
+            // when this run did not release the slot.
+            folder: released?.folder
+              ? {
+                  repo: `${record.repo.owner}/${record.repo.name}`,
+                  defaultBranch: record.repo.defaultBranch,
+                  ...released.folder
+                }
+              : null
           })
         } else if (step.type === 'mark-done') {
           await this.endTeam(projectId, store, record, { status: 'done', attention: null })

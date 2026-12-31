@@ -1,7 +1,7 @@
 ---
 title: The event log
 summary: The one log per team where its agents and the app record what happened, its lines, every event type with who writes it and how the timeline shows it, how the app reads and checks a line, and the order of the lines.
-updated: 2026-12-29
+updated: 2026-12-31
 ---
 
 ## What it does
@@ -38,7 +38,8 @@ team ends.
   `src/cli/guard.ts`: `blocked`, which writes `edit-blocked`, the one app
   line the main process does not write.
 - `src/main/pairs/describe.ts`: `agentText` and `appText`, a line's words on
-  the team's timeline, and `describePair`, which counts the rejected lines.
+  the team's timeline, with `folderText` for `cleaned`, and `describePair`,
+  which counts the rejected lines.
   `src/renderer/src/agents/PairStrip.tsx` draws both.
 - `src/main/platform/paths.ts`: `eventLog(projectId, pairId)`.
 - Tests: `src/main/events/log.test.ts`, `src/main/pairs/events.test.ts`, and
@@ -93,7 +94,7 @@ step does, since the app reads its step ([[lead-pick]]).
 | `handoff-delivered` | A hand-off is typed ([[hand-offs]]), a fix too (#88) | `source`, what it hands off; `to`; `text`, the line; for a conflict `conflict`, `docs`, `code` or `both`, and `why` when the files could not be worked out (#218); for an answer its file as `message` (#209) | Answer delivered to worker-1; Question delivered to taskmaster-1, when `source` is a `needs-you` (#213); After step put to taskmaster-1, when it is `app after-step <pr>` (#219); Told reviewer-1 to continue, when it is `app continue <agent> <time>` (#518, [[interrupted-agents]]); else Hand-off delivered |
 | `planning-started` | A planning round begins at the round limit (#207, [[round-limit]]) | `reason` (`round-limit`), `source`, the report that began it, `pr`, `rounds`, and `agent`, the planner | Planning round started |
 | `merged` | The app merged ([[merging]]) | `pr`, `sha`, `method`, and `via`: `button` or `auto` | Merged |
-| `cleaned` | The clean-up after a merge ([[merging]]) | `branch`, and `branchDeleted` | Cleaned up |
+| `cleaned` | The clean-up after a merge ([[merging]]) | `branch`, `branchDeleted`, and `folder`: `null`, or what became of the repo's own folder after a worktree team, with `repo`, `defaultBranch`, `updated`, and when not updated `reason` (`branch` with `branch`, `changes`, or `refused` with `error`) (#578, [[repo-folder-after-merge]]) | Cleaned up, or "Cleaned up. Updated the folder of o/app to the merged main." or "Cleaned up. Left the folder of o/app as it is: " and why |
 | `stopped` | The team is stopped | none | Team stopped |
 | `restarted` | Restart starts an agent's session again ([[stuck]]) | `agent`, `sessionId` | An agent was restarted |
 | `model-changed` | An agent is restarted on another model or effort (#103, [[restart-on-model]]) | `agent`, `sessionId`, `model`, `effort` | model-changed (see Gotchas) |
