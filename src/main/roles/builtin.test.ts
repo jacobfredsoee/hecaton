@@ -1833,6 +1833,7 @@ describe('the making-roles skill', () => {
     expect([...outside.matchAll(/^## (.+)$/gm)].map((match) => match[1])).toEqual([
       'What a project role is',
       'A role, or more skills',
+      'A role several projects need',
       'The role file',
       'The skill',
       'The sources',
@@ -1862,6 +1863,33 @@ describe('the making-roles skill', () => {
       'Knowledge that every issue of the project needs may be better as more skills for the built-in role'
     )
     expect(flat).toContain('Recommend one of the two, and say why:')
+  })
+
+  // #577: a role several projects need is a role pack, made once and added by the others.
+  it('makes a role several projects need once, in the repo whose knowledge it is, and has the others add it from Settings > Roles', () => {
+    expect(flat).toContain(
+      'A role several projects need, such as a game tester for every game someone makes, is made once, as a project role in the repo whose knowledge it is'
+    )
+    expect(flat).toContain('Never copy it into each project')
+    expect(flat).toContain(
+      'The other projects add it from Settings > Roles, which lists the project roles of the other projects in the app, each with Add.'
+    )
+    expect(flat).toContain(
+      'its issue goes to the repo whose knowledge it is, never to the projects that will add it'
+    )
+  })
+
+  it('keeps a skill two roles share once, in their repo', () => {
+    expect(flat).toContain(
+      "A skill two roles share, such as game feel for a game dev and a game tester, is kept once in that repo's `.claude/skills/`"
+    )
+    expect(flat).toContain('Never copy it into a second skill.')
+  })
+
+  it("has a role's description say which issues it is for, since the taskmaster picks by it", () => {
+    expect(flat).toContain(
+      'The description says in one line what the role does and which issues it is for, since the taskmaster picks a role for an issue by its title and description.'
+    )
   })
 
   it('gives the role file, whose example is a valid project role with nothing after its facts', () => {

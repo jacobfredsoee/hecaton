@@ -1,7 +1,8 @@
 // Which roles a project has on (#195, decisions 28 and 41). There is one
 // library of roles for all projects, and each project has its own project
-// roles too, from its repos (#533). Each project switches every role it has
-// on or off. Pure, so the settings, an issue's path (#198) and the agent bar
+// roles too, from its repos (#533), and the role packs it added, project roles
+// of its other projects (#577). Each project switches every role it has on or
+// off. Pure, so the settings, an issue's path (#198) and the agent bar
 // (#201) read the same rule and can never disagree: the bar shows the roles
 // that are on, in the settings' order, and starts no other.
 //
@@ -12,7 +13,13 @@
 
 import type { BarRole } from '../../shared/agent-types'
 import { roleEmblem } from '../../shared/emblems'
-import { roleSetting, type RoleRow, type RoleSource } from '../../shared/projects'
+import {
+  roleSetting,
+  type OfferedPack,
+  type RolePack,
+  type RoleRow,
+  type RoleSource
+} from '../../shared/projects'
 import { ownDrawing, type DrawingRead } from '../roles/drawing'
 import { STEPS, type RoleFacts } from '../roles/format'
 
@@ -31,6 +38,8 @@ export type LibraryRole = Pick<
   repo?: string
   /** A project role's own icon, or why it shows its letter (#534). */
   icon?: DrawingRead
+  /** For a role pack (#577), the project it was added from, by its id and its name. */
+  addedFrom?: { id: string; name: string }
 }
 
 /** Next to the switch of the role at build, which every project has (decision 28). */
@@ -111,16 +120,57 @@ export function projectRoles(
     locked: roleLock(role),
     model: role.model,
     effort: role.effort,
-    skills: [...role.skills]
+    skills: [...role.skills],
+    pack: role.addedFrom ? { project: role.addedFrom.id, role: role.name } : null,
+    problem: null
   }))
 }
 
 /**
+ * The row of a role pack a project added that cannot run (#577): it stays,
+ * by its name, with the reason and Remove, and nothing to switch or choose.
+ */
+export function brokenPackRow(pack: RolePack & { reason: string }): RoleRow {
+  return {
+    name: pack.role,
+    title: pack.role,
+    description: '',
+    source: 'project',
+    from: null,
+    iconFallback: null,
+    on: false,
+    locked: null,
+    model: null,
+    effort: null,
+    skills: [],
+    pack: { project: pack.project, role: pack.role },
+    problem: pack.reason
+  }
+}
+
+/**
+ * A project role of another project, offered to a project to add as a role
+ * pack (#577), with its title, its description and where it comes from.
+ */
+export function offeredPack(role: LibraryRole & { addedFrom: { id: string } }): OfferedPack {
+  return {
+    project: role.addedFrom.id,
+    role: role.name,
+    title: role.title,
+    description: role.description,
+    from: projectRoleFrom(role) ?? ''
+  }
+}
+
+/**
  * Where a project role comes from (#533), as its row says it, such as "From
- * godot: .hecaton/roles/game-dev.md". Null for any other role.
+ * godot: .hecaton/roles/game-dev.md", and a role pack the project it was
+ * added from too (#577): "From the project godot: .hecaton/roles/game-tester.md
+ * in gamedev-notes". Null for any other role.
  */
 function projectRoleFrom(role: LibraryRole): string | null {
   if (role.source !== 'project' || role.repo === undefined || role.file === undefined) return null
+  if (role.addedFrom) return `From the project ${role.addedFrom.name}: ${role.file} in ${role.repo}`
   return `From ${role.repo}: ${role.file}`
 }
 

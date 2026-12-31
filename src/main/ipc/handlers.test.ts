@@ -961,7 +961,8 @@ describe('settings requests', () => {
     gates: { approved: true, checks: false, blockers: true, mainHealthy: false },
     wikiFolder: 'notes/wiki',
     autoQueue: false,
-    autoQueueLeaveAlone: ['idea', 'later']
+    autoQueueLeaveAlone: ['idea', 'later'],
+    rolePacks: [{ project: 'godot', role: 'tester' }]
   }
 
   it('saves valid settings and reads them back', async () => {
@@ -977,6 +978,7 @@ describe('settings requests', () => {
         settings,
         warnings: {},
         roles: [],
+        offeredPacks: [],
         invalidRoles: [],
         invalidProjectRoles: [],
         newTeamApprovers: 0
@@ -1198,7 +1200,9 @@ describe('settings requests', () => {
               locked: 'Always on. Every issue needs a worker.',
               model: 'opus',
               effort: null,
-              skills: ['grill-me']
+              skills: ['grill-me'],
+              pack: null,
+              problem: null
             },
             {
               name: 'reviewer',
@@ -1211,7 +1215,9 @@ describe('settings requests', () => {
               locked: null,
               model: null,
               effort: null,
-              skills: []
+              skills: [],
+              pack: null,
+              problem: null
             },
             {
               name: 'researcher',
@@ -1224,9 +1230,12 @@ describe('settings requests', () => {
               locked: null,
               model: null,
               effort: null,
-              skills: []
+              skills: [],
+              pack: null,
+              problem: null
             }
           ],
+          offeredPacks: [],
           invalidRoles: [{ file: 'planner.md', reason: 'planner.md: The fact "name" is missing.' }],
           invalidProjectRoles: [],
           newTeamApprovers: 1
@@ -1389,6 +1398,163 @@ describe('settings requests', () => {
           })
         ).toMatchObject({ ok: false, error: { code: 'invalid-argument' } })
       }
+    })
+
+    describe('role packs (#577)', () => {
+      const tester = {
+        ...facts,
+        name: 'tester',
+        title: 'Game tester',
+        description: 'Plays the game',
+        step: 'review' as const,
+        source: 'project' as const,
+        file: '.hecaton/roles/tester.md',
+        repo: 'notes',
+        addedFrom: { id: 'godot', name: 'godot' }
+      }
+      const gameDev = {
+        ...tester,
+        name: 'game-dev',
+        title: 'Game dev',
+        description: 'Builds gameplay',
+        step: 'build' as const,
+        file: '.hecaton/roles/game-dev.md'
+      }
+      const TESTER = { project: 'godot', role: 'tester' }
+      const GONE = { project: 'shop', role: 'artist' }
+
+      /** The roles with the packs asked for: the tester once added, the game dev to add, the artist gone. */
+      function packs() {
+        const asked: unknown[] = []
+        const roleLibrary: HandlerContext['roleLibrary'] = (projectId, added) => {
+          asked.push([projectId, added])
+          const { roles, invalid } = library()
+          const has = (pack: { project: string; role: string }) =>
+            added.some((each) => each.project === pack.project && each.role === pack.role)
+          return {
+            roles: has(TESTER) ? [...roles, tester] : roles,
+            invalid,
+            brokenPacks: has(GONE)
+              ? [{ ...GONE, reason: 'The project shop is no longer in the app.' }]
+              : [],
+            offers: has(TESTER) ? [gameDev] : [tester, gameDev]
+          }
+        }
+        return { asked, roleLibrary }
+      }
+
+      it("sends a row per pack it added, a row with the reason for one that cannot run, and the other projects' roles to add", async () => {
+        const { asked, roleLibrary } = packs()
+        const { request } = setup({ roleLibrary })
+        await request('projects.add')
+        expect(await request('projects.getSettings', { id: 'app' })).toMatchObject({
+          value: {
+            roles: [{ name: 'worker' }, { name: 'reviewer' }, { name: 'researcher' }],
+            offeredPacks: [
+              {
+                project: 'godot',
+                role: 'tester',
+                title: 'Game tester',
+                description: 'Plays the game',
+                from: 'From the project godot: .hecaton/roles/tester.md in notes'
+              },
+              { project: 'godot', role: 'game-dev', title: 'Game dev' }
+            ]
+          }
+        })
+        expect(asked).toEqual([['app', []]])
+
+        await request('projects.updateSettings', {
+          id: 'app',
+          settings: { ...settings, rolePacks: [TESTER, GONE] }
+        })
+        expect(await request('projects.getSettings', { id: 'app' })).toMatchObject({
+          value: {
+            settings: { rolePacks: [TESTER, GONE] },
+            roles: [
+              { name: 'worker', pack: null },
+              { name: 'reviewer', pack: null },
+              {
+                name: 'tester',
+                on: true,
+                from: 'From the project godot: .hecaton/roles/tester.md in notes',
+                pack: TESTER,
+                problem: null
+              },
+              { name: 'researcher', pack: null },
+              {
+                name: 'artist',
+                title: 'artist',
+                pack: GONE,
+                problem: 'The project shop is no longer in the app.'
+              }
+            ],
+            offeredPacks: [{ role: 'game-dev' }]
+          }
+        })
+      })
+
+      it('works out the rows with the packs as they are in the dialog, and saves nothing', async () => {
+        const { asked, roleLibrary } = packs()
+        const { request } = setup({ roleLibrary })
+        await request('projects.add')
+        expect(
+          await request('projects.roleRows', { id: 'app', rolePacks: [TESTER] })
+        ).toMatchObject({
+          ok: true,
+          value: {
+            roles: [{ name: 'worker' }, { name: 'reviewer' }, { name: 'tester', pack: TESTER }, {}],
+            offeredPacks: [{ role: 'game-dev' }]
+          }
+        })
+        expect(asked).toEqual([['app', [TESTER]]])
+        expect(await request('projects.getSettings', { id: 'app' })).toMatchObject({
+          value: { settings: { rolePacks: [] }, roles: [{}, {}, { name: 'researcher' }] }
+        })
+        expect(await request('projects.roleRows', { id: 'nope', rolePacks: [] })).toMatchObject({
+          ok: false,
+          error: { code: 'not-found' }
+        })
+      })
+
+      it('saves each pack once, checking the settings against the roles with the packs it saves', async () => {
+        const { asked, roleLibrary } = packs()
+        const { request } = setup({ roleLibrary })
+        await request('projects.add')
+        expect(
+          await request('projects.updateSettings', {
+            id: 'app',
+            settings: { ...settings, rolePacks: [TESTER, TESTER] }
+          })
+        ).toMatchObject({ value: { saved: true, settings: { rolePacks: [TESTER] } } })
+        expect(asked).toEqual([['app', [TESTER, TESTER]]])
+        // Settings sent without them add none.
+        const without: Partial<typeof settings> = { ...settings }
+        delete without.rolePacks
+        expect(
+          await request('projects.updateSettings', { id: 'app', settings: without })
+        ).toMatchObject({ value: { saved: true, settings: { rolePacks: [] } } })
+      })
+
+      it.each([
+        ['with no role', [{ project: 'godot' }]],
+        ['with a role name that is not one', [{ project: 'godot', role: 'Game Tester' }]],
+        ['of a project id that is not one', [{ project: '../godot', role: 'tester' }]],
+        ['with more than it is', [{ ...TESTER, path: '/code/notes' }]]
+      ])('refuses a pack %s', async (_, rolePacks) => {
+        const { request } = setup({ roleLibrary: packs().roleLibrary })
+        await request('projects.add')
+        expect(
+          await request('projects.updateSettings', {
+            id: 'app',
+            settings: { ...settings, rolePacks }
+          })
+        ).toMatchObject({ ok: false, error: { code: 'invalid-argument' } })
+        expect(await request('projects.roleRows', { id: 'app', rolePacks })).toMatchObject({
+          ok: false,
+          error: { code: 'invalid-argument' }
+        })
+      })
     })
 
     it('refuses a switch that is not on or off', async () => {

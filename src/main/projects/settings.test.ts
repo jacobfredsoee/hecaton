@@ -22,7 +22,8 @@ const DEFAULTS: ProjectSettings = {
   gates: ALL_GATES_ON,
   wikiFolder: 'docs/wiki',
   autoQueue: false,
-  autoQueueLeaveAlone: ['idea', 'needs:human']
+  autoQueueLeaveAlone: ['idea', 'needs:human'],
+  rolePacks: []
 }
 
 const privateFile = (): FileCheck => ({ exists: true, isFile: true, sharedRead: false })
@@ -263,6 +264,24 @@ describe('checkSettings', () => {
         warnings: {},
         settings: { ...DEFAULTS, gates }
       })
+    })
+  })
+})
+
+describe('checkSettings: role packs (#577)', () => {
+  it('keeps the packs added, each once, in the order added', () => {
+    const tester = { project: 'godot', role: 'tester' }
+    const gameDev = { project: 'godot', role: 'game-dev' }
+    const result = checkSettings(
+      {
+        ...DEFAULTS,
+        rolePacks: [tester, gameDev, { ...tester }, { project: 'shop', role: 'tester' }]
+      },
+      privateFile
+    )
+    expect(result).toMatchObject({
+      ok: true,
+      settings: { rolePacks: [tester, gameDev, { project: 'shop', role: 'tester' }] }
     })
   })
 })

@@ -96,7 +96,9 @@ describe('ProjectStore', () => {
       wikiFolder: 'docs/wiki',
       // Auto queue off, leaving ideas and issues that wait on a person alone (#430, #552).
       autoQueue: false,
-      autoQueueLeaveAlone: ['idea', 'needs:human']
+      autoQueueLeaveAlone: ['idea', 'needs:human'],
+      // No role pack added from another project (#577).
+      rolePacks: []
     })
     expect(onChange).toHaveBeenLastCalledWith(projects.state())
 
@@ -297,7 +299,8 @@ describe('ProjectStore', () => {
       gates: ALL_GATES_ON,
       wikiFolder: 'docs/wiki',
       autoQueue: false,
-      autoQueueLeaveAlone: ['idea', 'needs:human']
+      autoQueueLeaveAlone: ['idea', 'needs:human'],
+      rolePacks: []
     })
     const library: LibraryRole[] = [
       { ...facts, name: 'worker', title: 'Worker', step: 'build', source: 'built-in', skills: [] },
@@ -349,7 +352,8 @@ describe('ProjectStore', () => {
       gates: { approved: true, checks: true, blockers: true, mainHealthy: true },
       wikiFolder: 'docs/wiki',
       autoQueue: false,
-      autoQueueLeaveAlone: ['idea', 'needs:human']
+      autoQueueLeaveAlone: ['idea', 'needs:human'],
+      rolePacks: []
     })
   })
 
@@ -507,6 +511,33 @@ describe('ProjectStore', () => {
       worker: ['ui-components-preference']
     })
     expect(second.project('two').settings.roleSkills).toEqual({})
+  })
+
+  it('keeps the role packs each project added across a restart, and loads a project saved before them with none, without changing its file (#577)', async () => {
+    const text = JSON.stringify({
+      version: 1,
+      selectedProjectId: 'old',
+      projects: [{ id: 'old', name: 'old', baseFolder: '/code/old', settings: { maxRounds: 4 } }],
+      roleSwitchesSaved: true,
+      needsJacobReplaced: true
+    })
+    writeFileSync(file, text)
+    const { projects: first } = store()
+    await first.load()
+    expect(first.project('old').settings.rolePacks).toEqual([])
+    expect(readFileSync(file, 'utf8')).toBe(text)
+
+    await first.add('/code/game')
+    const packs = [
+      { project: 'godot', role: 'game-tester' },
+      { project: 'godot', role: 'game-dev' }
+    ]
+    await first.updateSettings('game', { ...first.project('game').settings, rolePacks: packs })
+
+    const second = store().projects
+    await second.load()
+    expect(second.project('game').settings.rolePacks).toEqual(packs)
+    expect(second.project('old').settings.rolePacks).toEqual([])
   })
 
   it("keeps a project's label filter across a restart (#76)", async () => {
@@ -693,7 +724,8 @@ describe('ProjectStore', () => {
       gates: { approved: true, checks: false, blockers: true, mainHealthy: true },
       wikiFolder: 'notes/wiki',
       autoQueue: true,
-      autoQueueLeaveAlone: ['later']
+      autoQueueLeaveAlone: ['later'],
+      rolePacks: [{ project: 'godot', role: 'tester' }]
     }
     writeFileSync(
       file,

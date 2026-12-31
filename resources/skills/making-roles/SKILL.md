@@ -50,6 +50,20 @@ Recommend one of the two, and say why:
 With more skills, the issue adds the skill alone, and says that the person
 adds its name to the role's more skills once it is merged.
 
+## A role several projects need
+
+A role several projects need, such as a game tester for every game someone
+makes, is made once, as a project role in the repo whose knowledge it is,
+such as a repo of notes on making games. Never copy it into each project:
+copies drift apart, and a change to the one role reaches every project that
+uses it.
+
+- The other projects add it from Settings > Roles, which lists the project
+  roles of the other projects in the app, each with Add. A project adds only
+  the roles it wants, such as the game tester alone.
+- So its issue goes to the repo whose knowledge it is, never to the projects
+  that will add it, and that repo must be in a project of the app.
+
 ## The role file
 
 `.hecaton/roles/<name>.md` in the repo: its facts between two lines of three
@@ -70,7 +84,8 @@ skills: [game-dev]
   `explain`, nor that of a role the project has already: look in
   `.hecaton/roles/` in each of its repos first.
 - `title` and `description`: what the person sees. The description says in
-  one line what the role does.
+  one line what the role does and which issues it is for, since the
+  taskmaster picks a role for an issue by its title and description.
 - `step`: `before`, `build`, `review` or `after`. Never `lead`.
 - `skills`: the role's own, such as its skill below. Leave out the built-in
   role's skills: it has them already.
@@ -93,6 +108,9 @@ says what it holds and when to use it.
 - Each point says where it came from, such as `(from: <source>)`, and a
   list of the sources ends the skill, with a link or a title for each.
 - Short: only what changes what an agent does. Cut what any agent knows.
+- A skill two roles share, such as game feel for a game dev and a game
+  tester, is kept once in that repo's `.claude/skills/`, and each role names
+  it in its `skills`. Never copy it into a second skill.
 
 ## The sources
 
@@ -146,7 +164,8 @@ shows the first letter of its title.
 
 One issue in the project's repo that adds all three: the role file, its
 skill and its icon. In a project with several repos, it is the repo whose
-work the role does. It holds:
+work the role does; for a role several projects need, the repo whose
+knowledge it is. It holds:
 
 - The role: its name, title, description and step, and why that step.
 - What the skill should hold: the points the person cares about.

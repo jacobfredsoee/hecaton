@@ -2,9 +2,11 @@
 // .hecaton/roles/<name>.md, each a variant of the built-in role at its step
 // (docs/wiki/role-files.md). They are read from each repo's own folder, never a
 // team's checkout, again after a change and every few seconds, as your roles
-// folder is. Only their own project sees them.
+// folder is. Their own project has them, and any other project of the app
+// that adds one as a role pack (#577).
 
 import { join } from 'node:path'
+import type { RolePack } from '../../shared/projects'
 import { watchFolder } from '../platform/watch'
 import { drawingFile, readDrawing, readDrawingFile, type DrawingRead } from './drawing'
 import { parseProjectRoleFile, type ParsedProjectRole, type ProjectRoleFile } from './format'
@@ -22,9 +24,11 @@ export interface RoleRepo {
   path: string
 }
 
-/** A project, as its project roles are read: its id and its repos, in its order. */
+/** A project, as its project roles are read: its id, its name and its repos, in its order. */
 export interface RoleProject {
   id: string
+  /** What a role pack added from it says it comes from (#577), such as `godot`. */
+  name: string
   repos: readonly RoleRepo[]
 }
 
@@ -32,19 +36,21 @@ export interface RoleProject {
  * The folder of the repo whose own skills a session of this role is given
  * (#538): the repo a project role comes from, found among the project's repos
  * by its folder's name, so the path is the project's and never one from a
- * role file. Claude Code offers the skills in a repo's `.claude/skills/` only
- * to a session that starts in that repo, and every session of a project
- * starts in its base folder (docs/wiki/claude-code-plugins.md). Null for a
- * role that is not a project role, for a repo the project no longer has, and
- * for a repo that is the base folder, whose skills Claude Code finds itself.
- * Pure.
+ * role file. A role pack's repo (#577) is found the same way among the repos
+ * of the project it was added from, as the app has them. Claude Code offers
+ * the skills in a repo's `.claude/skills/` only to a session that starts in
+ * that repo, and every session of a project starts in its base folder
+ * (docs/wiki/claude-code-plugins.md). Null for a role that is not a project
+ * role, for a repo the project no longer has, and for a repo that is the base
+ * folder, whose skills Claude Code finds itself. Pure.
  */
 export function roleSkillsRepo(
-  role: Pick<LoadedRole, 'repo'> | undefined,
+  role: Pick<LoadedRole, 'repo' | 'addedFrom'> | undefined,
   project: { baseFolder: string; repos?: readonly RoleRepo[] }
 ): string | null {
   if (role?.repo === undefined) return null
-  const repo = project.repos?.find((candidate) => candidate.folder === role.repo)
+  const repos = role.addedFrom?.repos ?? project.repos
+  const repo = repos?.find((candidate) => candidate.folder === role.repo)
   if (!repo || repo.path === project.baseFolder) return null
   return repo.path
 }
@@ -166,6 +172,66 @@ export function projectRolesFrom(
   return { roles, invalid }
 }
 
+/** A role pack a project added that cannot run (#577), and why. */
+export interface BrokenPack extends RolePack {
+  reason: string
+}
+
+/**
+ * A project's roles: the library's, its own project roles and the role packs
+ * it added (#577), with the files that are not roles and the packs that
+ * cannot run.
+ */
+export interface ProjectRoles extends LoadedRoles {
+  brokenPacks: BrokenPack[]
+}
+
+/** A project role of another project, as a role pack added from it (#577). */
+export type PackRole = LoadedRole & { addedFrom: NonNullable<LoadedRole['addedFrom']> }
+
+/** Another project of the app, as a role pack added from it is read (#577): its name, repos and own roles. */
+export interface PackSource {
+  name: string
+  repos: readonly RoleRepo[]
+  /** Its own project roles, from its repos, never the packs it added. */
+  roles: readonly LoadedRole[]
+}
+
+/**
+ * The role packs a project added (#577), each the project role of that name
+ * in the other project, as that project has it, with where it was added
+ * from. A pack whose project is no longer in the app, whose role is no longer
+ * among that project's roles, its file gone or invalid, or whose name the
+ * project has already, by a project role of its own or a pack added before
+ * it, cannot run, and says why. Pure.
+ */
+export function packRolesFrom(
+  packs: readonly RolePack[],
+  sources: ReadonlyMap<string, PackSource>,
+  own: readonly Pick<LoadedRole, 'name'>[]
+): { roles: LoadedRole[]; broken: BrokenPack[] } {
+  const roles: LoadedRole[] = []
+  const broken: BrokenPack[] = []
+  for (const pack of packs) {
+    const why = (reason: string): void => void broken.push({ ...pack, reason })
+    const source = sources.get(pack.project)
+    const role = source?.roles.find((candidate) => candidate.name === pack.role)
+    if (!source) why(`The project ${pack.project} is no longer in the app.`)
+    else if (!role) why(`${pack.role} is no longer in ${source.name}.`)
+    else if (own.some((candidate) => candidate.name === role.name)) {
+      why(`This project has a project role of its own named "${role.name}".`)
+    } else if (roles.some((candidate) => candidate.name === role.name)) {
+      why(`Another role pack of this project is named "${role.name}".`)
+    } else {
+      roles.push({
+        ...role,
+        addedFrom: { id: pack.project, name: source.name, repos: source.repos }
+      })
+    }
+  }
+  return { roles, broken }
+}
+
 export interface ProjectRoleLibraryOptions {
   /** The library of built-in roles and yours, as it is now. */
   library(): LoadedRoles
@@ -189,12 +255,14 @@ interface WatchedRepo {
 
 /**
  * Each project's roles (#533): the library's, then its own from the
- * `.hecaton/roles/` folder of each of its repos. Each repo's folder is
- * watched, with a poll, and read again after a change.
+ * `.hecaton/roles/` folder of each of its repos, then the role packs it added
+ * from other projects (#577). Each repo's folder is watched, with a poll, and
+ * read again after a change, so a change to a pack reaches every project that
+ * added it.
  */
 export class ProjectRoleLibrary {
-  /** The repos of each project followed, by project id. */
-  private projects = new Map<string, readonly RoleRepo[]>()
+  /** Each project followed, by its id, with its name and repos. */
+  private projects = new Map<string, RoleProject>()
   /** Each repo followed, by its path. */
   private readonly repos = new Map<string, WatchedRepo>()
   /** The app's skills ship with it, so they are read once. */
@@ -210,7 +278,9 @@ export class ProjectRoleLibrary {
    */
   watch(projects: readonly RoleProject[]): void {
     const before = JSON.stringify([...this.projects])
-    this.projects = new Map(projects.map((project) => [project.id, [...project.repos]]))
+    this.projects = new Map(
+      projects.map(({ id, name, repos }) => [id, { id, name, repos: [...repos] }])
+    )
     const wanted = new Map(
       projects.flatMap((project) => project.repos.map((repo) => [repo.path, repo.folder] as const))
     )
@@ -232,21 +302,63 @@ export class ProjectRoleLibrary {
     if (JSON.stringify([...this.projects]) !== before) this.options.onChange?.()
   }
 
-  /** The roles a project has: every role in the library, then its own, with the files that are not roles. */
-  rolesOf(projectId: string): LoadedRoles {
+  /**
+   * The roles a project has: every role in the library, then its own, then
+   * the role packs it added (#577), with the files that are not roles and the
+   * packs that cannot run.
+   */
+  rolesOf(projectId: string, packs: readonly RolePack[] = []): ProjectRoles {
     const library = this.options.library()
-    const own = projectRolesFrom(
-      (this.projects.get(projectId) ?? []).map((repo) => ({
+    const own = this.ownRoles(projectId, library.roles)
+    const sources = new Map<string, PackSource>()
+    for (const { project: id } of packs) {
+      const project = this.projects.get(id)
+      if (!project || sources.has(id)) continue
+      const { roles } = this.ownRoles(id, library.roles)
+      sources.set(id, { name: project.name, repos: project.repos, roles })
+    }
+    const added = packRolesFrom(packs, sources, own.roles)
+    return {
+      roles: [...library.roles, ...own.roles, ...added.roles],
+      invalid: [...library.invalid, ...own.invalid],
+      brokenPacks: added.broken
+    }
+  }
+
+  /**
+   * The project roles a project can add as role packs (#577): those of every
+   * other project of the app, each as it would be added, but none from a repo
+   * of the project itself and none it added already.
+   */
+  offers(projectId: string, packs: readonly RolePack[]): PackRole[] {
+    const library = this.options.library().roles
+    const mine = new Set(this.projects.get(projectId)?.repos.map((repo) => repo.path))
+    const offered: PackRole[] = []
+    for (const project of this.projects.values()) {
+      if (project.id === projectId) continue
+      for (const role of this.ownRoles(project.id, library).roles) {
+        const repo = project.repos.find((candidate) => candidate.folder === role.repo)
+        if (!repo || mine.has(repo.path)) continue
+        if (packs.some((pack) => pack.project === project.id && pack.role === role.name)) continue
+        offered.push({
+          ...role,
+          addedFrom: { id: project.id, name: project.name, repos: project.repos }
+        })
+      }
+    }
+    return offered
+  }
+
+  /** A project's own project roles, from its repos' files, checked against the library. */
+  private ownRoles(projectId: string, library: readonly LoadedRole[]): LoadedRoles {
+    return projectRolesFrom(
+      (this.projects.get(projectId)?.repos ?? []).map((repo) => ({
         folder: repo.folder,
         files: this.repos.get(repo.path)?.files ?? []
       })),
-      library.roles,
+      library,
       this.shippedNow
     )
-    return {
-      roles: [...library.roles, ...own.roles],
-      invalid: [...library.invalid, ...own.invalid]
-    }
   }
 
   /**

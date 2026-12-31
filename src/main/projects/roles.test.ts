@@ -3,7 +3,9 @@ import {
   ALWAYS_ON,
   barRoles,
   barStartRefusal,
+  brokenPackRow,
   lockedRoles,
+  offeredPack,
   ownSkills,
   projectRoles,
   roleIsOn,
@@ -175,7 +177,9 @@ describe('projectRoles', () => {
         locked: null,
         model: 'opus',
         effort: 'high',
-        skills: ['grill-me']
+        skills: ['grill-me'],
+        pack: null,
+        problem: null
       }
     ])
   })
@@ -233,7 +237,9 @@ describe('a project role (#533)', () => {
         locked: null,
         model: null,
         effort: null,
-        skills: ['hecaton:implementing', 'game-dev']
+        skills: ['hecaton:implementing', 'game-dev'],
+        pack: null,
+        problem: null
       },
       expect.objectContaining({ name: 'reviewer', from: null }),
       expect.objectContaining({ name: 'tester', from: 'From godot: .hecaton/roles/tester.md' }),
@@ -293,6 +299,76 @@ describe('a project role (#533)', () => {
 
   it('is left alone by the one-time save of the switches before #326', () => {
     expect(withSwitchesBefore326([worker, gameDev], {})).toEqual({ worker: true })
+  })
+})
+
+describe('a role pack (#577)', () => {
+  const tester = {
+    ...role({
+      name: 'tester',
+      title: 'Game tester',
+      description: 'Plays the game',
+      step: 'review',
+      source: 'project',
+      file: '.hecaton/roles/tester.md',
+      repo: 'gamedev-notes',
+      skills: ['hecaton:reviewing', 'game-feel']
+    }),
+    addedFrom: { id: 'godot', name: 'godot' }
+  }
+
+  it('has a row like a project role, on, with the project and file it comes from and the pack to remove', () => {
+    expect(projectRoles([reviewer, tester, researcher], {})).toEqual([
+      expect.objectContaining({ name: 'reviewer', pack: null, problem: null }),
+      {
+        name: 'tester',
+        title: 'Game tester',
+        description: 'Plays the game',
+        source: 'project',
+        from: 'From the project godot: .hecaton/roles/tester.md in gamedev-notes',
+        iconFallback: null,
+        on: true,
+        locked: null,
+        model: null,
+        effort: null,
+        skills: ['hecaton:reviewing', 'game-feel'],
+        pack: { project: 'godot', role: 'tester' },
+        problem: null
+      },
+      expect.objectContaining({ name: 'researcher', pack: null })
+    ])
+    expect(barRoles([tester], {}).map((bar) => bar.title)).toEqual(['Game tester'])
+    expect(barRoles([tester], { tester: false })).toEqual([])
+  })
+
+  it('keeps a row by its name, with the reason and nothing to switch, when it cannot run', () => {
+    expect(
+      brokenPackRow({ project: 'godot', role: 'tester', reason: 'tester is no longer in godot.' })
+    ).toEqual({
+      name: 'tester',
+      title: 'tester',
+      description: '',
+      source: 'project',
+      from: null,
+      iconFallback: null,
+      on: false,
+      locked: null,
+      model: null,
+      effort: null,
+      skills: [],
+      pack: { project: 'godot', role: 'tester' },
+      problem: 'tester is no longer in godot.'
+    })
+  })
+
+  it('is offered with its title, its description and where it comes from', () => {
+    expect(offeredPack(tester)).toEqual({
+      project: 'godot',
+      role: 'tester',
+      title: 'Game tester',
+      description: 'Plays the game',
+      from: 'From the project godot: .hecaton/roles/tester.md in gamedev-notes'
+    })
   })
 })
 

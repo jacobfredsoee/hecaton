@@ -165,6 +165,34 @@ export interface ProjectSettings {
    * (#214), the same for all of them. `docs/wiki` by default.
    */
   wikiFolder: string
+  /**
+   * The role packs this project added (#577): project roles of other projects
+   * of the app, each by its project's id and its name, in the order added.
+   * None by default.
+   */
+  rolePacks: RolePack[]
+}
+
+/**
+ * A role pack a project added (#577): a project role of another project of
+ * the app, by that project's id and the role's name. It is read from that
+ * project's repos as they are checked out, so a change to it reaches every
+ * project that added it.
+ */
+export interface RolePack {
+  project: string
+  role: string
+}
+
+/**
+ * A project role of another project that a project can add as a role pack
+ * (#577), listed under its role rows with Add.
+ */
+export interface OfferedPack extends RolePack {
+  title: string
+  description: string
+  /** Where it comes from, such as "From the project godot: .hecaton/roles/game-tester.md in gamedev-notes". */
+  from: string
 }
 
 /**
@@ -204,6 +232,14 @@ export interface RoleRow {
   effort: Effort | null
   /** The skills its role file names (#196). A project's more skills come after them. */
   skills: string[]
+  /** For a role pack the project added (#577), which one, so the row offers Remove. Null for any other role. */
+  pack: RolePack | null
+  /**
+   * Why a role pack the project added cannot run (#577), said on its row,
+   * such as "game-tester is no longer in godot.". Null when it can, and for
+   * any other role.
+   */
+  problem: string | null
 }
 
 /**
