@@ -1,7 +1,7 @@
 ---
 title: Roles
-summary: The role library: where roles are loaded from, when they reload, how code finds a role and its step, which code reads a project's roles and which the library, which roles each project has and has on, and a role started from the agent bar with no issue.
-updated: 2026-12-23
+summary: The role library: where roles are loaded from, when they reload, how code finds a role and its step, which code reads a project's roles and which the library, which roles each project has and has on, its role packs too, and a role started from the agent bar with no issue.
+updated: 2026-12-31
 ---
 
 ## What it does
@@ -16,8 +16,9 @@ that other roles can take a step of an issue's path (#198), as a project
 role does when the taskmaster picks it (#222, [[lead-pick]]): what each
 fact decides is on [[teams]].
 
-A project has the roles of the library and its own project roles, never
-another project's. It switches each role it has on or off, and every role it
+A project has the roles of the library, its own project roles and the role
+packs it added: project roles of other projects of the app (#577,
+[[role-packs]]). It switches each role it has on or off, and every role it
 has on is in its agent bar, where one click starts an agent of it with no
 issue (decision 42). What a role's brief holds is on [[briefs]], and the
 skills a role names on [[skills]].
@@ -28,7 +29,7 @@ skills a role names on [[skills]].
   ([[role-files]]); `RoleLibrary` keeps the result current; `roleStep`, the
   one place a role's step is found by its name (#540).
 - `src/main/roles/project-roles.ts`: `ProjectRoleLibrary` and
-  `rolesOf(projectId)`, a project's roles ([[project-roles]]).
+  `rolesOf(projectId, packs)`, a project's roles ([[project-roles]]).
 - `src/main/index.ts`: the app's one `RoleLibrary` and one
   `ProjectRoleLibrary`, started at launch. Their lists are handed on as
   functions, so each caller reads a list as it is at the call (Who reads
@@ -79,12 +80,15 @@ watches your roles folder.
   through `agentStep`, which takes such a reader ([[question-librarian]]).
 
 **A project's own roles** (#533) are read from its repos by
-`ProjectRoleLibrary`, and `rolesOf(projectId)` gives the library's roles,
-then the project's: [[project-roles]].
+`ProjectRoleLibrary`, and `rolesOf(projectId, packs)` gives the library's
+roles, then the project's, then the role packs it added: [[project-roles]]
+and [[role-packs]]. `src/main/index.ts` gives it the project's saved packs
+unless the caller passes others, as the settings do while you add and
+remove them.
 
 **Who reads which.** Code that finds a team's or a project's role by its
-name reads the project's roles, `rolesOf(projectId)`, so a project role is
-found like any other:
+name reads the project's roles, `rolesOf(projectId)` with its saved packs,
+so a project role and a role pack are found like any other:
 
 - `PairService`, through its option `roles(projectId)`, and with it
   `TeamAgentStarts`, which it builds with the same options (#222);
@@ -177,9 +181,14 @@ only.
   Known debt.
 - An agent of a role of yours started before #201, from the New agent menu,
   stays listed with Stop, Remove and Restart, as a chat does.
-- A project role is not in `RoleLibrary`. Code that reads the library does
-  not see it: read a project's roles with `rolesOf(projectId)`, as every
-  reader of a team's roles does (Who reads which, above).
+- A project role is not in `RoleLibrary`, nor is a role pack. Code that
+  reads the library does not see them: read a project's roles with
+  `rolesOf(projectId)`, as every reader of a team's roles does (Who reads
+  which, above).
+- Every reader of a team's roles passes the whole `LoadedRole` on, so a
+  field added to it, such as a pack's `addedFrom`, reaches the code that
+  needs it, though a parameter may name fewer fields: Gotchas on
+  [[role-packs]].
 
 ## Known debt
 

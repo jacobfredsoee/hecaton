@@ -1,6 +1,6 @@
 ---
 title: Project roles
-summary: How the app reads each project's project roles from its repos' own folders, keeps them current, how a merged role reaches them, checks them against the role library, and gives a project its roles as one list.
+summary: How the app reads each project's project roles from its repos' own folders, keeps them current, how a merged role reaches them, checks them against the role library, and gives a project its roles as one list, with the role packs it added.
 updated: 2026-12-31
 ---
 
@@ -11,20 +11,25 @@ A project has project roles of its own: role files in its repos, at
 step. Their format, and what makes one invalid, are on [[role-files]], and
 the drawing next to each on [[role-drawings]]. This page is how the app
 reads them: it follows the repos of every project, reads each repo's folder
-again after a change and on a poll, and gives a project the library's roles
-and its own as one list, `rolesOf(projectId)`. Which code reads that list,
-and how it finds a role in it, is on [[roles]].
+again after a change and on a poll, and gives a project the library's roles,
+its own and the role packs it added as one list, `rolesOf(projectId,
+packs)`. Any other project of the app can add a project role as a role pack
+(#577, [[role-packs]]). Which code reads that list, and how it finds a role
+in it, is on [[roles]].
 
 ## Where the code is
 
 - `src/main/roles/project-roles.ts`: `ProjectRoleLibrary`, which follows
-  the repos of every project (`watch`), reads a repo's folder (`read`) and
-  gives a project its roles with `rolesOf(projectId)`; `projectRolesFrom`,
-  which checks a project's files against the library, pure;
-  `PROJECT_ROLES_FOLDER`, `.hecaton/roles`.
+  the repos of every project (`watch`), with each project's id, name and
+  repos (`RoleProject`), reads a repo's folder (`read`), gives a project its
+  roles with `rolesOf(projectId, packs)` and the project roles it can add
+  as role packs with `offers` ([[role-packs]]), both from `ownRoles`, a
+  project's own; `projectRolesFrom`, which checks a project's files
+  against the library, pure; `PROJECT_ROLES_FOLDER`, `.hecaton/roles`.
 - `src/main/index.ts`: the app's one `ProjectRoleLibrary`, started at
-  launch, its `rolesOf` handed on as a function, and the calls of `watch`
-  with the projects at launch and on every change of the project store.
+  launch, its `rolesOf` handed on as a function with the project's saved
+  role packs as its default, and the calls of `watch` with the projects at
+  launch and on every change of the project store.
 - Tests: `src/main/roles/project-roles.test.ts` and
   `e2e/project-roles.spec.ts`.
 
@@ -49,10 +54,14 @@ its repos followed.
   changes to tracked files, so the change reaches every project that has the
   role on the next read, with no `git pull` ([[repo-folder-after-merge]]).
   A pull request merged outside the app still needs a pull there.
-- `rolesOf(projectId)` gives the library's roles, then the project's own,
-  with the invalid files of both. It checks the project's files against the
-  library as it is at the call (`projectRolesFrom`), so a role of yours
-  added with a project role's name makes that project role invalid.
+- `rolesOf(projectId, packs)` gives the library's roles, then the
+  project's own, then the role packs it added, with the invalid files of
+  the library and the project's repos and the packs that cannot run
+  (`brokenPacks`, [[role-packs]]). It checks the project's files against
+  the library as it is at the call (`projectRolesFrom`), so a role of yours
+  added with a project role's name makes that project role invalid. A pack
+  is read the same way from the repos of the project it comes from, so a
+  change to its file reaches every project that added it.
 - A valid file becomes a role with the source `project`, its `file`, such
   as `.hecaton/roles/game-dev.md`, its `repo`, the repo's folder name, and
   its `icon`, the drawing kept or why it shows its letter, carrying the
@@ -65,7 +74,8 @@ its repos followed.
 - 2026-12-22 (#533): decision 41 widened ([[decisions]]). Besides the one
   library, each project has project roles of its own, from its repos, so an
   agent makes one through an issue and a pull request, and it is reviewed
-  and versioned like the wiki. Only that project sees them. Decision 43
+  and versioned like the wiki. Only that project saw them, until #577 let
+  any other project add one as a role pack ([[role-packs]]). Decision 43
   holds for your own roles; a project role has a step and runs it when the
   taskmaster picks it (#222, [[lead-pick]]).
 - 2026-12-22 (#533): one `watchFolder` per repo, each reading only its own
@@ -85,8 +95,9 @@ its repos followed.
 
 ## Known debt
 
-- 2026-12-23 (#541): `rolesOf(projectId)` builds the project's roles again
-  (`projectRolesFrom`) on each call. The event follower's `step` in
+- 2026-12-23 (#541): `rolesOf(projectId, packs)` builds the project's
+  roles again (`projectRolesFrom`) on each call, and since #577 those of
+  each project a pack comes from ([[role-packs]]). The event follower's `step` in
   `src/main/index.ts` calls it once per agent, and `PairService` calls
   `roles(projectId)` many times in one run. Cheap with a handful of roles.
   Reading them once belongs with those callers: `roleStep` (#540,

@@ -1,7 +1,7 @@
 ---
 title: Teams
 summary: Which roles make up a team, worked out from role facts and never from a name; what each fact decides; that a team keeps the roles it started with, but for the taskmaster's pick; a team with no reviewer; and a team of one planner that clarifies its issue.
-updated: 2026-12-23
+updated: 2026-12-31
 ---
 
 ## What it does
@@ -58,7 +58,8 @@ role gets the model and effort of [[models-and-effort]].
 
 **A team keeps the roles it started with.** Its record holds role names
 ([[team-records]]), and their facts are read from the project's roles, the
-library's then its own project roles (`roles(projectId)`, [[roles]]), on
+library's, then its own project roles, then the role packs it added
+(`roles(projectId)`, [[roles]], [[role-packs]]), on
 every run, so a team keeps running across an update of the role files.
 Switching a role off changes the issues started afterwards, and a queued
 issue gets its team when it starts ([[queue]]). So whether a team has the

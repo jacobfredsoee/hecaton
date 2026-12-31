@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type JSX, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type JSX, type ReactNode } from 'react'
 import { whoApproves } from '../../../shared/approval'
 import type { Effort } from '../../../shared/effort'
 import { EffortSelect } from '../models/EffortSelect'
@@ -10,7 +10,9 @@ import {
   type GateSwitches,
   type InvalidRoleFile,
   type MergeMethod,
+  type OfferedPack,
   type ProjectSettings,
+  type RolePack,
   type RoleRow,
   type SettingsField,
   roleSetting
@@ -48,6 +50,8 @@ interface Form {
   /** Auto queue (#430), and the labels it leaves alone, comma-separated as typed. */
   autoQueue: boolean
   autoQueueLeaveAlone: string
+  /** The role packs the project adds from other projects (#577), with your changes. */
+  rolePacks: RolePack[]
 }
 
 type Messages = Partial<Record<SettingsField, string>>
@@ -144,7 +148,8 @@ function toForm(settings: ProjectSettings): Form {
     gates: { ...settings.gates },
     wikiFolder: settings.wikiFolder,
     autoQueue: settings.autoQueue,
-    autoQueueLeaveAlone: settings.autoQueueLeaveAlone.join(', ')
+    autoQueueLeaveAlone: settings.autoQueueLeaveAlone.join(', '),
+    rolePacks: settings.rolePacks.map((pack) => ({ ...pack }))
   }
 }
 
@@ -183,8 +188,19 @@ function toSettings(form: Form, roles: readonly RoleRow[]): ProjectSettings {
     gates: form.gates,
     wikiFolder: form.wikiFolder.trim(),
     autoQueue: form.autoQueue,
-    autoQueueLeaveAlone: commaList(form.autoQueueLeaveAlone)
+    autoQueueLeaveAlone: commaList(form.autoQueueLeaveAlone),
+    rolePacks: form.rolePacks
   }
+}
+
+/** Whether two role packs are the same (#577): one project's role of one name. */
+function samePack(a: RolePack, b: RolePack): boolean {
+  return a.project === b.project && a.role === b.role
+}
+
+/** A row's key and the start of its ids: a role pack's by its project too, as its name can be taken (#577). */
+function rowKey(role: RoleRow): string {
+  return role.pack ? `pack-${role.pack.project}-${role.name}` : role.name
 }
 
 /** Whether a row's switch shows on: what the main process said, or your change to it. */
@@ -212,6 +228,10 @@ export function SettingsDialog({
   const [roles, setRoles] = useState<RoleRow[]>([])
   const [invalidRoles, setInvalidRoles] = useState<InvalidRoleFile[]>([])
   const [invalidProjectRoles, setInvalidProjectRoles] = useState<InvalidRoleFile[]>([])
+  /** The other projects' project roles this project can add as role packs (#577). */
+  const [offeredPacks, setOfferedPacks] = useState<OfferedPack[]>([])
+  /** Counts each change to the packs, so only the latest one's rows are drawn. */
+  const packsAsked = useRef(0)
   const [newTeamApprovers, setNewTeamApprovers] = useState(0)
 
   useEffect(() => {
@@ -224,6 +244,7 @@ export function SettingsDialog({
         setRoles(result.value.roles)
         setInvalidRoles(result.value.invalidRoles)
         setInvalidProjectRoles(result.value.invalidProjectRoles)
+        setOfferedPacks(result.value.offeredPacks)
         setNewTeamApprovers(result.value.newTeamApprovers)
       } else {
         setFailure(result.error.message)
@@ -260,6 +281,24 @@ export function SettingsDialog({
       if (Object.keys(result.value.warnings).length === 0) onClose()
     }
   }
+
+  // Add and Remove (#577): the main process works out the rows with the
+  // packs as they are in the form. They are saved with Save.
+  const changePacks = async (rolePacks: RolePack[]): Promise<void> => {
+    update('rolePacks', rolePacks)
+    const asked = ++packsAsked.current
+    const result = await window.hecaton.request('projects.roleRows', { id: projectId, rolePacks })
+    if (asked !== packsAsked.current) return
+    if (!result.ok) {
+      setFailure(result.error.message)
+      return
+    }
+    setRoles(result.value.roles)
+    setOfferedPacks(result.value.offeredPacks)
+  }
+
+  const removePack = (pack: RolePack): Promise<void> =>
+    changePacks((form?.rolePacks ?? []).filter((kept) => !samePack(kept, pack)))
 
   const openRolesFolder = async (): Promise<void> => {
     const result = await window.hecaton.request('agents.openRolesFolder')
@@ -518,13 +557,41 @@ export function SettingsDialog({
                 </>
               )}
               {roles.map((role) => {
+                const { pack, problem } = role
+                // A role pack that cannot run keeps its row, with the reason and Remove (#577).
+                if (pack !== null && problem !== null) {
+                  const id = `setting-${rowKey(role)}`
+                  return (
+                    <div
+                      key={rowKey(role)}
+                      className="settings-role"
+                      role="group"
+                      aria-labelledby={`${id}-label`}
+                    >
+                      <div className="settings-role-head">
+                        <span className="settings-role-title" id={`${id}-label`}>
+                          {role.title}
+                        </span>
+                        <button
+                          type="button"
+                          className="settings-role-action"
+                          aria-label={`Remove ${role.title}`}
+                          onClick={() => void removePack(pack)}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                      <p className="settings-role-problem">{problem}</p>
+                    </div>
+                  )
+                }
                 const on = shownOn(role, form)
                 const switchId = `setting-on-${role.name}`
                 const skillsId = `setting-skills-${role.name}`
                 const skillsError = skillsErrorRole === role.name ? errors.roleSkills : undefined
                 return (
                   <div
-                    key={role.name}
+                    key={rowKey(role)}
                     className="settings-role"
                     role="group"
                     aria-labelledby={`${switchId}-label`}
@@ -548,6 +615,16 @@ export function SettingsDialog({
                       <span className="settings-role-source">
                         {role.from ?? (role.source === 'built-in' ? 'Built-in' : 'Yours')}
                       </span>
+                      {pack !== null ? (
+                        <button
+                          type="button"
+                          className="settings-role-action"
+                          aria-label={`Remove ${role.title}`}
+                          onClick={() => void removePack(pack)}
+                        >
+                          Remove
+                        </button>
+                      ) : null}
                     </div>
                     <p className="settings-role-description" id={`${switchId}-description`}>
                       {role.description}
@@ -632,6 +709,36 @@ export function SettingsDialog({
                 heading="These files in the project's repos are not roles:"
                 files={invalidProjectRoles}
               />
+              {/* The other projects' project roles, to add as role packs (#577). */}
+              {offeredPacks.length > 0 ? (
+                <div className="settings-packs">
+                  <p id="settings-packs-title">Roles from other projects:</p>
+                  <ul aria-labelledby="settings-packs-title">
+                    {offeredPacks.map((offer) => (
+                      <li key={`${offer.project}-${offer.role}`} className="settings-pack">
+                        <div className="settings-role-head">
+                          <span className="settings-role-title">{offer.title}</span>
+                          <span className="settings-role-source">{offer.from}</span>
+                          <button
+                            type="button"
+                            className="settings-role-action"
+                            aria-label={`Add ${offer.title}`}
+                            onClick={() =>
+                              void changePacks([
+                                ...form.rolePacks,
+                                { project: offer.project, role: offer.role }
+                              ])
+                            }
+                          >
+                            Add
+                          </button>
+                        </div>
+                        <p className="settings-role-description">{offer.description}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
               <div className="settings-roles-actions">
                 <button type="button" onClick={() => void openRolesFolder()}>
                   Open roles folder

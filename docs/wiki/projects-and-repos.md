@@ -1,7 +1,7 @@
 ---
 title: Projects and repos
-summary: How adding a base folder makes a project, which of its folders become repos and why others cannot be used, the project box on top of the issue list, and how the project tabs are ordered and moved.
-updated: 2026-12-28
+summary: How adding a base folder makes a project, its name and id, which of its folders become repos and why others cannot be used, the project box on top of the issue list, and how the project tabs are ordered and moved.
+updated: 2026-12-31
 ---
 
 ## What it does
@@ -55,6 +55,15 @@ folder, or adds the folder as + does when no project holds it (#303): see
   `e2e/tab-order.spec.ts` and `e2e/project-tabs.spec.ts`.
 
 ## How it works
+
+**A project's name and id.** A project's name is its base folder's name.
+Its id is that name made a slug of at most 50 characters (`uniqueId` in
+`src/main/projects/store.ts`, with `slugify`), with `-2`, `-3` and so on
+when a project of the app has it already. Every session name has the id
+([[session-names]]), and a role pack names the project it comes from by it
+([[role-packs]]). A project removed and added again gets the same id back,
+unless another project took it meanwhile, so a pack added from it comes
+back with it.
 
 **Finding the repos.** Discovery runs when a project is added, again for every
 project at start, one project at a time, and from **Rescan**.

@@ -23,9 +23,11 @@ import type {
 } from './pairs'
 import type {
   InvalidRoleFile,
+  OfferedPack,
   ProjectSettings,
   ProjectsState,
   ProjectView,
+  RolePack,
   RoleRow,
   SettingsField,
   SettingsResult
@@ -89,12 +91,15 @@ export interface Requests {
       settings: ProjectSettings
       warnings: Partial<Record<SettingsField, string>>
       /**
-       * A row per role the project has (#195), in the library or a project
-       * role of its own (#533): whether it is on in this project, whether its
-       * switch is locked and why, and the model and effort its role file
-       * gives (#39, #103).
+       * A row per role the project has (#195), in the library, a project
+       * role of its own (#533) or a role pack it added (#577): whether it is
+       * on in this project, whether its switch is locked and why, and the
+       * model and effort its role file gives (#39, #103). Then a row per
+       * role pack it added that cannot run, with the reason.
        */
       roles: RoleRow[]
+      /** The project roles of the other projects of the app it can add as role packs (#577). */
+      offeredPacks: OfferedPack[]
       /** The files in your roles folder that are not valid roles, each with the reason. */
       invalidRoles: InvalidRoleFile[]
       /** The project role files in the project's repos that are not valid roles (#533), each with the reason. */
@@ -106,6 +111,15 @@ export interface Requests {
        */
       newTeamApprovers: number
     }
+  }
+  /**
+   * The rows of a project's Roles part and the role packs it can add (#577),
+   * as they would be with these packs added, for the settings dialog while
+   * you add and remove them. Nothing is saved.
+   */
+  'projects.roleRows': {
+    arg: { id: string; rolePacks: RolePack[] }
+    result: { roles: RoleRow[]; offeredPacks: OfferedPack[] }
   }
   /** Checks and saves a project's settings. Nothing is saved when a field is wrong. */
   'projects.updateSettings': {

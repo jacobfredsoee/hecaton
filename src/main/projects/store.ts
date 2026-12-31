@@ -60,7 +60,9 @@ export const settingsSchema = z.object({
   wikiFolder: z.string().default(DEFAULT_WIKI_FOLDER),
   // A project saved before #430 has auto queue off, and leaves the default labels alone.
   autoQueue: z.boolean().default(false),
-  autoQueueLeaveAlone: z.array(z.string()).default(() => [...DEFAULT_LEAVE_ALONE])
+  autoQueueLeaveAlone: z.array(z.string()).default(() => [...DEFAULT_LEAVE_ALONE]),
+  // A project saved before #577 added no role pack.
+  rolePacks: z.array(z.object({ project: z.string(), role: z.string() })).default([])
 })
 
 export type { ProjectSettings }

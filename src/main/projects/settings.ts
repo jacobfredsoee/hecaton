@@ -7,6 +7,7 @@ import {
   MAX_ROUNDS_MAX,
   PAIRS_AT_ONCE_MAX,
   type ProjectSettings,
+  type RolePack,
   type SettingsField
 } from '../../shared/projects'
 import { isFullPath, pathStyle, type PathStyle } from '../platform/full-paths'
@@ -186,9 +187,21 @@ export function checkSettings(
       gates: input.gates,
       wikiFolder: 'folder' in wiki ? wiki.folder : '',
       autoQueue: input.autoQueue,
-      autoQueueLeaveAlone: leaveAlone
+      autoQueueLeaveAlone: leaveAlone,
+      rolePacks: uniquePacks(input.rolePacks)
     }
   }
+}
+
+/** The role packs a project added (#577), each once, in the order added. */
+function uniquePacks(packs: readonly RolePack[]): RolePack[] {
+  const kept: RolePack[] = []
+  for (const { project, role } of packs) {
+    if (!kept.some((pack) => pack.project === project && pack.role === role)) {
+      kept.push({ project, role })
+    }
+  }
+  return kept
 }
 
 /**

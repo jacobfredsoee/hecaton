@@ -1,7 +1,7 @@
 ---
 title: Shipped skills
 summary: What each skill that ships with the app holds and whose it is, what its test refuses, and why each holds what it holds.
-updated: 2026-12-27
+updated: 2026-12-31
 ---
 
 ## What it does
@@ -71,7 +71,7 @@ whoever builds the issue it writes.
   date what is added.
 - **`making-roles`** (#535), the planner's third, and for whoever builds the
   issue it writes: turning a role someone describes into one issue in the
-  project's repo that adds a project role ([[role-files]]). In seven parts:
+  project's repo that adds a project role ([[role-files]]). In eight parts:
   - What a project role is: a variant of the built-in role at one step, with
     a table of the four steps and their roles. Find the step whose job the
     role does; one that fits none is said to fit none, and no new kind of
@@ -80,12 +80,20 @@ whoever builds the issue it writes.
     recommend one and say why, a role when only some issues need it, more
     skills when every issue does. With more skills the issue adds the skill
     alone.
+  - A role several projects need (#577): made once, as a project role in
+    the repo whose knowledge it is, never copied into each project, since
+    copies drift apart; the other projects add it from Settings > Roles, each
+    only the roles it wants ([[role-packs]]). Its issue goes to that repo,
+    which must be in a project of the app.
   - The role file, `.hecaton/roles/<name>.md`, with an example: its facts and
     nothing after them, never `lead`, and none of the facts the role takes
-    from the built-in role.
+    from the built-in role. Its description says what the role does and
+    which issues it is for, since the taskmaster picks a role by its title
+    and description ([[lead-pick]]).
   - The skill, `.claude/skills/<name>/SKILL.md` in the repo: craft only,
     distilled in the agent's own words, never a copy of a book or a post,
-    each point with where it came from.
+    each point with where it came from. A skill two roles share is kept
+    once there, and each role names it.
   - The sources: read what the person gives; ask for the text or
     screenshots of what an agent cannot reliably open, such as Instagram
     posts, and write it out in the issue; name a source that cannot be read
@@ -95,7 +103,8 @@ whoever builds the issue it writes.
     `style`, one picture that reads at 16 px, lines at least 3 wide, in the
     built-in emblems' style. The example is the planner's small emblem as
     plain SVG.
-  - The issue: one, in the repo whose work the role does, adding all three,
+  - The issue: one, in the repo whose work the role does, or for a role
+    several projects need the repo whose knowledge it is, adding all three,
     listing the sources, and telling the builder to load
     `hecaton:making-roles`.
 - **`wiki`** (#214), the librarian's: the rules of [[wiki]], written for a

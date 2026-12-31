@@ -24,6 +24,12 @@ export interface LoadedRole extends RoleFile {
    * its file, or why it shows its letter. Only a project role has one.
    */
   icon?: DrawingRead
+  /**
+   * For a role pack (#577), a project role of another project that this
+   * project added: that project, by its id and its name, with its repos as
+   * the app has them, among which its `repo` is.
+   */
+  addedFrom?: { id: string; name: string; repos: readonly { folder: string; path: string }[] }
 }
 
 export interface InvalidRole {

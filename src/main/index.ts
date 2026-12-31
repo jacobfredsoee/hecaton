@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { issueRows } from '../shared/issues'
 import { isActive, type PairView } from '../shared/pairs'
+import type { RolePack } from '../shared/projects'
 import { SlotManager } from './checkouts/slots'
 import { trialMerge } from './checkouts/trial-merge'
 import {
@@ -194,8 +195,15 @@ void app.whenReady().then(async () => {
     onChange: rolesChanged
   })
   app.on('will-quit', () => projectRoleLibrary.stop())
-  /** The roles a project has: the library's, then its own project roles (#533). */
-  const rolesOf = (projectId: string) => projectRoleLibrary.rolesOf(projectId)
+  /**
+   * The roles a project has: the library's, then its own project roles
+   * (#533), then the role packs it added from other projects (#577), or
+   * these packs in their place.
+   */
+  const rolesOf = (
+    projectId: string,
+    packs: readonly RolePack[] = findProject(projectId)?.settings.rolePacks ?? []
+  ) => projectRoleLibrary.rolesOf(projectId, packs)
   const roleAgentStore = new RoleAgentStore(paths.agentsDir)
 
   // The report command agents run: plain node in development, the app's own
@@ -641,8 +649,8 @@ void app.whenReady().then(async () => {
       layout,
       keepAwake,
       appearance,
-      roleLibrary: (projectId) => {
-        const { roles, invalid } = rolesOf(projectId)
+      roleLibrary: (projectId, packs) => {
+        const { roles, invalid, brokenPacks } = rolesOf(projectId, packs)
         const from = (source: RoleSource) =>
           invalid
             .filter((role) => role.source === source)
@@ -651,7 +659,10 @@ void app.whenReady().then(async () => {
           roles,
           // A built-in role that fails to load is the app's own bug, not yours to fix.
           invalid: from('yours'),
-          invalidProjectRoles: from('project')
+          invalidProjectRoles: from('project'),
+          brokenPacks,
+          // The other projects' project roles it can add (#577).
+          offers: projectRoleLibrary.offers(projectId, packs)
         }
       },
       openRolesFolder: async () => {

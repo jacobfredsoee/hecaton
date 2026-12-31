@@ -1,7 +1,7 @@
 ---
 title: Role files
 summary: The format of a role file and each of its facts, what makes one invalid, the built-in roles and their facts, the rules for your own roles, project roles in a project's repos with the drawing next to each and how one is made through an issue, and the example the app puts in your roles folder.
-updated: 2026-12-23
+updated: 2026-12-31
 ---
 
 ## What it does
@@ -115,7 +115,9 @@ nowhere else ([[roles]]).
 
 **Project roles** (#533) are role files in a repo of a project, at
 `.hecaton/roles/<name>.md`. Each is a variant of the built-in role at its
-step: the same job and protocol, with knowledge of its own in skills.
+step: the same job and protocol, with knowledge of its own in skills. Any
+other project of the app can add one as a role pack (#577,
+[[role-packs]]).
 
 ```
 ---
