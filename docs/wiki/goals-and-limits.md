@@ -42,10 +42,12 @@ The limits of the first version, and how each keeps a later goal open:
 - **macOS first.** Windows comes next (#306), one issue per part, each unit
   tested on the Mac with the platform passed in, such as keep awake (#461,
   [[keep-awake]]). The app is packaged and installed there since #462
-  ([[packaging-and-installing]]). The app on a real Windows PC is
-  still to be checked, in the Windows hand check, #464. The pre-PR checks
-  pass on one (#582, [[checks-on-windows]]). WSL is a later goal. Code for one
-  operating system stays in `src/main/platform/`.
+  ([[packaging-and-installing]]). The app was checked by hand on a
+  real Windows PC on 2027-01-01 (#464): the teams of #572, #582, #581 and
+  #586 went through to merge on builds before 1.2.5, and the other steps were
+  checked on 1.2.5. A review account was not tried there ([[approval]]). The
+  pre-PR checks pass on one too (#582, [[checks-on-windows]]). WSL is a later
+  goal. Code for one operating system stays in `src/main/platform/`.
 - **GitHub only**, reached through the `gh` command. Other forges are a later
   goal, so forge access stays behind the one `Forge` interface.
 - **One issue is one repo and one pull request** (decision 3). A worker that

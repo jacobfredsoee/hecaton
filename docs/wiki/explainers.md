@@ -1,7 +1,7 @@
 ---
 title: Explainers
 summary: Explain on a running team's heading, the explainer it starts or opens, one per team, the output files the app writes for it on every click, its Read rule and fixed first prompt, and why it only reads.
-updated: 2026-12-29
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -177,10 +177,9 @@ one, is on [[stuck]].
   and how a line redrawn in place looks ([[claude-code-sessions]]).
   `logsText` turns every carriage return into a line break, so a line
   redrawn in place may show once per redraw.
-- Not checked by hand: whether the Read rule for the team's folder also lets
-  the explainer list the output folder with no prompt, not only read a file
-  it is given by name ([[claude-code-permissions]]). It has to find the
-  files in `output/` itself.
+- The explainer has to find the files in `output/` itself. A probe with a
+  Read rule for a folder listed it with `ls` and got no prompt, on Windows
+  ([[claude-code-permissions]], #464). Not checked with an explainer.
 - Only a session whose name is an explainer's counts as one
   (`isExplainSessionName`), so a record that names a chat's session is
   forgotten on the next click, and a new explainer starts.

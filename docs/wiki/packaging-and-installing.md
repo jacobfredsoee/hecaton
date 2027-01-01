@@ -165,18 +165,23 @@ and no `hecaton` command (see Decisions).
   builds what you have in a checkout, and the installed app gets a clean
   number, not `-dev` ([[stack-and-tooling]]).
 - `install-windows.ps1` has no automated test, as `install-mac.sh` has
-  none: the pre-PR checks run on a Mac, with no PowerShell. To run it on a
-  Mac by hand, use `pwsh` 7 in Docker from `mcr.microsoft.com/dotnet/sdk:9.0`,
-  which has it for arm64, with `OS=Windows_NT` and `LOCALAPPDATA` set, since
-  the script reads both, a fake `npm`, `node` and installer, and a local
-  `origin`. The official `mcr.microsoft.com/powershell` image has no arm64
-  variant: on Apple silicon it gave `exec format error`, and as amd64 under
-  emulation it was killed (exit 137). Checked on 2026-12-28 (#462).
-- Not checked on a Windows PC yet: closing the app, the install, the app
-  itself, and whether an installer built on the same PC runs with no
-  "Windows protected your PC", as it has no download mark. The Windows hand
-  check (#464) checks them. The pre-PR checks on a PC are on
-  [[checks-on-windows]].
+  none: the pre-PR checks also run on a Mac, which has no PowerShell. To run
+  it on a Mac by hand, use `pwsh` 7 in Docker from
+  `mcr.microsoft.com/dotnet/sdk:9.0`, which has it for arm64, with
+  `OS=Windows_NT` and `LOCALAPPDATA` set, since the script reads both, a fake
+  `npm`, `node` and installer, and a local `origin`. The official
+  `mcr.microsoft.com/powershell` image has no arm64 variant: on Apple silicon
+  it gave `exec format error`, and as amd64 under emulation it was killed
+  (exit 137). Checked on 2026-12-28 (#462).
+- Checked on a Windows 11 PC on 2027-01-01 (#464): `install-windows.ps1`
+  closed the open Hecaton, installed 1.2.5 and opened it again. The installer,
+  built on the same PC, ran with no "Windows protected your PC". The window
+  did not come back in full screen, which is fine. The pre-PR checks on a PC
+  are on [[checks-on-windows]].
+- A team's event log does not say which build ran the team. To tell, compare
+  the times in the log ([[event-log]]), such as that of its `merged` line,
+  with when the installed `resources\app.asar` was written: a team that merged
+  before that ran on an older build. The log's times are in UTC (#464).
 
 ## Known debt
 

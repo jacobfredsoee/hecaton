@@ -1,7 +1,7 @@
 ---
 title: Checkout slots
-summary: The working copies teams use, worktree or main checkout, how one is prepared on an issue's branch, released after a merge or freed after a stop, made again when its folder is gone, how a git failure in them becomes text, and the trial merge.
-updated: 2026-12-31
+summary: The working copies teams use, worktree or main checkout, how one is prepared on an issue's branch, released after a merge or freed after a stop, made again when its folder is gone, how a git failure in them becomes text, the trial merge, and when a repo needs `core.longpaths` on Windows.
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -193,6 +193,14 @@ line, with "The trial merge could not be done:" and why.
   folder, made by whoever installs them there and kept across teams like every
   ignored file. So `npm ci` in a slot, which deletes `node_modules` first,
   touches no other checkout.
+- **Long paths on Windows.** This repo needs no `core.longpaths`. With it
+  unset, and Windows' own `LongPathsEnabled` at 0, `npm ci` and git work in a
+  slot: the longest path there, in `node_modules`, had 175 characters, with a
+  58-character slot folder. Git fails only once a path of its own passes
+  Windows' limit of 260: `git worktree add` then says "cannot create
+  directory", and `git worktree remove` "Filename too long". With
+  `git config core.longpaths true` the same `git worktree add` worked. A repo
+  with much deeper files needs it (git 2.56.0, 2027-01-01, #464).
 - `continued` means the branch exists, not that it has work: a team stopped
   before its first commit leaves a branch at the default branch's tip, and the
   next start still says it "already has work".

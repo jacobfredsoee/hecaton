@@ -1,7 +1,7 @@
 ---
 title: Claude Code status line
-summary: What was checked by hand about the status line command every session gets, the JSON Claude Code pipes to it, and the rate limits in it.
-updated: 2026-12-17
+summary: What was checked by hand about the status line command every session gets, the JSON Claude Code pipes to it, the shell it runs in on Windows, and the rate limits in it.
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -41,6 +41,14 @@ its issue. The check of #28 ran on a Max plan.
   `--settings '{"statusLine":{"type":"command","command":"<path>"}}'` works
   together with `--bg`, and runs for a background session that has no terminal
   attached. Claude Code pipes JSON to it. (2.1.332, 2026-12-11, #28)
+- On Windows, Claude Code runs the command in Git Bash: a probe's command
+  printed `$0` as `/usr/bin/bash`, `$BASH_VERSION` as `5.3.15(2)-release` and
+  `$MSYSTEM` as `UCRT64`. So the app's POSIX command line, with its
+  single-quoted `C:\...` paths, works there as it is. A chat in a build from
+  the source folder wrote its snapshot, the line "Hecaton · session 39% · week
+  78%" showed under its prompt, and the usage bars showed the same numbers.
+  The installed app's command also wrote snapshots for its sessions. Not
+  checked: a PC without Git for Windows. (2.1.358, 2027-01-01, #464)
 
 **The rate limits**
 

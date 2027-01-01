@@ -178,10 +178,10 @@ an absolute folder".
   `chat-name-args.ts`, `team-status-args.ts` and `editOf`'s check of the
   hook's `cwd` in `guard-decision.ts`. They are right on each system, and no
   test checks them for another one, so they take no `paths`.
-- That a rule matches a Windows path in POSIX form comes from Claude Code's
-  docs, not from a hand check ([[claude-code-permissions]]). So does that
-  git prints `C:/...` for the git dir on Windows ([[checkout-slots]]). The
-  Windows hand check of #306 confirms both.
+- That a rule matches a Windows path in POSIX form came from Claude Code's
+  docs, and the real Claude Code does so ([[claude-code-permissions]]). That
+  git prints `C:/...` for the git dir on Windows holds too, from a worktree
+  with git 2.56.0 ([[checkout-slots]]). Both checked on 2027-01-01 (#464).
 
 ## Known debt
 

@@ -158,9 +158,13 @@ each tool is on [[environment-check]].
 - A platform's path rules, its delimiter and which folder is full, are
   picked only in `full-paths.ts` ([[full-paths]], #565). A test of `'win32'`
   here decides how Windows finds and runs a program, never how it writes a path.
-- Only the unit tests check the Windows rules, with `platform: 'win32'`. How
-  the app finds your own programs on a real Windows PC is still to be
-  checked, in the hand check of #464.
+- The unit tests check the Windows rules with `platform: 'win32'`. On a real
+  Windows 11 PC, a hidden build of 1.2.5 from the source folder found all
+  three tools and showed no missing tools message: `claude.exe` of the native
+  installer in `%USERPROFILE%\.local\bin`, `gh.exe` in
+  `C:\Program Files\GitHub CLI`, and Git for Windows' `git.exe`. It was
+  started from Git Bash, whose `PATH` has `C:\Program Files\Git\ucrt64\bin`
+  before `Git\cmd`, so it found the `git.exe` there (2027-01-01, #464).
 
 ## Known debt
 
