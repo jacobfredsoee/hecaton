@@ -349,7 +349,6 @@ export interface Events {
   'issues.changed': IssueListView
   /** A project's agents, whenever they change. */
   'agents.changed': AgentsView
-  /** A project's pairs, whenever they change. */
   /** What needs you, whenever it changes. */
   'needs.changed': NeedsView
   /** The open and working agents in every project, whenever they change. */
