@@ -56,6 +56,7 @@ describe('RoleAgentStore', () => {
     const store = new RoleAgentStore(agents)
     expect(await store.load('app')).toEqual([record])
     expect(store.chatChoice('app', 'c1')).toEqual({ model: 'opus', effort: null })
+    expect(store.chatName('app', 'c1')).toBeNull()
   })
 
   it('remembers the model and effort of a chat and of a role agent restarted on others', async () => {
@@ -156,19 +157,6 @@ describe('RoleAgentStore: the name you give a chat (#115)', () => {
     expect(store.chatName('app', 'c1')).toBe('Mine')
     expect(store.nameKey('app', 'c1')).toBeNull()
     expect(store.ownName('app', 'c1')).toBeNull()
-  })
-
-  it('reads a file from before chat names and efforts, with the model of each chat', async () => {
-    const agents = join(dir.path, 'agents')
-    mkdirSync(agents)
-    writeFileSync(
-      join(agents, 'app.json'),
-      JSON.stringify({ version: 1, agents: [], chats: [{ sessionId: 'c1', model: 'opus' }] })
-    )
-    const store = new RoleAgentStore(agents)
-    await store.load('app')
-    expect(store.chatChoice('app', 'c1')).toEqual({ model: 'opus', effort: null })
-    expect(store.chatName('app', 'c1')).toBeNull()
   })
 
   describe('stop times (#150)', () => {

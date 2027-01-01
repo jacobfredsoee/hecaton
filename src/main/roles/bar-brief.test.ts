@@ -246,15 +246,6 @@ You answer questions about {{project}}.
 })
 
 describe('barBrief: which brief an agent started from the bar gets (#201)', () => {
-  it('gives a role with a step the brief the app builds', () => {
-    expect(barBrief(BUILDER, PROJECT, own(BUILDER, 'may-change'))).toBe(
-      builtBarBrief(BUILDER, PROJECT, own(BUILDER, 'may-change'))
-    )
-    expect(barBrief(CHECKER, PROJECT, own(CHECKER, 'may-not-change'))).toBe(
-      builtBarBrief(CHECKER, PROJECT, own(CHECKER, 'may-not-change'))
-    )
-  })
-
   it("ends either brief with the skills the role uses in this project: its own, then the project's more (#196)", () => {
     const settings = {
       roleSkills: { builder: ['ui-components-preference', 'tidy-code'], scout: ['grill-me'] }

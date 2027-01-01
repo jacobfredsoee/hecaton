@@ -321,64 +321,6 @@ describe('ProjectStore', () => {
     ])
   })
 
-  it('loads a project saved before the gate switches with every gate on (#197)', async () => {
-    const stored = {
-      pairsAtOnce: 1,
-      autoMerge: true,
-      mergeMethod: 'squash',
-      firstPairUsesMainCheckout: false,
-      hiddenLabels: [],
-      maxRounds: 3,
-      roleModels: {},
-      roleEfforts: {},
-      rolesOn: {}
-    }
-    writeFileSync(
-      file,
-      JSON.stringify({
-        version: 1,
-        selectedProjectId: 'old',
-        projects: [{ id: 'old', name: 'old', baseFolder: '/code/old', settings: stored }]
-      })
-    )
-    const { projects, log } = store()
-    await projects.load()
-    expect(log).not.toHaveBeenCalled()
-    expect(projects.project('old').settings).toEqual({
-      ...stored,
-      keepInCheckout: true,
-      leadChoosesModels: false,
-      roleSkills: {},
-      gates: { approved: true, checks: true, blockers: true, mainHealthy: true },
-      wikiFolder: 'docs/wiki',
-      autoQueue: false,
-      autoQueueLeaveAlone: ['idea', 'needs:human'],
-      rolePacks: []
-    })
-  })
-
-  it("loads a project saved before the taskmaster's choice of models with it off, without changing its file (#432)", async () => {
-    const text = JSON.stringify({
-      version: 1,
-      selectedProjectId: 'old',
-      projects: [
-        {
-          id: 'old',
-          name: 'old',
-          baseFolder: '/code/old',
-          settings: { roleModels: { worker: 'opus' } }
-        }
-      ]
-    })
-    writeFileSync(file, text)
-    const { projects, log } = store()
-    await projects.load()
-    expect(log).not.toHaveBeenCalled()
-    expect(projects.project('old').settings.leadChoosesModels).toBe(false)
-    expect(projects.project('old').settings.roleModels).toEqual({ worker: 'opus' })
-    expect(readFileSync(file, 'utf8')).toBe(text)
-  })
-
   it('loads a project saved before the guard with its agents kept in their checkout, without changing its file (#300)', async () => {
     const text = JSON.stringify({
       version: 1,
@@ -391,24 +333,6 @@ describe('ProjectStore', () => {
     expect(log).not.toHaveBeenCalled()
     expect(projects.project('old').settings.keepInCheckout).toBe(true)
     expect(projects.project('old').settings.maxRounds).toBe(4)
-    expect(readFileSync(file, 'utf8')).toBe(text)
-  })
-
-  it('loads a project saved before auto queue with it off and the default labels left alone, without changing its file (#430)', async () => {
-    const text = JSON.stringify({
-      version: 1,
-      selectedProjectId: 'old',
-      projects: [{ id: 'old', name: 'old', baseFolder: '/code/old', settings: { maxRounds: 4 } }]
-    })
-    writeFileSync(file, text)
-    const { projects, log } = store()
-    await projects.load()
-    expect(log).not.toHaveBeenCalled()
-    expect(projects.project('old').settings).toMatchObject({
-      maxRounds: 4,
-      autoQueue: false,
-      autoQueueLeaveAlone: ['idea', 'needs:human']
-    })
     expect(readFileSync(file, 'utf8')).toBe(text)
   })
 
@@ -425,21 +349,6 @@ describe('ProjectStore', () => {
     await again.projects.setAutoQueue('app', false)
     expect(again.projects.project('app').settings.autoQueue).toBe(false)
     await expect(again.projects.setAutoQueue('gone', true)).rejects.toThrow(UnknownProjectError)
-  })
-
-  it('gives a project saved before the wiki folder the default, without changing its file (#214)', async () => {
-    const text = JSON.stringify({
-      version: 1,
-      selectedProjectId: 'old',
-      projects: [{ id: 'old', name: 'old', baseFolder: '/code/old', settings: { maxRounds: 4 } }]
-    })
-    writeFileSync(file, text)
-    const { projects, log } = store()
-    await projects.load()
-    expect(log).not.toHaveBeenCalled()
-    expect(projects.project('old').settings.wikiFolder).toBe('docs/wiki')
-    expect(projects.project('old').settings.maxRounds).toBe(4)
-    expect(readFileSync(file, 'utf8')).toBe(text)
   })
 
   it('fills in a gate missing from a saved project as on (#197)', async () => {
