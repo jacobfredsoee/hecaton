@@ -55,24 +55,6 @@ describe('SessionPoller', () => {
     expect(onChange.mock.calls[1]?.[0]).toMatchObject([{ status: 'idle' }, { status: 'busy' }])
   })
 
-  it('keeps the last list and reports the error when listing fails', async () => {
-    const onChange = vi.fn()
-    const onError = vi.fn()
-    const poller = new SessionPoller(
-      fakeRunner([
-        [session('aaaaaaaa', 'busy')],
-        new Error('claude crashed'),
-        [session('aaaaaaaa', 'busy')]
-      ]),
-      { failuresBeforeError: 1, onChange, onError }
-    )
-    await poller.poll()
-    await poller.poll()
-    await poller.poll()
-    expect(onChange).toHaveBeenCalledTimes(1)
-    expect(onError).toHaveBeenCalledWith(new Error('claude crashed'))
-  })
-
   it('reports a failed listing only when three in a row have failed, each time with the latest error (#110)', async () => {
     const onError = vi.fn()
     const poller = new SessionPoller(

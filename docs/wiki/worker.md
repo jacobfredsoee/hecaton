@@ -140,9 +140,11 @@ for someone to read.
 code. The checks are the repo's: in this repo `CLAUDE.md`'s "Pre-PR checks"
 ([[testing]]).
 
-- **The worker** runs them before every push. Its pull request body, and its
-  reply after each later push, after a verdict, failed checks or a conflict,
-  name the checks and say that they passed, on which head commit.
+- **The worker** runs them before every push, all of them also when the push
+  changes only a comment in code ([[testing]], what the checks read). Its
+  pull request body, and its reply after each later push, after a verdict,
+  failed checks or a conflict, name the checks and say that they passed, on
+  which head commit.
 - **The reviewer** runs none. It checks that the worker's latest word says
   they passed on the head it reviews, and requests changes when it does not
   or a check failed ([[reviewer]]). The verification a project's `CLAUDE.md`

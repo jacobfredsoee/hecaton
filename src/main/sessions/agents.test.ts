@@ -79,11 +79,6 @@ describe('agentGroup (#102)', () => {
     expect(agentGroup({ status: null }, { restarting: true })).toBe('top')
     expect(agentGroup({ status: 'idle' }, { restarting: true })).toBe('top')
   })
-
-  it('lists one whose session is gone nowhere', () => {
-    expect(agentGroup(undefined)).toBeNull()
-    expect(agentGroup(undefined, { restarting: true })).toBeNull()
-  })
 })
 
 describe('chatNumber', () => {

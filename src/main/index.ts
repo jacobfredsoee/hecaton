@@ -544,7 +544,6 @@ void app.whenReady().then(async () => {
     // The planner updated the issue: the issue view shows it at once (#206).
     onPlanned: (projectId) => void issues.refresh(projectId),
     onChange: (projectId) => {
-      emitEvent('pairs.changed', pairService.view(projectId))
       issues.notify(projectId)
       void pairService.records(projectId).then((records) => follower.sync(projectId, records))
       void agentService.refresh()

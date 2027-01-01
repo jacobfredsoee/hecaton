@@ -96,14 +96,12 @@ export type AgentGroup = 'top' | 'done'
  * A chat or role agent whose session runs, whatever it is doing, goes in the
  * top list. A stopped one goes under Done, unless it is being restarted: then
  * it is back at the top at once, before Claude Code lists it as running. One
- * that failed has no status either, so it goes under Done too (#574). One
- * that is gone, removed outside the app, is listed nowhere.
+ * that failed has no status either, so it goes under Done too (#574).
  */
 export function agentGroup(
-  session: Pick<SessionInfo, 'status'> | undefined,
+  session: Pick<SessionInfo, 'status'>,
   { restarting = false }: { restarting?: boolean } = {}
-): AgentGroup | null {
-  if (!session) return null
+): AgentGroup {
   return session.status === null && !restarting ? 'done' : 'top'
 }
 
@@ -582,7 +580,6 @@ export class AgentService {
     for (const { session, label, what, asked, canRename, emblem, talkAbout } of listed) {
       const restarting = this.restarting(session.id)
       const group = agentGroup(session, { restarting })
-      if (!group) continue
       const stopped = session.status === null
       const list = group === 'top' ? agents : stoppedAgents
       if (group === 'done') {

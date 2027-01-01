@@ -570,14 +570,6 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
       arg: z.strictObject({ appearance: z.enum(APPEARANCES) }),
       handle: async ({ appearance: choice }) => ({ appearance: await appearance.set(choice) })
     },
-    'pairs.list': {
-      arg: projectIdArg,
-      handle: async ({ projectId }) => {
-        requireProject(projects, projectId)
-        await pairs.records(projectId)
-        return pairs.view(projectId)
-      }
-    },
     'pairs.start': {
       arg: z.strictObject({
         projectId: projectArg.shape.id,

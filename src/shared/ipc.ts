@@ -13,14 +13,7 @@ import type { NeedsView } from './notifications'
 import type { ActivityView } from './activity'
 import type { AgentsView } from './agents'
 import type { IssueDetail, IssueListView, LabelState } from './issues'
-import type {
-  ClarifyResult,
-  MergeResult,
-  PairsView,
-  RemoveResult,
-  RestartResult,
-  StartResult
-} from './pairs'
+import type { ClarifyResult, MergeResult, RemoveResult, RestartResult, StartResult } from './pairs'
 import type {
   InvalidRoleFile,
   ProjectSettings,
@@ -229,7 +222,6 @@ export interface Requests {
   'agents.remove': { arg: { projectId: string; sessionId: string }; result: null }
   /** Attaches to a stopped session, which resumes it. */
   'agents.resume': { arg: { projectId: string; sessionId: string }; result: null }
-  'pairs.list': { arg: { projectId: string }; result: PairsView }
   /** Everything that needs you, across all projects (docs/wiki/notifications.md). */
   'needs.list': { arg: undefined; result: NeedsView }
   /**
@@ -360,8 +352,6 @@ export interface Events {
   'issues.changed': IssueListView
   /** A project's agents, whenever they change. */
   'agents.changed': AgentsView
-  /** A project's pairs, whenever they change. */
-  'pairs.changed': PairsView
   /** What needs you, whenever it changes. */
   'needs.changed': NeedsView
   /** The open and working agents in every project, whenever they change. */

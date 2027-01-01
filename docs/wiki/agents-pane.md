@@ -60,9 +60,11 @@ that is on [[project-activity]] (#82, #495, #502, #510). The pane widths are on
 - `src/renderer/src/styles.css`: `.agents-running`, `.agents-done`, `.agent`,
   `.agent-badge`, `.agent-model`, `.agent-failure`, `.pair-group`,
   `.pair-heading`, `.pair-title` and `.queued-pairs`.
-- IPC: `agents.list` and the event `agents.changed`; `agents.stop`,
-  `agents.remove`, `agents.resume`, `agents.rename`, `agents.changeModel`,
-  `pairs.stop`, `pairs.restartAgent` and `pairs.remove`.
+- IPC: `agents.list` and the event `agents.changed`, which carry the teams
+  too, in `AgentsView.pairs`: no other request or event sends the teams
+  (#597); `agents.stop`, `agents.remove`, `agents.resume`, `agents.rename`,
+  `agents.changeModel`, `pairs.stop`, `pairs.restartAgent` and
+  `pairs.remove`.
 - Tests: `agents.test.ts`, `done.test.ts` and `main-failures.test.ts` in
   `src/main/sessions/`,
   `src/shared/agents.test.ts` and `keepPlace.test.ts`; end to end,

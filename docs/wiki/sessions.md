@@ -1,7 +1,7 @@
 ---
 title: Sessions
 summary: How the app starts a Claude Code session, which sessions it shows and how it lists them, the terminal, an untrusted folder, the allow rules, settings and skills a session starts with, and the environment it starts in.
-updated: 2026-12-29
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -236,6 +236,11 @@ with the native installer instead.
 
 ## Known debt
 
+- 2027-01-01 (#604): in `src/main/sessions/poller.ts`, the first line of
+  `SessionPollerOptions.onError`'s comment, "Listing has failed three times
+  in a row, or more: called", is short and not wrapped like the lines under
+  it, and it says "three" where it could name `FAILED_LISTINGS_REPORTED`, so
+  that it follows the constant if that changes.
 - 2026-12-29 (#575): in `src/main/sessions/claude.ts`, `startArgs` still
   checks its folders with `isAbsolute` from `node:path`, while
   `conversationToResume` checks the session's `cwd` with `isFullPath`, the
