@@ -15,15 +15,12 @@ export interface ForgeIssue {
   body: string
   labels: string[]
   url: string
-  /** ISO 8601. */
-  updatedAt: string
   /** The login of who opened it, or empty when GitHub gave none, as for a deleted account. */
   author: string
 }
 
 export interface ForgePullRequest {
   number: number
-  headBranch: string
   url: string
   /** The issues it closes when merged. */
   closes: IssueKey[]
@@ -47,10 +44,6 @@ export type CheckBucket = 'pass' | 'fail' | 'pending' | 'skipping' | 'cancel'
 export interface CheckRun {
   name: string
   bucket: CheckBucket
-  /** GitHub's own word for it, for example SUCCESS or IN_PROGRESS. */
-  state: string
-  workflow: string
-  url: string
 }
 
 export interface ChecksSummary {
@@ -77,7 +70,6 @@ export interface Review {
 
 export interface Pipeline {
   status: 'passed' | 'failed' | 'running' | 'none'
-  headSha: string | null
   url: string | null
 }
 

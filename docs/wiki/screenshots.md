@@ -61,8 +61,8 @@ has changed, and commit the new `docs/images/window.png`.
   no random temporary name.
 - **The issues** from the fake `gh`, with rules for
   `issue list -R example/bookshelf`, an empty list for `example/garden` and
-  no pull requests. Each issue passes its own `url` and `updatedAt`, since
-  `ghIssue`'s defaults name `fredsoe-io/app`.
+  no pull requests. Each issue passes its own `url`, since `ghIssue`'s
+  defaults name `fredsoe-io/app`.
 - **The usage bars** from `scenario.statusLine`, with a session and a weekly
   window ([[usage-bar]]).
 - **The team**, played by the fake `claude` from `script` ([[fake-agents]]):

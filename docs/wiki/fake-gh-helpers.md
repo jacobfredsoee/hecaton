@@ -63,9 +63,9 @@ the first team on [[fake-agents]] and [[first-team]].
   A spec reads the merges the app made with `merges(scenario)`.
 - **A spec that lists an issue in the fake `gh`** builds it with
   `ghIssue(number, title, fields)`, and its labels with `ghLabels(names)`.
-  The defaults are issue `number` of `fredsoe-io/app`: body `''`, no labels,
-  its `url` and `updatedAt` `2026-12-11T1${number}:00:00Z`. `fields` is a
-  `Partial<GhIssue>` spread last, so a spec sets only what it picks, such as
+  The defaults are issue `number` of `fredsoe-io/app`: body `''`, no labels
+  and its `url`. `fields` is a `Partial<GhIssue>` spread last, so a spec
+  sets only what it picks, such as
   `body`, `labels` or, for an issue of another repo, that repo's `url`. No
   spec writes the object out. `GhIssue`'s `author` is optional (#430): left
   out, as in most specs, the issue has no author, so auto queue never takes
@@ -106,9 +106,7 @@ the first team on [[fake-agents]] and [[first-team]].
   is e2e-only. `pair-setup.ts` imports it from there, and `fix-setup.ts`
   does not import `pair-setup.ts` back. It takes no `repo` argument: a spec
   that lists an issue of another repo passes that repo's `url`, as callers
-  of `rowPair` pass what they pick. A spec that used another `updatedAt`
-  takes the default, since the app only passes it on and never sorts by it
-  or shows it. Ruled out: a `repo` argument for the few specs that need
+  of `rowPair` pass what they pick. Ruled out: a `repo` argument for the few specs that need
   another repo; and a copy in `test/helpers/issues.ts`, which holds the unit
   tests' `rowPair`.
 
@@ -120,6 +118,13 @@ the first team on [[fake-agents]] and [[first-team]].
 
 ## Known debt
 
+- 2027-01-01 (#605): the fake `gh`'s answers in `e2e/fix-setup.ts` still
+  carry keys nothing reads since #598 ([[forge]]): `mergeableRules` takes a
+  `state` for each check and adds `workflow` and `link`, `github` works out
+  a `state` from the bucket, and both answer `run list` with a `headSha`.
+  `flow` and `cleanup` pass `workflow` and `link` in their checks too. The
+  schemas drop keys they do not name, and the issue allowed them, so they
+  were let go.
 - 2026-12-19 (#418): `fredsoe-io/app` is written out in `shownRules`,
   `mergeableRules` and `github`, all in `e2e/fix-setup.ts` and all meaning
   the fake repo. It was let go.
@@ -134,12 +139,6 @@ the first team on [[fake-agents]] and [[first-team]].
   behind the new ones. The first match wins, so they never answer.
 - 2026-12-17 (#417): six specs still declare their own
   `const HEAD = 'abc1234567890abcdef1234567890abcdef12345'`.
-- 2026-12-17 (#370): the default `updatedAt` of `ghIssue`,
-  `2026-12-11T1${number}:00:00Z`, is not a valid time for an issue number of
-  10 or more: `e2e/issues.spec.ts` lists #12 and #13 and gets
-  `2026-12-11T112:00:00Z`. Harmless while nothing parses `updatedAt`; if
-  anything sorts by it, change the default, for example to
-  `2026-12-11T10:${number}:00Z` or a fixed time.
 - 2026-12-17 (#370): `e2e/clarify.spec.ts` and `e2e/flow.spec.ts` import
   from `./fix-setup` in two lines, where `ghIssue` could join the existing
   import. #418 grew the import of `flow.spec.ts` and left the second line.

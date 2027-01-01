@@ -15,7 +15,6 @@ import { parseIssueKey, type IssueKey } from '../../src/shared/issues'
 
 export class FakeForge implements Forge {
   readonly issues = new Map<string, ForgeIssue[]>()
-  readonly pullRequests = new Map<string, ForgePullRequest[]>()
   readonly closed = new Set<IssueKey>()
   /** Repos whose calls fail with this error. */
   readonly failures = new Map<string, ForgeError>()
@@ -27,8 +26,6 @@ export class FakeForge implements Forge {
   readonly pullRequestInfo = new Map<string, PullRequestInfo[]>()
   /** Checks by `owner/name#number`. */
   readonly checks = new Map<string, ChecksSummary>()
-  /** Reviews by `owner/name#number`. */
-  readonly reviews = new Map<string, Review[]>()
   /** The default branch pipeline by repo slug. */
   readonly pipelines = new Map<string, Pipeline>()
   /** Who can push, as `owner/name login` (#430). Everyone else cannot. */
@@ -68,15 +65,15 @@ export class FakeForge implements Forge {
     )
   }
 
-  async listReviews(repo: RepoRef, number: number): Promise<Review[]> {
-    return this.answer('listReviews', repo, () => this.reviews.get(`${slug(repo)}#${number}`) ?? [])
+  async listReviews(repo: RepoRef): Promise<Review[]> {
+    return this.answer('listReviews', repo, () => [])
   }
 
   async getDefaultBranchPipeline(repo: RepoRef & { defaultBranch: string }): Promise<Pipeline> {
     return this.answer(
       'getDefaultBranchPipeline',
       repo,
-      () => this.pipelines.get(slug(repo)) ?? { status: 'none', headSha: null, url: null }
+      () => this.pipelines.get(slug(repo)) ?? { status: 'none', url: null }
     )
   }
 
@@ -110,7 +107,7 @@ export class FakeForge implements Forge {
   }
 
   async listOpenPullRequests(repo: RepoRef): Promise<ForgePullRequest[]> {
-    return this.answer('listOpenPullRequests', repo, () => this.pullRequests.get(slug(repo)) ?? [])
+    return this.answer('listOpenPullRequests', repo, () => [])
   }
 
   async getIssueState(key: IssueKey): Promise<'open' | 'closed'> {

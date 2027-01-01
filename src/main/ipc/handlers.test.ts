@@ -68,7 +68,6 @@ function setup(
       body: '',
       labels: [],
       url: 'https://github.com/o/app/issues/1',
-      updatedAt: '2026-12-01T00:00:00Z',
       author: 'jacob'
     }
   ])
@@ -701,7 +700,6 @@ describe('issue requests', () => {
         body: '',
         labels: ['blocked'],
         url: 'https://github.com/o/app/issues/1',
-        updatedAt: '2026-12-01T00:00:00Z',
         author: 'jacob'
       },
       {
@@ -710,7 +708,6 @@ describe('issue requests', () => {
         body: '',
         labels: ['priority:must'],
         url: 'https://github.com/o/app/issues/2',
-        updatedAt: '2026-12-02T00:00:00Z',
         author: 'jacob'
       }
     ])

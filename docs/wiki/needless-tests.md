@@ -1,6 +1,6 @@
 ---
 title: Needless tests
-summary: Which tests the project takes out, one of something the app no longer has or one that repeats another, what is not a repeat, how a repeat goes, what made a test a repeat in #594, and why an "as before" test is often one.
+summary: Which tests the project takes out, one of something the app no longer has or one that repeats another, what is not a repeat, how a repeat goes, what made a test a repeat in #594, why an "as before" test is often one, and why the typecheck misses a removed field in test data with no declared type.
 updated: 2027-01-01
 ---
 
@@ -11,8 +11,13 @@ and to run. #590 swept every test once, as of `ecb7f4a`, and filed one
 `tech-debt` issue per group of findings, #593 to #598: 41 of the 3353 unit
 tests and 5 of the 151 end-to-end tests in all. Each group goes in a pull
 request of its own, as #594 took out 17 unit tests of sessions, projects,
-roles and appearance, and #595 12 pairs unit tests. #237 swept the code the
-same way ([[worker]], the rule of three).
+roles and appearance, and #595 12 pairs unit tests. #598 took out no test:
+it took out what only the tests kept alive, the fields the forge asked
+`gh` for that nothing read ([[forge]]), a flag and a filter of the fake
+`claude`
+([[claude-code-sessions]]) and two maps of `FakeForge`, and trimmed the
+tests' checks of them. #237 swept the code the same way ([[worker]], the
+rule of three).
 
 ## Where the code is
 
@@ -140,6 +145,14 @@ out: 3353 less 17 is 3336 in #594.
   to decide: taking them out loses no check today, but each names one
   issue's rule, and `vitest -u` rewrites a snapshot wholesale, so a broken
   rule could slip past it.
+- **The typecheck finds a removed field only where the data has its
+  type.** TypeScript flags an object literal that still sets a field a type
+  lost only where the literal is checked against that type. A helper with
+  no declared return type builds the old shape unnoticed: `run` in the
+  `checksFailedOnHead` tests of `team.test.ts` still set a check's `state`,
+  `workflow` and `url` after #598's typecheck passed, and review found it.
+  It now returns a `CheckRun`. After taking a field out, search the tests
+  for it by name as well.
 
 ## Known debt
 

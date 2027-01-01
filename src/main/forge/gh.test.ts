@@ -23,7 +23,6 @@ const ISSUES = [
     body: 'Blocked by #9',
     labels: [{ id: 'L1', name: 'area:ui', description: '', color: 'fff' }],
     url: 'https://github.com/o/app/issues/12',
-    updatedAt: '2026-12-11T16:26:43Z',
     author: { id: 'U_1', is_bot: false, login: 'jacob', name: 'Jacob' }
   },
   {
@@ -32,7 +31,6 @@ const ISSUES = [
     body: null,
     labels: [],
     url: 'https://github.com/o/app/issues/13',
-    updatedAt: '2026-12-10T00:00:00Z',
     // A deleted account.
     author: null
   }
@@ -72,7 +70,6 @@ describe('GhCliForge against the fake gh', () => {
         body: 'Blocked by #9',
         labels: ['area:ui'],
         url: 'https://github.com/o/app/issues/12',
-        updatedAt: '2026-12-11T16:26:43Z',
         author: 'jacob'
       },
       {
@@ -81,7 +78,6 @@ describe('GhCliForge against the fake gh', () => {
         body: '',
         labels: [],
         url: 'https://github.com/o/app/issues/13',
-        updatedAt: '2026-12-10T00:00:00Z',
         author: ''
       }
     ])
@@ -95,7 +91,7 @@ describe('GhCliForge against the fake gh', () => {
       '--limit',
       '500',
       '--json',
-      'number,title,body,labels,url,updatedAt,author'
+      'number,title,body,labels,url,author'
     ])
   })
 
@@ -136,11 +132,10 @@ describe('GhCliForge against the fake gh', () => {
     expect(await forge.listOpenPullRequests({ owner: 'o', name: 'app' })).toEqual([
       {
         number: 38,
-        headBranch: 'duo/12-mirror',
         url: 'https://github.com/o/app/pull/38',
         closes: ['o/app#12']
       },
-      { number: 39, headBranch: 'docs', url: 'https://github.com/o/app/pull/39', closes: [] }
+      { number: 39, url: 'https://github.com/o/app/pull/39', closes: [] }
     ])
   })
 
