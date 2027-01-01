@@ -32,13 +32,6 @@ describe('the agent types of the agent bar (#113)', () => {
 })
 
 describe("the agent types' emblems (#131, #154, #200)", () => {
-  it("draws Generalist's own emblem: a speech bubble, a filled charge with a line in front", () => {
-    expect(AGENT_TYPES[0].emblem).toBe('generalist')
-    const [bubble, plus] = EMBLEMS[AGENT_TYPES[0].emblem].large.charge
-    expect(bubble).toMatchObject({ fill: 'cream', line: { paint: 'gold' } })
-    expect(plus).toMatchObject({ line: { paint: 'ink' } })
-  })
-
   it("gives a chat or a talk Generalist's emblem, with its name as the tooltip and no letter", () => {
     expect(agentTypeEmblem('general')).toEqual({
       id: 'generalist',

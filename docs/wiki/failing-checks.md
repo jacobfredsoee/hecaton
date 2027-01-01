@@ -46,6 +46,9 @@ change code or bisect.
   bisect. #500's text says load made a bisect blame 58283ba. Load did not:
   every step of that bisect failed at `git remote add origin` because of
   `GIT_DIR` ([[testing]], #508).
+- **On a Windows PC** full end-to-end runs have failed a few specs, different
+  ones each time, with no cause found yet: see Known debt and the gotchas in
+  [[checks-on-windows]].
 - **At a load average of a few hundred, running again alone does not help;
   waiting does.** During #544's checks, other sessions' iOS simulators and
   Android emulators drove it to 268 to 594 on 12 cores. Single unit tests
