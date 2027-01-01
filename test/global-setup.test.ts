@@ -9,7 +9,8 @@ import globalSetup, {
   leftBehind,
   removeStaleFolders,
   STALE_AFTER_MS,
-  staleFolders
+  staleFolders,
+  useTempFolder
 } from './global-setup'
 import { GIT_REPO_VARIABLES, tempFolder } from './helpers/git'
 
@@ -48,16 +49,16 @@ describe('staleFolders', () => {
 
 describe('a run', () => {
   let base: { path: string; cleanup(): void }
-  let before: string | undefined
+  /** Puts the temp folder of the test run back. */
+  let restore: () => void
 
   beforeEach(() => {
     base = tempFolder('hecaton-global-setup-')
-    before = process.env['TMPDIR']
+    restore = useTempFolder(base.path)
   })
 
   afterEach(() => {
-    if (before === undefined) delete process.env['TMPDIR']
-    else process.env['TMPDIR'] = before
+    restore()
     base.cleanup()
   })
 
@@ -75,8 +76,6 @@ describe('a run', () => {
     folderAged('hecaton-run-old456', 72)
     folderAged('hecaton-e2e-new789', 2)
     folderAged('other-old000', 72)
-    process.env['TMPDIR'] = base.path
-
     const teardown = globalSetup()
     try {
       expect(readdirSync(base.path).sort()).toEqual([
@@ -97,8 +96,6 @@ describe('a run', () => {
   })
 
   it('gives the run a temp folder of its own, and removes it at the end', () => {
-    process.env['TMPDIR'] = base.path
-
     const teardown = globalSetup()
     const run = tmpdir()
     expect(run).toMatch(/hecaton-run-\w{6}$/)
@@ -114,8 +111,6 @@ describe('a run', () => {
   })
 
   it('fails at the end when a test left a folder behind, and still removes the run folder', () => {
-    process.env['TMPDIR'] = base.path
-
     const teardown = globalSetup()
     const run = tmpdir()
     mkdtempSync(join(tmpdir(), 'hecaton-h-'))
@@ -131,8 +126,6 @@ describe('a run', () => {
 
   it('drops the variables that tell git where the repository is, for good (#508)', () => {
     for (const name of GIT_REPO_VARIABLES) process.env[name] = join(base.path, 'outer', '.git')
-    process.env['TMPDIR'] = base.path
-
     const teardown = globalSetup()
     expect(GIT_REPO_VARIABLES.filter((name) => name in process.env)).toEqual([])
     teardown()

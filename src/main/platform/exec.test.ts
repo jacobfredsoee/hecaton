@@ -115,7 +115,7 @@ describe('run', () => {
   it('fails with "failed-to-start" when the arguments are too long', async () => {
     const error = await failure(run(process.execPath, ['-e', 'x'.repeat(3 * 1024 * 1024)]))
     expect(error.kind).toBe('failed-to-start')
-    expect(error.message).toContain('E2BIG')
+    expect(error.message).toContain(process.platform === 'win32' ? 'ENAMETOOLONG' : 'E2BIG')
   })
 })
 

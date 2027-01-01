@@ -41,6 +41,8 @@ export class TerminalManager {
   private nextId = 1
   /** Set when the app quits: no terminal is opened after that, or quitting would wait for it. */
   private closed = false
+  /** One for each terminal, those still opening too: resolves once its program has ended. */
+  private readonly ends = new Set<Promise<void>>()
 
   constructor(
     private readonly spawn: PtySpawner,
@@ -50,7 +52,14 @@ export class TerminalManager {
   /** Starts a command in a new terminal and returns its id. */
   async open(options: PtyOptions): Promise<string> {
     if (this.closed) throw new Error('The app is quitting, so no terminal is opened.')
-    const pty = await this.spawn(options)
+    const starting = this.spawn(options)
+    const end = starting.then(
+      (pty) => new Promise<void>((resolve) => pty.onExit(() => resolve())),
+      () => {}
+    )
+    this.ends.add(end)
+    void end.then(() => this.ends.delete(end))
+    const pty = await starting
     if (this.closed) {
       pty.kill()
       throw new Error('The app is quitting, so no terminal is opened.')
@@ -66,7 +75,8 @@ export class TerminalManager {
       this.flush()
       this.terminals.delete(id)
       this.watchers.delete(id)
-      this.events.exit(id, exitCode, signal)
+      // As the app quits nobody listens, and an answer to it could start a session.
+      if (!this.closed) this.events.exit(id, exitCode, signal)
     })
     return id
   }
@@ -115,10 +125,20 @@ export class TerminalManager {
     this.get(id).pty.kill()
   }
 
-  /** Kills every terminal, when the app quits. No terminal is opened after this. */
-  closeAll(): void {
+  /**
+   * Kills every terminal, when the app quits. No terminal is opened after
+   * this. Resolves once each one's program has ended, one still opening
+   * included.
+   */
+  async closeAll(): Promise<void> {
     this.closed = true
     for (const { pty } of this.terminals.values()) pty.kill()
+    await Promise.all(this.ends)
+  }
+
+  /** Whether a terminal is open or opening. */
+  get busy(): boolean {
+    return this.ends.size > 0
   }
 
   private get(id: string): OpenTerminal {

@@ -51,7 +51,7 @@ import {
   versions
 } from './platform'
 import { sourceRunDataFolder } from './platform/paths'
-import { spawnPty } from './platform/pty'
+import { quitWaitsForTerminals, spawnPty } from './platform/pty'
 import {
   openFolder,
   openRequestFrom,
@@ -102,6 +102,9 @@ void startResolvingEnvironment().then((resolved) => {
   }
 })
 
+/** How long quitting waits for the terminals to end, where it does, in ms. They take about one second. */
+const QUIT_WAIT_MS = 5_000
+
 let agents: AgentService | undefined
 
 const terminals = new TerminalManager(spawnPty, {
@@ -118,9 +121,17 @@ app.on('web-contents-created', (_event, contents) => hardenWebContents(contents)
 app.on('window-all-closed', () => app.quit())
 
 // Ends the attach terminals only. The sessions keep running and are found again on the next start.
-app.on('will-quit', () => {
+app.on('will-quit', (event) => {
   agents?.stop()
-  terminals.closeAll()
+  const wait = terminals.busy && quitWaitsForTerminals()
+  const closed = terminals.closeAll()
+  if (!wait) return
+  // Everything else that stops at will-quit stops now too, so the app exits
+  // after this without asking again.
+  event.preventDefault()
+  const exit = (): void => app.exit()
+  void closed.then(exit)
+  setTimeout(exit, QUIT_WAIT_MS)
 })
 
 async function pickFolder(): Promise<string | null> {

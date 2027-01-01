@@ -62,7 +62,7 @@ function runScript(dir, sessionId, trigger) {
     // As an agent names itself: the command from its brief, the name last (#144, #532).
     const command = commandFromBrief(
       session.brief,
-      /^\s*node .*chat-name\.cjs --file \S+/,
+      /^\s*node .*chat-name\.cjs'? --file \S+/,
       '--file'
     )
     require('node:child_process').execFileSync(process.execPath, [...command, step.chatName], {

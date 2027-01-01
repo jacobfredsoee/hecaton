@@ -31,6 +31,18 @@ export interface Pty {
   onExit(listener: (exit: PtyExit) => void): void
 }
 
+/**
+ * Whether the app must wait, as it quits, until its terminals have ended
+ * (#582). On Windows node-pty can stop a terminal only while the app still
+ * runs: it keeps a `kill` for later while the console is starting, and the
+ * process cannot end while a program in one runs. So an app that quit just
+ * after it opened a terminal never went away. On macOS and Linux `kill` is a
+ * signal, sent at once.
+ */
+export function quitWaitsForTerminals(platform: NodeJS.Platform = process.platform): boolean {
+  return platform === 'win32'
+}
+
 export type PtySpawner = (options: PtyOptions) => Promise<Pty>
 
 /**

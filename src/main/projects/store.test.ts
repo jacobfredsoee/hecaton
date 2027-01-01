@@ -1,5 +1,5 @@
 import { mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tempFolder } from '../../../test/helpers/git'
 import { expectMode } from '../../../test/helpers/modes'
@@ -65,7 +65,7 @@ describe('ProjectStore', () => {
     expect(added).toEqual({
       id: 'memini',
       name: 'memini',
-      baseFolder: '/code/memini',
+      baseFolder: resolve('/code/memini'),
       ...discovery('o', 'memini'),
       // With no role library, the bar has Generalist alone (#201).
       barRoles: [],

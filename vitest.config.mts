@@ -4,6 +4,11 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'test/**/*.test.ts'],
     environment: 'node',
+    // Windows starts a program much slower than macOS: `git` takes up to 100 ms
+    // and Node up to 160 ms, so a test that starts a few, and a hook that makes
+    // repositories, goes over the defaults of 5 s and 10 s when the PC is busy
+    // (#582). 30 s holds there and still stops one that hangs.
+    ...(process.platform === 'win32' ? { testTimeout: 30_000, hookTimeout: 30_000 } : {}),
     // Removes stale test folders, gives the run a temp folder of its own and
     // fails the run when a test leaves a folder behind (#333).
     globalSetup: ['test/global-setup.ts'],

@@ -13,6 +13,15 @@ import { withoutGitRepo } from '../test/helpers/git'
 // package.json (name, version, and `main`, which points at the built app in out/).
 export const PROJECT_ROOT = join(__dirname, '..')
 
+/**
+ * Chromium's own switches for a launch. On Windows a window that is never
+ * shown draws about one frame a second, whatever `backgroundThrottling` says.
+ * A click waits for two frames, and a terminal fits and draws on one, so
+ * tests ran out of time. With no frame rate limit it draws about 60 a second,
+ * as on macOS (#582).
+ */
+const CHROMIUM_SWITCHES = process.platform === 'win32' ? ['--disable-frame-rate-limit'] : []
+
 export interface LaunchedApp {
   app: ElectronApplication
   page: Page
@@ -91,7 +100,12 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
   let app: ElectronApplication
   try {
     app = await electron.launch({
-      args: [PROJECT_ROOT, `--user-data-dir=${userDataDir}`, ...(options.args ?? [])],
+      args: [
+        ...CHROMIUM_SWITCHES,
+        PROJECT_ROOT,
+        `--user-data-dir=${userDataDir}`,
+        ...(options.args ?? [])
+      ],
       // Playwright would make the window light whatever the app says. The app
       // decides, through View > Appearance and `nativeTheme`, as it does outside
       // tests (#157).
@@ -110,6 +124,8 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
     throw error
   }
   const page = await app.firstWindow()
+  // The window has its smallest size once its page is there (#582).
+  await page.waitForLoadState()
   return { app, page, userDataDir, scenario }
 }
 

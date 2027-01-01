@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fakePtySpawner } from '../../../test/helpers/fake-pty'
+import { FakePty, fakePtySpawner } from '../../../test/helpers/fake-pty'
 import { TerminalManager, UnknownTerminalError } from './terminals'
 
 const OPTIONS = { command: 'claude', args: ['attach', 'abc'], cwd: '/tmp', cols: 80, rows: 24 }
@@ -143,15 +143,55 @@ describe('TerminalManager', () => {
     const { manager, started } = setup()
     await manager.open(OPTIONS)
     await manager.open(OPTIONS)
-    manager.closeAll()
+    await manager.closeAll()
     expect(started.every((pty) => pty.killed)).toBe(true)
+  })
+
+  it('resolves closeAll once every program has ended, one still opening included (#582)', async () => {
+    const slow = new FakePty(OPTIONS)
+    slow.kill = () => {
+      slow.killed = true
+    }
+    const opening = new FakePty(OPTIONS)
+    let opened: (pty: FakePty) => void = () => {}
+    const spawns = [
+      Promise.resolve(slow),
+      new Promise<FakePty>((resolve) => {
+        opened = resolve
+      })
+    ]
+    const exits: string[] = []
+    const manager = new TerminalManager(async () => (await spawns.shift()) as FakePty, {
+      data: () => {},
+      exit: (id) => void exits.push(id)
+    })
+    expect(manager.busy).toBe(false)
+    await manager.open(OPTIONS)
+    const second = manager.open(OPTIONS)
+    expect(manager.busy).toBe(true)
+
+    let closed = false
+    const closing = manager.closeAll().then(() => {
+      closed = true
+    })
+    opened(opening)
+    await expect(second).rejects.toThrow('The app is quitting, so no terminal is opened.')
+    expect(opening.killed).toBe(true)
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(closed).toBe(false)
+
+    slow.exit({ exitCode: 0, signal: null })
+    await closing
+    expect(manager.busy).toBe(false)
+    // Nobody is told: the app is quitting.
+    expect(exits).toEqual([])
   })
 
   it('opens no terminal once every terminal was closed, as the app quits', async () => {
     const pty = fakePtySpawner()
     const manager = new TerminalManager(pty.spawn, { data: () => {}, exit: () => {} })
     await manager.open({ command: 'sh', args: [], cwd: '/', cols: 80, rows: 24 })
-    manager.closeAll()
+    void manager.closeAll()
     await expect(
       manager.open({ command: 'sh', args: [], cwd: '/', cols: 80, rows: 24 })
     ).rejects.toThrow('The app is quitting, so no terminal is opened.')

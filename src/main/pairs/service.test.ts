@@ -23,7 +23,7 @@ import { ALL_GATES_ON, type ProjectSettings, type Repo } from '../../shared/proj
 import { SlotManager } from '../checkouts/slots'
 import type { TrialMerge } from '../checkouts/trial-merge'
 import { WorkspaceNotTrustedError } from '../sessions/runner'
-import { chatNameCommandLine, folderReadRule, guardCommandLine } from '../events/command'
+import { chatNameCommandLine, folderReadRule, guardCommandLine, quote } from '../events/command'
 import { parseEventLog, type TeamEvent } from '../events/log'
 import { appPaths, type AppPaths } from '../platform/paths'
 import { loadRoles, type LoadedRole } from '../roles/loader'
@@ -2309,6 +2309,7 @@ describe("PairService: the wiki in a team's briefs (#214)", () => {
     name: 'other',
     defaultBranch: 'main'
   }
+  const OTHER_INDEX = join(OTHER.path, 'docs/wiki/index.md')
   /** The wiki indexes that are there, by full path. */
   let there: (path: string) => boolean
   /** The paths the service asked about. */
@@ -2340,11 +2341,11 @@ describe("PairService: the wiki in a team's briefs (#214)", () => {
     await service.start('p', 'o/app#3')
     const slot = await checkout()
     expect(slot).not.toBe(repo.path)
-    expect(asked).toEqual([join(slot, 'docs/wiki/index.md'), '/code/other/docs/wiki/index.md'])
+    expect(asked).toEqual([join(slot, 'docs/wiki/index.md'), OTHER_INDEX])
     expect(brief('worker-1')).toContain(
       `\n\n${wikiParagraph([
         { repo: 'o/app', path: join(slot, 'docs/wiki/index.md') },
-        { repo: 'o/other', path: '/code/other/docs/wiki/index.md' }
+        { repo: 'o/other', path: OTHER_INDEX }
       ])}\n\n## Skills\n`
     )
   })
@@ -2357,21 +2358,21 @@ describe("PairService: the wiki in a team's briefs (#214)", () => {
 
   it('names only the indexes that are there, in the wiki folder of the settings', async () => {
     settings.wikiFolder = 'notes/kb'
-    there = (path) => path === '/code/other/notes/kb/index.md'
+    there = (path) => path === join(OTHER.path, 'notes/kb/index.md')
     await service.start('p', 'o/app#3')
     expect(asked).toEqual([
       join(await checkout(), 'notes/kb/index.md'),
-      '/code/other/notes/kb/index.md'
+      join(OTHER.path, 'notes/kb/index.md')
     ])
     expect(brief('worker-1')).toContain(
-      wikiParagraph([{ repo: 'o/other', path: '/code/other/notes/kb/index.md' }]) ?? ''
+      wikiParagraph([{ repo: 'o/other', path: join(OTHER.path, 'notes/kb/index.md') }]) ?? ''
     )
   })
 
   it('gives the reviewer the paragraph too, and an agent started again the wiki as it is then', async () => {
-    there = (path) => path.endsWith('/docs/wiki/index.md') && path.startsWith('/code/other')
+    there = (path) => path === OTHER_INDEX
     await inReview()
-    const other = wikiParagraph([{ repo: 'o/other', path: '/code/other/docs/wiki/index.md' }])
+    const other = wikiParagraph([{ repo: 'o/other', path: OTHER_INDEX }])
     expect(brief('reviewer-1')).toContain(other ?? '')
 
     // The issue's repo gets a wiki in the checkout; the worker is removed and started again.
@@ -2386,7 +2387,7 @@ describe("PairService: the wiki in a team's briefs (#214)", () => {
     expect(brief('worker-1')).toContain(
       wikiParagraph([
         { repo: 'o/app', path: join(slot, 'docs/wiki/index.md') },
-        { repo: 'o/other', path: '/code/other/docs/wiki/index.md' }
+        { repo: 'o/other', path: OTHER_INDEX }
       ]) ?? ''
     )
   })
@@ -2537,7 +2538,7 @@ describe('PairService: the after step (#217)', () => {
     const text = brief('librarian-1')
     expect(text).toContain(`- Pull request: #12, from \`${record?.branch}\``)
     expect(text).toContain(`- The wiki's folder: \`${join(checkout, 'docs', 'wiki')}\``)
-    expect(text).toContain(`grep -F '"type":"needs-you"' ${paths.eventLog('p', 'pair-1')}`)
+    expect(text).toContain(`grep -F '"type":"needs-you"' ${quote(paths.eventLog('p', 'pair-1'))}`)
     expect(text).toContain(
       `--agent librarian-1 --role librarian --token ${(await agents())[2]?.token} filing`
     )
@@ -3954,7 +3955,7 @@ describe('PairService: requests (#208)', () => {
     })
     const brief = readFileSync(paths.briefFile('p', 'pair-1', 'taskmaster-1'), 'utf8')
     expect(brief).toContain(
-      `node ${REQUEST} --log ${paths.eventLog('p', 'pair-1')} --agent taskmaster-1 --role taskmaster --token a1b2c3d4e5f6a7b8a1b2c3d4e5f6a7b8 skip-step --step before`
+      `node ${REQUEST} --log ${quote(paths.eventLog('p', 'pair-1'))} --agent taskmaster-1 --role taskmaster --token a1b2c3d4e5f6a7b8a1b2c3d4e5f6a7b8 skip-step --step before`
     )
   })
 
@@ -4468,7 +4469,7 @@ describe("PairService: each team's status file (#210)", () => {
     })
     roles = roles.map((role) => (role.name === 'worker' ? withStatus(role) : role))
     await service.start('p', 'o/app#3')
-    const line = `node ${STATUS} --file ${paths.teamStatusFile('p', 'pair-1')}`
+    const line = `node ${STATUS} --file ${quote(paths.teamStatusFile('p', 'pair-1'))}`
     expect(readFileSync(paths.briefFile('p', 'pair-1', 'worker-1'), 'utf8')).toContain(
       `Where the issue stands: ${line}`
     )
@@ -4543,10 +4544,10 @@ describe('PairService: a team led by the taskmaster (#211)', () => {
     })
     const brief = readFileSync(runner.started[0]?.briefFile ?? '', 'utf8')
     expect(brief).toContain('# You are the taskmaster')
-    const flags = `--log ${paths.eventLog('p', 'pair-1')} --agent taskmaster-1 --role taskmaster --token ${team?.agents[0]?.token}`
+    const flags = `--log ${quote(paths.eventLog('p', 'pair-1'))} --agent taskmaster-1 --role taskmaster --token ${team?.agents[0]?.token}`
     expect(brief).toContain(`node ${SCRIPT} ${flags} needs-you`)
     expect(brief).toContain(`node ${REQUEST} ${flags} skip-step --step before`)
-    expect(brief).toContain(`node ${STATUS} --file ${paths.teamStatusFile('p', 'pair-1')}`)
+    expect(brief).toContain(`node ${STATUS} --file ${quote(paths.teamStatusFile('p', 'pair-1'))}`)
     // Nothing starts the worker while the taskmaster decides.
     await service.reconcile('p')
     await service.reconcile('p')
@@ -4944,7 +4945,7 @@ describe("PairService: the taskmaster's choice of a model and effort (#432)", ()
   it("gives the taskmaster's brief the choose request only with the option on", async () => {
     await service.start('p', 'o/app#3')
     const on = readFileSync(paths.briefFile('p', 'pair-1', 'taskmaster-1'), 'utf8')
-    const flags = `--log ${paths.eventLog('p', 'pair-1')} --agent taskmaster-1 --role taskmaster --token ${(await agentOf('taskmaster-1'))?.token}`
+    const flags = `--log ${quote(paths.eventLog('p', 'pair-1'))} --agent taskmaster-1 --role taskmaster --token ${(await agentOf('taskmaster-1'))?.token}`
     expect(on).toContain(`node ${REQUEST} ${flags} choose --step <before|build|review|after>`)
 
     await service.stop('p', 'pair-1')
@@ -5294,7 +5295,7 @@ describe('PairService: the taskmaster picks the role that runs a step (#222)', (
     settings.rolesOn = { ...settings.rolesOn, designer: false }
     await service.start('p', 'o/app#3')
     const brief = briefOf('taskmaster-1')
-    const flags = `--log ${paths.eventLog('p', 'pair-1')} --agent taskmaster-1 --role taskmaster --token ${(await agentOf('taskmaster-1'))?.token}`
+    const flags = `--log ${quote(paths.eventLog('p', 'pair-1'))} --agent taskmaster-1 --role taskmaster --token ${(await agentOf('taskmaster-1'))?.token}`
     expect(brief).toContain(
       `\`node /code/hecaton/out/cli/request.cjs ${flags} pick --step <step> --name <role>\``
     )

@@ -401,6 +401,21 @@ export async function writeToTerminal(terminal: Locator, data: string): Promise<
     )
 }
 
+/** A device attributes query (DA1), as Claude Code sends when it starts. */
+export const DA1 = '\x1b[c'
+
+/**
+ * A line typed after the one answer to `DA1`, as the fake `claude attach`
+ * reads it. On macOS and Linux the window's xterm answers. On Windows the
+ * console answers it itself, in a way of its own, and the query never reaches
+ * the window (#582).
+ */
+export function afterDa1Answer(line: string): unknown {
+  return process.platform === 'win32'
+    ? expect.stringMatching(new RegExp(`^\\x1b\\[\\?[\\d;]+c${line}$`))
+    : `\x1b[?1;2c${line}`
+}
+
 /** A program for terminal tests that prints `<label>:size=` and `<label>:got=<line>`. */
 const FAKE_TTY = join(PROJECT_ROOT, 'test', 'fakes', 'fake-tty.cjs')
 
@@ -409,7 +424,9 @@ const FAKE_TTY = join(PROJECT_ROOT, 'test', 'fakes', 'fake-tty.cjs')
  * Command field and Open (#363).
  */
 export async function openFakeTerminal(page: Page, label: string): Promise<void> {
-  await page.getByLabel('Command').fill(`${process.execPath} ${FAKE_TTY} ${label}`)
+  // By its name on Windows, where Node's own path often has a space, which the field splits at.
+  const node = process.platform === 'win32' ? 'node' : process.execPath
+  await page.getByLabel('Command').fill(`${node} ${FAKE_TTY} ${label}`)
   await page.getByRole('button', { name: 'Open', exact: true }).click()
 }
 

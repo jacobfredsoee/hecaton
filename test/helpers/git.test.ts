@@ -8,7 +8,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createRepo, createRepoWithOrigin, git, tempFolder } from './git'
+import { createRepo, createRepoWithOrigin, git, gitFolder, tempFolder } from './git'
 
 let base: { path: string; cleanup(): void }
 /** The repository the run was started in, as the checkout a bisect runs in. */
@@ -44,7 +44,7 @@ describe('a test run started by git, with GIT_DIR set', () => {
       originHead: 'main'
     })
 
-    expect(git(path, 'rev-parse', '--absolute-git-dir')).toBe(join(path, '.git'))
+    expect(gitFolder(git(path, 'rev-parse', '--absolute-git-dir'))).toBe(join(path, '.git'))
     expect(git(path, 'config', '--get', 'core.bare')).toBe('false')
     expect(git(path, 'remote', 'get-url', 'origin')).toBe('https://example.com/o/repo.git')
     expect(git(path, 'symbolic-ref', 'refs/remotes/origin/HEAD')).toBe('refs/remotes/origin/main')
@@ -58,7 +58,9 @@ describe('a test run started by git, with GIT_DIR set', () => {
 
     expect(git(repo.origin, 'rev-parse', '--is-bare-repository')).toBe('true')
     expect(git(repo.origin, 'log', '--format=%s', 'main')).toBe('Change notes.txt\nFirst commit')
-    expect(git(repo.work, 'rev-parse', '--absolute-git-dir')).toBe(join(repo.work, '.git'))
+    expect(gitFolder(git(repo.work, 'rev-parse', '--absolute-git-dir'))).toBe(
+      join(repo.work, '.git')
+    )
     expect(existsSync(join(repo.work, 'README.md'))).toBe(true)
     expect(git(repo.work, 'remote', 'get-url', 'origin')).toBe(repo.origin)
     expect(outerState()).toEqual(was)

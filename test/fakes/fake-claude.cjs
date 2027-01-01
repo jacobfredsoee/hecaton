@@ -47,6 +47,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { runScript } = require('./fake-agents.cjs')
 const { readJson, writeAtomic } = require('./fake-state.cjs')
+const { readLines } = require('./fake-terminal.cjs')
 
 // What the fake `claude` does without a rule. Returns false when it has no
 // answer for these arguments.
@@ -70,9 +71,8 @@ function fakeTrustPrompt(dir, args) {
     1,
     `Do you trust the files in ${process.cwd()}? Type yes to trust it. Enter means No, exit.\n`
   )
-  const lines = require('node:readline').createInterface({ input: process.stdin })
   let trusted = false
-  lines.on('line', (line) => {
+  readLines((line) => {
     if (trusted) {
       fs.writeSync(1, `fake interactive claude heard: ${line}\n`)
       return
@@ -88,7 +88,6 @@ function fakeTrustPrompt(dir, args) {
     )
     fs.writeSync(1, 'Folder trusted. Welcome to fake interactive claude.\n')
   })
-  lines.on('close', () => process.exit(0))
   return true
 }
 
@@ -129,27 +128,24 @@ function fakeSessions(dir, args) {
         process.stdout.on('resize', printSize)
       }
     }
-    require('node:readline')
-      .createInterface({ input: process.stdin })
-      .on('line', (line) => {
-        fs.appendFileSync(
-          path.join(dir, 'claude-typed.jsonl'),
-          `${JSON.stringify({ id: session.id, name: session.name, line })}\n`
-        )
-        // Read the store again: it may have changed since this attach began.
-        const current = JSON.parse(fs.readFileSync(file, 'utf8'))
-        const now = current.sessions.find((candidate) => candidate.id === session.id)
-        if (now && now.status !== undefined) {
-          now.status = 'busy'
-          now.state = 'working'
-          delete now.waitingFor
-          writeAtomic(file, JSON.stringify(current, null, 2))
-        }
-        fs.writeSync(1, `${session.name} heard: ${line}\n`)
-        converse(dir, session, line)
-        runScript(dir, session.id, line)
-      })
-      .on('close', () => process.exit(0))
+    readLines((line) => {
+      fs.appendFileSync(
+        path.join(dir, 'claude-typed.jsonl'),
+        `${JSON.stringify({ id: session.id, name: session.name, line })}\n`
+      )
+      // Read the store again: it may have changed since this attach began.
+      const current = JSON.parse(fs.readFileSync(file, 'utf8'))
+      const now = current.sessions.find((candidate) => candidate.id === session.id)
+      if (now && now.status !== undefined) {
+        now.status = 'busy'
+        now.state = 'working'
+        delete now.waitingFor
+        writeAtomic(file, JSON.stringify(current, null, 2))
+      }
+      fs.writeSync(1, `${session.name} heard: ${line}\n`)
+      converse(dir, session, line)
+      runScript(dir, session.id, line)
+    })
     return true
   }
 

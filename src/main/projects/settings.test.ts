@@ -28,8 +28,9 @@ const DEFAULTS: ProjectSettings = {
 
 const privateFile = (): FileCheck => ({ exists: true, isFile: true, sharedRead: false })
 
+/** What is wrong, by the rules of macOS, where a full path starts with /. */
 function errors(change: Partial<ProjectSettings>, file: () => FileCheck = privateFile) {
-  const result = checkSettings({ ...DEFAULTS, ...change }, file)
+  const result = checkSettings({ ...DEFAULTS, ...change }, file, new Map(), new Map(), 'darwin')
   return result.ok ? {} : result.errors
 }
 
@@ -419,11 +420,12 @@ describe('checkTokenFile', () => {
     const shared = join(dir.path, 'shared')
     writeFileSync(shared, 'secret')
     chmodSync(shared, 0o644)
-    const settings = { ...DEFAULTS, reviewAccount: 'hansi-bot', reviewTokenFile: shared }
+    const settings = { ...DEFAULTS, reviewAccount: 'hansi-bot', reviewTokenFile: '/x/token' }
     const check = (platform: NodeJS.Platform) =>
       checkSettings(
         settings,
-        (path) => checkTokenFile(path, platform),
+        // The path typed is a full one on both; the file read is the temporary one.
+        () => checkTokenFile(shared, platform),
         new Map(),
         new Map(),
         platform
@@ -435,7 +437,7 @@ describe('checkTokenFile', () => {
         reviewTokenFile: 'Other users on this computer can read this file. Run chmod 600 on it.'
       }
     })
-    // The temporary folder's path starts with /, which Windows takes as a full path on the drive.
+    // The path starts with /, which Windows takes as a full path on the drive.
     expect(check('win32')).toEqual({ ok: true, settings, warnings: {} })
   })
 

@@ -3,7 +3,7 @@
 
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { parseEventLog } from '../src/main/events/log'
 import { buildCommands } from './helpers/cli'
@@ -34,6 +34,9 @@ afterAll(() => {
   folder?.cleanup()
 })
 
+/** A file outside the checkout and the temp folders, as the system writes it. */
+const OUTSIDE = resolve('/usr/hecaton-guard-test.txt')
+
 /** Runs the guard on a Write of `path`, as Claude Code would. */
 function guard(path: string, log: string, input?: string) {
   const call = { cwd: checkout, tool_name: 'Write', tool_input: { file_path: path, content: 'x' } }
@@ -57,13 +60,13 @@ describe('hecaton-guard, built', () => {
 
   it("refuses an edit outside the checkout with its reason, and writes the app's line under the agent", () => {
     const log = join(logs, 'outside.jsonl')
-    const run = guard('/usr/hecaton-guard-test.txt', log)
+    const run = guard(OUTSIDE, log)
     expect(run.status).toBe(0)
     expect(JSON.parse(run.stdout)).toEqual({
       hookSpecificOutput: {
         hookEventName: 'PreToolUse',
         permissionDecision: 'deny',
-        permissionDecisionReason: `Hecaton keeps this team's agents in their checkout. /usr/hecaton-guard-test.txt is outside ${checkout}. Edit only inside ${checkout}, or ask a question if the change belongs elsewhere.`
+        permissionDecisionReason: `Hecaton keeps this team's agents in their checkout. ${OUTSIDE} is outside ${checkout}. Edit only inside ${checkout}, or ask a question if the change belongs elsewhere.`
       }
     })
     const { events, badLines } = parseEventLog(readFileSync(log, 'utf8'), agents)
@@ -73,7 +76,7 @@ describe('hecaton-guard, built', () => {
         kind: 'app',
         line: {
           agent: 'worker-1',
-          path: '/usr/hecaton-guard-test.txt',
+          path: OUTSIDE,
           time: expect.any(String),
           by: 'app',
           type: 'edit-blocked'
@@ -96,7 +99,7 @@ describe('hecaton-guard, built', () => {
   )
 
   it('still refuses when the log cannot be written', () => {
-    const run = guard('/usr/hecaton-guard-test.txt', join(logs, 'missing', 'pair-1.jsonl'))
+    const run = guard(OUTSIDE, join(logs, 'missing', 'pair-1.jsonl'))
     expect(run.status).toBe(0)
     expect(JSON.parse(run.stdout).hookSpecificOutput.permissionDecision).toBe('deny')
     expect(run.stderr).toContain('hecaton-guard: could not write to')

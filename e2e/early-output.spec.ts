@@ -2,16 +2,20 @@ import { expect, test } from '@playwright/test'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, agentsPane, newChat, terminalText, typeLine } from './pair-setup'
+import {
+  addProject,
+  afterDa1Answer,
+  agentsPane,
+  DA1,
+  newChat,
+  terminalText,
+  typeLine
+} from './pair-setup'
 
 // The window's page loads this long after the window is made. The chat's
 // terminal is attached at start and prints well before that (#97).
 const LOAD_DELAY_MS = 8_000
 const SLOW = { timeout: 20_000 }
-/** A device attributes query (DA1), as Claude Code sends when it starts. */
-const DA1 = '\x1b[c'
-/** xterm's answer to it. */
-const DA1_ANSWER = '\x1b[?1;2c'
 
 test('a terminal attached at start shows what it printed before the window loaded', async () => {
   // Two launches, the second with its page held back on purpose.
@@ -70,7 +74,7 @@ test('a terminal attached at start shows what it printed before the window loade
     await typeLine(page, 'after the load')
     await expect
       .poll(() => scenario.typed().map(({ line }) => line))
-      .toEqual([`${DA1_ANSWER}after the load`])
+      .toEqual([afterDa1Answer('after the load')])
     await app.close()
   } finally {
     base.cleanup()

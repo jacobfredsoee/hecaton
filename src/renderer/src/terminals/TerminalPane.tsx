@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type JSX, type ReactNode }
 import { useAppInfo } from '../appInfo'
 import { StripFrame } from '../layout/StripFrame'
 import { useStripHeight } from '../layout/useStripHeight'
+import { programName } from './program-name'
 import { createTerminalInstance, disposeTerminalInstance, onTerminalExit } from './registry'
 import { TerminalView } from './TerminalView'
 
@@ -183,7 +184,7 @@ function DevTerminalOpener({
     // Create the terminal before anything else runs, so no output is missed.
     createTerminalInstance(result.value.id)
     setError(null)
-    onOpened(result.value.id, command.split('/').at(-1) ?? command)
+    onOpened(result.value.id, programName(command))
   }
 
   return (

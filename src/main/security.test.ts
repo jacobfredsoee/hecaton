@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { contentSecurityPolicy, isAppPage, isOpenableExternally } from './security'
 
@@ -49,7 +50,8 @@ describe('contentSecurityPolicy', () => {
 })
 
 describe('isAppPage', () => {
-  const indexFile = '/Applications/Hecaton App/out/renderer/index.html'
+  // A full path of the system, as the app gives: on Windows one with a drive.
+  const indexFile = resolve('/Applications/Hecaton App/out/renderer/index.html')
   const fileUrl = pathToFileURL(indexFile).href
 
   it('accepts the built index.html, with or without a hash or query', () => {

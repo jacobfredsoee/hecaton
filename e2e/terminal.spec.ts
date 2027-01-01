@@ -93,12 +93,15 @@ test('shows that a program ended and closes its tab', async () => {
   await expect(terminal(0).locator('.xterm-rows')).toContainText('B:size=')
 })
 
-/** What `claude attach` turns on: mouse reports, also for every move, as SGR (#327). */
-const MOUSE_REPORTS_ON = '\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h'
+/**
+ * What `claude attach` turns on: mouse reports, also for every move, as SGR
+ * (#327). The fake program prints `\e` as ESC and `\a` as BEL.
+ */
+const MOUSE_REPORTS_ON = '\\e[?1000h\\e[?1002h\\e[?1003h\\e[?1006h'
 
 /** A link as Claude Code prints it: the URL as its text, wrapped in OSC 8 with an id (#513). */
 function oscLink(url: string, id: string): string {
-  return `\x1b]8;id=${id};${url}\x07${url}\x1b]8;;\x07`
+  return `\\e]8;id=${id};${url}\\a${url}\\e]8;;\\a`
 }
 
 test('opens a link a program prints in the system browser, with mouse reports on', async () => {
