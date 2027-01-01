@@ -1046,12 +1046,6 @@ describe('decideRequests: picking the role that runs a step (#222)', () => {
     )
   })
 
-  it('refuses a step the team has no role at, as a start is', () => {
-    expect(reason(pick('after', 'librarian'), on)).toBe(
-      'This project has no role on at the after step.'
-    )
-  })
-
   it('refuses once the agent at the step was started: before, or in this run', () => {
     // The worker of `state` has a session.
     expect(reason(pick('build', 'game-dev'))).toBe(

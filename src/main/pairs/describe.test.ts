@@ -428,7 +428,11 @@ describe('describePair', () => {
       ],
       maxRounds: 1
     })
-    expect(d).toMatchObject({ phase: 'round limit', round: { current: 1, max: 1 } })
+    expect(d).toMatchObject({
+      phase: 'round limit',
+      label: 'round limit',
+      round: { current: 1, max: 1 }
+    })
   })
 
   describe('a planning round at the round limit (#207)', () => {
@@ -453,11 +457,6 @@ describe('describePair', () => {
       report('reviewer-1', 'verdict', { verdict: 'request-changes', sha: 'a' }),
       report('reviewer-1', 'waiting')
     ]
-
-    it('shows the round limit with the planner off, as before', () => {
-      const d = describePair({ now: NOW, agents: team(), events: atLimit(), maxRounds: 1 })
-      expect(d).toMatchObject({ phase: 'round limit', label: 'round limit' })
-    })
 
     it('is planning with the planner on, before its round has begun and while it runs', () => {
       const events = atLimit()

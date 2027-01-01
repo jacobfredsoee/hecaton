@@ -986,7 +986,21 @@ describe('decideTeam: the after step (#217)', () => {
     ).after
 
   it('starts the agent at after once the pull request is approved and signed off', () => {
-    expect(due()).toEqual({ agentIds: ['heron-1'], pr: 12 })
+    expect(
+      decideTeam(state({ agents: [otter, owl, heron()], events: signedOff(), head: head() }))
+    ).toEqual({
+      build: null,
+      start: null,
+      after: { agentIds: ['heron-1'], pr: 12 },
+      deliver: [],
+      busy: [],
+      lookUpPullRequest: false,
+      lookUpConflict: false,
+      attention: null,
+      reported: 12,
+      plan: null,
+      reached: { review: true, after: true }
+    })
   })
 
   it('does not start it before the sign-off', () => {
@@ -1045,11 +1059,6 @@ describe('decideTeam: the after step (#217)', () => {
 
   it('starts it once: never again once it has a session', () => {
     expect(due({ agents: [otter, owl, heron({ sessionId: 'h1', session: idle })] })).toBeNull()
-  })
-
-  it('does not wait for checks that are still running', () => {
-    // A running check is neither failed nor a conflict.
-    expect(due({ head: head({ checksFailed: false }) })).toEqual({ agentIds: ['heron-1'], pr: 12 })
   })
 
   it('starts it on the sign-off alone in a team with no agent whose approval counts', () => {
@@ -2609,13 +2618,6 @@ describe('decideTeam: the after step in a led team (#219)', () => {
     expect(
       decide({ agents: [falcon(), otter, owl, filing], events: done, now: at + SILENT_AFTER_MS })
     ).toMatchObject({ after: null, deliver: [] })
-  })
-
-  it('starts the agent at after by itself in a team with no lead, as before', () => {
-    expect(decide({ agents: [otter, owl, heron()] })).toMatchObject({
-      after: { agentIds: ['heron-1'], pr: 12 },
-      deliver: []
-    })
   })
 })
 

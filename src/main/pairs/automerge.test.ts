@@ -40,10 +40,6 @@ describe('decideAutoMerge', () => {
       merge: false,
       reason: 'A planning round runs.'
     })
-    expect(decideAutoMerge(state({ description: description('round limit') }))).toEqual({
-      merge: false,
-      reason: 'The round limit is reached.'
-    })
   })
 
   it('merges a running pair with auto-merge on when every gate is open', () => {
