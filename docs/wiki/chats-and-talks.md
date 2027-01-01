@@ -1,7 +1,7 @@
 ---
 title: Chats and talks
 summary: Chats, talks, explainers and agents from the agent bar once they stop, Done and when each stopped, one Claude Code could not start, talks about an issue, and explainers in short. The names they show are on chat-names, and explainers in full on explainers.
-updated: 2026-12-29
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -192,6 +192,13 @@ The decisions about the names of chats and the other sessions are on
 
 ## Known debt
 
+- 2027-01-01 (#603): `src/main/sessions/done.test.ts` checks a session that
+  stops, runs and stops again only as separate steps of `stopTimes`: "keeps
+  the time it first saw a running session listed as stopped" and "forgets
+  the time of one that runs again, or is no longer listed". No test runs the
+  whole sequence: the one named for it, which #594 removed, started from an
+  empty map, so it did not either ([[needless-tests]]). `stopTimes` is
+  pure, so the steps add up to the sequence.
 - 2026-12-29 (#576): "Claude Code: <reason>" is written twice, in
   `FailureLine` in `src/renderer/src/agents/AgentsPane.tsx` and in
   `src/renderer/src/terminals/TerminalPane.tsx`.

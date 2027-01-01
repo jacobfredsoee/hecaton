@@ -1,6 +1,6 @@
 ---
 title: Failing checks
-summary: How to tell a test that fails on `main`, on a Mac under load or on one that slept from a failure of your own change, when to wait for the load to fall, how to run it on `main` when your brief makes other folders read-only, how to bisect over a fix that is not merged yet, which changes can fail an end-to-end test, the git error a passing unit run prints, and the specs that failed under load.
+summary: How to tell a test that fails on `main`, on a Mac under load or on one that slept from a failure of your own change, when to wait for the load to fall, how to run it on `main` when your brief makes other folders read-only, how to bisect over a fix that is not merged yet, which changes can fail an end-to-end test, the errors that are not a part of any test and fail an end-to-end run, the git error a passing unit run prints, and the specs that failed under load.
 updated: 2027-01-01
 ---
 
@@ -115,6 +115,19 @@ Nothing yet.
   with its lid closed, and then it sleeps whatever an agent runs, so running
   the checks again does not help until it is on power or its lid is open.
   Before you chase a timeout in a spec you did not change, look at the log.
+- **"N errors were not a part of any test" fails `npm run e2e`**, also when
+  every test passed. Playwright prints it under the summary for the errors it
+  could not give to a test, and marks the run failed, so it exits 1 and the
+  checks did not pass. Such an error comes from the global teardown, such as
+  "The tests left temporary folders behind" ([[test-folders]]); from a
+  worker's teardown, where Playwright closes an app a test left open, and
+  `removeOwn` in `launchApp` (`e2e/launch.ts`) then removes what that launch
+  made on the app's `close` event; or from an uncaught exception or
+  unhandled rejection in a worker between tests (`unhandledError` in
+  Playwright's `lib/worker/workerProcessEntry.js`, version 1.66.0). Each is
+  printed in full above the summary, with its stack. Read them before you
+  run again, and say in the pull request what they were: a rerun without
+  them passes, and nothing else keeps them (Known debt).
 - **A passing `npm run test` prints
   `fatal: Not a valid object name <sha>^{commit}`.** It is git's own error
   output from `src/main/checkouts/trial-merge.test.ts`, "fetches the head
@@ -125,6 +138,12 @@ Nothing yet.
 
 ## Known debt
 
+- 2027-01-01 (#603): the first `npm run e2e` of #594's checks, on
+  `c6e17e6`, ended with "10 errors were not a part of any test", and a rerun
+  had none. #594 changed only unit test files, so it did not cause them. The
+  pull request does not say what they were, nor whether the 9 of the 152
+  end-to-end tests its "143 passed" leaves out were skipped. If they come
+  again, record their text here.
 - 2026-12-18 (#471): under load, a full `npm run e2e` run times out
   launching the app in specs the change does not touch, which pass when run
   again (How it works): `round-limit`, `scrollbar` and `settings` in #471's

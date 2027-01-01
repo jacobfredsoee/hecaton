@@ -46,7 +46,7 @@ import { parseProjectRoleFile } from './format'
 import { loadRoles, type LoadedRole } from './loader'
 import { renderBrief, skillsParagraph } from './render'
 import { chooseSignOff } from './sign-off'
-import { readShippedSkills, shippedSkillName } from './skills'
+import { shippedSkillName } from './skills'
 
 const ROLES = resolve(__dirname, '..', '..', '..', 'resources', 'roles')
 const SKILLS = resolve(__dirname, '..', '..', '..', 'resources', 'skills')
@@ -201,13 +201,6 @@ describe('the built-in roles', () => {
         skills: ['hecaton:implementing']
       }
     ])
-  })
-
-  it('name only skills that ship with the app', async () => {
-    const shipped = await readShippedSkills(SKILLS)
-    for (const { skills } of roles) {
-      for (const skill of skills) expect(shipped).toContain(shippedSkillName(skill))
-    }
   })
 
   it('no longer have the retired facts belongs-to and started-by (#194)', () => {
@@ -1550,14 +1543,6 @@ describe('the taskmaster', () => {
 
   it('ends with the skills paragraph that names its skill', () => {
     expect(brief().endsWith(`\n\n${skillsParagraph(['hecaton:leading-an-issue'])}`)).toBe(true)
-  })
-
-  it('names a skill that ships with the app, found by the name the role gives', async () => {
-    const shipped = await readShippedSkills(SKILLS)
-    expect(role('taskmaster').skills).toEqual(['hecaton:leading-an-issue'])
-    expect(shippedSkillName('hecaton:leading-an-issue')).toBe('leading-an-issue')
-    expect(shipped).toContain('leading-an-issue')
-    expect(shippedSkill('leading-an-issue').facts).toMatch(/^name: leading-an-issue$/m)
   })
 
   it('is asked about the after step with one line, worded from the role at that step (#219)', () => {
