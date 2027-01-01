@@ -1,7 +1,7 @@
 ---
 title: End-to-end tests
 summary: How the Playwright tests launch the real app with the fakes, three files at a time and with a window that is never shown, and remove what a launch made, the variables for tests, which spec covers what, and the screenshot script that is not a test.
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -64,6 +64,11 @@ act on the folders they are given, also in a run started by git
 ([[testing]], #508). It sets `colorScheme: null`,
 since Playwright would make every page light on its own: the app decides, as
 it does outside tests.
+
+On Windows `launchApp` also passes `--disable-frame-rate-limit`
+(`CHROMIUM_SWITCHES`), since a hidden window there draws about one frame a
+second, and the timeouts are longer ([[checks-on-windows]]). It returns once
+the page has loaded, when the window has its smallest size ([[window]]).
 
 **Three files at a time (#161).** Every launch has its own data folder and
 its own fakes' folder, and the app opens no port, so files can run side by

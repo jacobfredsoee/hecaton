@@ -1,7 +1,7 @@
 ---
 title: The hecaton command
 summary: The `hecaton` terminal command, with which `hecaton .` opens the app on the current folder's project as `code .` opens VS Code, how the macOS install script installs it, how the folder reaches the app whether it is open or not, and how `chooseOpen` picks the project, adds the folder or says it does not exist.
-updated: 2026-12-21
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -96,6 +96,8 @@ folder is the one after it.
 3. Any other folder is `add`, at git's top folder when it is in a
    repository (`git rev-parse --show-toplevel`, through `run` with an
    argument array, so the folder never reaches a shell).
+   Git prints it with `/` on Windows too, so `gitTop` writes it the
+   system's way with `resolve` before it is compared (#582).
    `ProjectStore.add` does the rest, as for +: discovery, the folders that
    cannot be used, and the selection.
 

@@ -1,7 +1,7 @@
 ---
 title: The terminal pane
 summary: The middle of the window: the selected agent's terminal, a stopped agent's Restart or a failed agent's reason, the strip under a team agent's terminal with its questions and timeline, Shift+Enter, and a click on a link in a terminal. The side panes' widths and the strip's height are on pane-sizes.
-updated: 2026-12-29
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -32,13 +32,14 @@ again on [[hidden-terminals]], and how a link in it opens on
   the terminals and the strip in `.terminal-body`, the height they share,
   with its `stopped` and `failed` props for a selected agent that has no
   terminal, which `App.tsx` sets, and
-  `DevTerminalOpener`, which opens a development terminal ([[glossary]]).
-  `TerminalView.tsx`: `TerminalView`, which fits a terminal to its pane.
-  `registry.ts`: `createTerminalInstance`, `disposeTerminalInstance` and
-  `holdTerminalFits`, `whenRendererRuns` and `syncScrollbar` for a
-  terminal shown again ([[hidden-terminals]]), and `openLink` for a click
-  on a link ([[terminal-links]]). `keys.ts`: `terminalKeyAction` and
-  `NEW_LINE`.
+  `DevTerminalOpener`, which opens a development terminal ([[glossary]]), its
+  tab named by `programName` in `program-name.ts`: the program without its
+  folder and its `.exe`. `TerminalView.tsx`: `TerminalView`, which fits a
+  terminal to its pane. `registry.ts`: `createTerminalInstance`,
+  `disposeTerminalInstance` and `holdTerminalFits`, `whenRendererRuns` and
+  `syncScrollbar` for a terminal shown again ([[hidden-terminals]]), and
+  `openLink` for a click on a link ([[terminal-links]]). `keys.ts`:
+  `terminalKeyAction` and `NEW_LINE`.
 - `src/renderer/src/agents/PairStrip.tsx`: `PairStrip`, with `StuckLine`,
   `OpenQuestion`, `QuestionList` and `MergeGates`.
 - `src/main/pairs/describe.ts`: `describePair`, the strip's phase, round,
@@ -157,7 +158,10 @@ zsh.
 
 ## Gotchas
 
-Nothing yet.
+- **On Windows a program runs in a console (ConPTY)**, which sits between it
+  and xterm: it takes some escape sequences for itself and answers some
+  queries before xterm sees them. What a test saw of it is on
+  [[checks-on-windows]].
 
 ## Known debt
 

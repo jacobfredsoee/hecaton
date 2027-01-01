@@ -1,6 +1,6 @@
 ---
 title: Test folders
-summary: How every temporary folder a test makes is removed, passed or failed: the run folder each test run gets as TMPDIR, the sweep of stale folders when a run starts, the check that fails a run that left one, how a test makes and removes its own, and the git repository variables the same setup drops.
+summary: How every temporary folder a test makes is removed, passed or failed: the run folder each test run gets as TMPDIR, and on Windows as TEMP and TMP too, the sweep of stale folders when a run starts, the check that fails a run that left one, how a test makes and removes its own, and the git repository variables the same setup drops.
 updated: 2027-01-01
 ---
 
@@ -16,7 +16,8 @@ and `npm run e2e`, share one global setup that:
 - removes every test folder ([[glossary]]) in the temp folder that last
   changed more than a day ago, which is what killed runs and the runs from
   before #333 left;
-- gives the run a temp folder of its own, the run folder, as `TMPDIR`;
+- gives the run a temp folder of its own, the run folder, as `TMPDIR`, and
+  on Windows as `TEMP` and `TMP` too;
 - at the end, removes the run folder, and fails the run when a test left a
   test folder in it.
 
@@ -30,14 +31,17 @@ of Electron data a launch, nor the unit tests' folders in
   - `globalSetup`, the default export: the dropped git repository
     variables, the sweep, the run folder and `TMPDIR`, and the teardown it
     returns.
+  - `TEMP_VARIABLES`: the variables that name the temp folder on this
+    system. `useTempFolder(folder)` points each at a folder, and returns
+    what puts them back.
   - `staleFolders`: the rule of the sweep, a pure function.
     `STALE_AFTER_MS` is the day, `TEST_FOLDER_PREFIX` is `hecaton-`.
   - `testFolders` lists the entries named as test folders, and
     `removeStaleFolders` removes the stale ones.
   - `leftBehind`: the leftovers counted by prefix, for the teardown's message.
 - `test/global-setup.test.ts`: the rule, the sweep with folders aged by
-  `utimesSync`, the run's own `TMPDIR` set and restored, the teardown
-  that fails and still removes the run folder, and the git repository
+  `utimesSync`, the run's own temp folder variables set and restored, the
+  teardown that fails and still removes the run folder, and the git repository
   variables dropped and not put back.
 - `vitest.config.mts` and `playwright.config.ts`: each names the setup as
   its `globalSetup`.
@@ -53,14 +57,15 @@ of Electron data a launch, nor the unit tests' folders in
 folder: those whose last change (`mtime`) is more than a day old. A newer one
 may be another run's, such as another team's on the same Mac, so it is left
 alone. No run lasts a day. Then it makes `hecaton-run-XXXXXX` in the temp
-folder and sets `TMPDIR` to it. Vitest and Playwright pass that change on to
-their workers, and Playwright to the app it launches, so `tmpdir()` in every
-test, fake and launched app of the run names the run folder. What the run
+folder and sets `TMPDIR` to it, and on Windows `TEMP` and `TMP`, which
+`tmpdir()` reads there instead (#582). Vitest and Playwright pass that change
+on to their workers, and Playwright to the app it launches, so `tmpdir()` in
+every test, fake and launched app of the run names the run folder. What the run
 makes is told apart from what other runs make by where it is, not by when.
 
-**A run ends.** The teardown sets `TMPDIR` back, lists the test folders left
-directly in the run folder, removes the whole run folder whatever it found,
-and then throws when it found any:
+**A run ends.** The teardown sets those variables back, lists the test folders
+left directly in the run folder, removes the whole run folder whatever it
+found, and then throws when it found any:
 
 `The tests left temporary folders behind: hecaton-h-* (110), ... Remove each one where the test or helper that made it ends, ...`
 
@@ -147,11 +152,6 @@ compare. That is how #333 found the two `AgentService` tests below.
   `e2e/scrollbar.spec.ts`, each run under `GIT_DIR`. After an upgrade of
   either, check both again with a throwaway test that leaks a
   `hecaton-leak-` folder: the run should fail and name `hecaton-leak-* (1)`.
-- **On Windows the run folder is likely not used** (#582). `globalSetup` sets
-  `TMPDIR`, but `os.tmpdir()` reads `TEMP` and `TMP` there, so the tests'
-  folders land in the temp folder itself, and the check does not see one left
-  behind. Three tests of `test/global-setup.test.ts` failed on a PC on
-  2027-01-01. Read from the code and the failures, not debugged.
 - **A folder outside the run folder escapes the check.** A test that makes a
   folder under a path of its own, not under `tmpdir()`, or with a prefix
   that does not start with `hecaton-`, is neither swept nor counted.

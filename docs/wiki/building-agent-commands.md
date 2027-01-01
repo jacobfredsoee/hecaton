@@ -60,7 +60,9 @@ them.
   `ELECTRON_RUN_AS_NODE=1 <app binary> <script>` when packaged. The report
   command's program is `reportProgram`, since `report.cjs` is
   `runtime.script` itself. Every other script, the status line command's too,
-  is found next to it with `siblingProgram(runtime, '<name>.cjs')`. A
+  is found next to it with `siblingProgram(runtime, '<name>.cjs')`, which
+  replaces only the file name, so the folder keeps the separators it has in
+  the report command (#582). A
   command's allow rule is `allowRule` of the same program,
   `Bash(<program> *)`, so it covers the command whatever flags follow. Which
   session gets which rule is on [[claude-code-permissions]].

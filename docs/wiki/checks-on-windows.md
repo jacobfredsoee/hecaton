@@ -1,6 +1,6 @@
 ---
 title: Checks on Windows
-summary: How the pre-PR checks run and pass on a Windows PC (#582), and what is different there, with text files kept LF, the fake `claude` and `gh` started as test programs named in `HECATON_E2E_PROGRAMS`, the tests that skip there and why, permission bits checked with `expectMode`, and how to write a test that runs there.
+summary: How the pre-PR checks run on a Windows PC and what is different there: text files kept LF, the fake `claude` and `gh` started as test programs named in `HECATON_E2E_PROGRAMS`, a hidden window that draws one frame a second, the console (ConPTY) between a program and its terminal, longer timeouts, and what makes a run there slow or fail.
 updated: 2027-01-01
 ---
 
@@ -18,8 +18,8 @@ from `CLAUDE.md` there, in Git Bash, the shell Claude Code uses on Windows.
   ([[finding-programs]]), so a fake on the `PATH` is never found there. A
   test names a test program ([[glossary]]) for each instead: Node with the
   fake's script.
-- **Tests about macOS or POSIX by nature** skip on Windows, each with its
-  reason, and a check of permission bits checks nothing there.
+- **Tests about macOS or POSIX by nature** skip on Windows. Which, and how
+  a new test runs there, is on [[tests-on-windows]].
 - **The hidden window, the console and slow program starts** each get what
   they need there (How it works).
 
@@ -34,13 +34,12 @@ from `CLAUDE.md` there, in Git Bash, the shell Claude Code uses on Windows.
 - `test/helpers/fakes.ts`: `fakeProgramsEnv()`, the two variables that name
   Node with each fake's script, which `createFakeScenario` adds to
   `scenario.env` on Windows only ([[test-helpers]]).
-- `test/helpers/modes.ts`: `expectMode(path, mode)`.
 - `test/fakes/fake-claude.cjs`: `runStatusLine`, which runs a status line
   command with `sh` on Windows and `/bin/sh` elsewhere.
 - `test/fakes/fake-terminal.cjs`: `readLines`, how the fakes read a terminal.
 - `test/global-setup.ts`: `useTempFolder`, which sets `TEMP` and `TMP` too.
-- `test/helpers/git.ts`: `gitFolder(printed)`, and `core.autocrlf=false` in
-  every test repo.
+- `test/helpers/git.ts`: `core.autocrlf=false` in every test repo
+  ([[test-repos]]).
 - `e2e/launch.ts`: `CHROMIUM_SWITCHES`. `e2e/pair-setup.ts`:
   `afterDa1Answer`.
 - `vitest.config.mts` and `playwright.config.ts`: the longer timeouts.
@@ -57,15 +56,14 @@ Before #582, on the pinned Node 26.15.1, `npm run test` had 79 failures of
 3346 tests and `npm run e2e` had 51 of 151. Most were tests that expected
 POSIX paths. These were bugs in the app, fixed in #582:
 
-- Quitting could hang when a terminal was still starting: the app waits for
-  its terminals to end on Windows (`quitWaitsForTerminals` in `pty.ts`, and
-  `will-quit` in `src/main/index.ts`).
-- The smallest window left the page too little room, since the title bar and
-  the menu come out of the window's height. The minimum is now the page's,
-  900 x 600 (`keepRoomForPage` in `src/main/window.ts`), and an open Done
-  list keeps 272 px, as rows are taller in Windows' font.
-- `openFolder` compared the folder git prints, with `/`, to one with `\`.
-- A terminal's tab was named by the program's whole path (`programName`).
+- Quitting could hang when a terminal was still starting
+  ([[restart-and-reload]]).
+- The smallest window left the page too little room ([[window]]), and an
+  open Done list too little for its rows ([[agents-pane]]).
+- `openFolder` compared the folder git prints, with `/`, to one with `\`
+  ([[hecaton-command]]).
+- A development terminal's tab was named by the program's whole path
+  (`programName`, [[terminal-pane]]).
 
 With them fixed, the whole line passes: of 3353 unit tests 3310 passed and 43
 skipped, and of 151 end-to-end tests 146 passed and 5 skipped. Each suite
@@ -133,62 +131,6 @@ and that changes what a test sees:
 160 ms. A unit test and a hook get 60 s there, an end-to-end test 60 s, and
 an `expect` in one 15 s: starting an agent took over 5 s on a busy PC.
 
-**Tests that skip on Windows.** Each skips with its reason next to it:
-`it.skipIf(process.platform === 'win32')` or `describe.skipIf` in Vitest,
-`test.skip(process.platform === 'win32', '<reason>')` in a spec.
-
-| Why | Tests |
-| --- | --- |
-| The login shell, which Windows has none of | In `src/main/platform/environment.test.ts`, the fake-shell tests, the macOS fallback folders and `commandEnvironment`. In `e2e/app.spec.ts`, "reads its command environment from the fake login shell, never your own" |
-| `caffeinate`, the Mac's way to keep awake | All of `e2e/keep-awake.spec.ts`. A PC's power save blocker is checked in `src/main/platform/keep-awake.test.ts` with `'win32'` ([[keep-awake]]) |
-| `/bin/sh` with a POSIX `PATH` | All of `test/request-cli.test.ts` and `test/team-status-cli.test.ts`. "scripts/install-command.sh" and "the hecaton command", a shell script for the Mac, in `test/install-command.test.ts`. "works as the command line a brief gives, through a shell" in `test/report-cli.test.ts`. The guard test in `e2e/keep-in-checkout.spec.ts` |
-| The POSIX lookup, with `#!/bin/sh` scripts and execute permission | Four tests in `src/main/platform/tools.test.ts`, whose `'win32'` tests cover Windows. "says exactly which tool is missing and that gh is not signed in" in `e2e/agents.spec.ts` |
-| Links, which need an administrator or developer mode on Windows | The symlink test in `src/main/projects/store.test.ts`. The link test in `test/guard-cli.test.ts`, whose link is made only off Windows |
-| `chmod` and real POSIX bits | The unwritable-log test in `src/cli/command.test.ts`. The macOS test in `src/main/platform/token-file.test.ts` |
-
-**Permission bits.** Windows has none: every file's mode there is `0o666`,
-and who can read a file is in its access lists ([[project-settings]]). A
-test checks a mode with `expectMode(path, mode)`, which checks nothing on
-Windows, so the rest of the test still runs there. Every such check in a
-Vitest test that runs on Windows goes through it. A spec cannot use it,
-since it calls Vitest's `expect`, so `e2e/answer.spec.ts` guards its one
-check inline.
-
-**A test that runs on Windows.** What a new test does so it passes on a PC
-too:
-
-- A path the host made, such as a temporary folder, `paths.*`, a team's
-  folder or the built `out/cli`, is joined with `join` and cut with
-  `basename`, never by adding or splitting on `/`. A tail to match is built
-  the same way, such as `join(sep, 'docs', 'wiki', 'index.md')`.
-- An expected Read rule is `folderReadRule(folder)`. On Windows the rule
-  writes the folder in POSIX form, `Read(//c/Users/.../**)` ([[full-paths]]),
-  where a template string would give `Read(/C:\Users\...\**)`.
-- A regex over a path matches a separator with `[\\/]`. The agent commands
-  put a Windows path, which has backslashes, in single quotes (`quote`), so
-  a regex that ends at a script takes `'?` after it, as the chat-name
-  regexes in `e2e/chat-name.spec.ts` do.
-- A folder git printed goes through `gitFolder`: git prints `/` there too.
-- A POSIX path used as data, such as `/code/hecaton/out/cli/report.cjs`,
-  tests the macOS form of a command line on every system: `siblingProgram`
-  changes only the file name ([[building-agent-commands]]). Code that asks
-  the host's path rules gets the platform or `posix` passed in, as the #300
-  cases of `src/cli/guard-decision.test.ts` do.
-- A rule in `src/cli` that reads a path takes the path rules ([[glossary]])
-  as its last parameter, `paths`, and a test passes `win32` or `posix` to it. Such
-  a test runs the same on every system, so it needs no skip, as in
-  "guardDecision on Windows (#563)" and "checkIdentity: a full --log on each
-  system (#563)" ([[full-paths]]).
-- A test that cannot run on Windows at all skips there with its reason. A
-  test with one POSIX line in it guards that line, as `expectMode` does,
-  instead of skipping.
-
-These searches find tests that are POSIX by nature: `mode & 0o777`,
-`/bin/sh`, `symlinkSync`, `chmodSync`, `split('/')`, a separator after a
-template value
-(`grep -rnE '\$\{[^}]+\}/' --include='*.test.ts' --include='*.spec.ts' src test e2e`),
-and `\/` in a regex.
-
 ## Decisions
 
 - 2026-12-28 (#463): the fakes run on Windows through a variable that names
@@ -208,16 +150,6 @@ and `\/` in a regex.
   Mac every test still finds the fakes on the `PATH`, and the macOS lookup
   stays covered. The tests marked (#463) set it on the Mac, and each was
   seen failing with the wiring taken out.
-- 2026-12-28 (#463): a check of permission bits that is one line in a test
-  about something else goes through `expectMode`, and the test runs on
-  Windows. Whole tests skip only where they cannot run there at all. Ruled
-  out: skipping every test with a mode check, 24 of them.
-- 2027-01-01 (#582): a test with POSIX paths as data runs on Windows and
-  passes there. Either the code under test does not ask the host, or the
-  test passes the platform in, or it makes its paths with `join` and
-  `resolve`. This replaces #463's decision to leave such tests as they were.
-  Ruled out: skipping them on Windows, which would leave most of the app
-  unchecked there.
 - 2027-01-01 (#582): the fakes read key by key on Windows only, so on the Mac
   they still read through the terminal's own line editing.
 - 2027-01-01 (#582): timeouts are longer on Windows only. Ruled out: changing
@@ -248,12 +180,6 @@ and `\/` in a regex.
   A spec that fails before it closes the app removes its folder while the
   app's programs still run in it, and Windows refuses. The real failure is the
   last step in the trace, not the one printed (#582).
-- **A script on the `PATH` is not found on Windows.** Node, through libuv,
-  tries a bare name with `.com` and `.exe` only ([[finding-programs]]), and
-  the fakes are Node scripts. So a new test that puts a script on the `PATH`
-  for the code under test to find, as the POSIX lookup tests in
-  `tools.test.ts` do, either skips on Windows or names its program in
-  `HECATON_E2E_PROGRAMS`.
 - **A new place in `platform` that starts `claude` or `gh`** calls
   `testProgram`, as `runWithEnvironment`, `spawnPty` and `toolVersion` do,
   or on Windows the tests reach no fake through it.
@@ -263,6 +189,8 @@ and `\/` in a regex.
 
 ## Known debt
 
+- 2027-01-01 (#587): on Windows the `git` tag in `vitest.config.mts` gives
+  60 s, the same as the default there, so the tag changes nothing.
 - 2026-12-28 (#568): `testProgram` reads `env['HECATON_E2E']` and
   `env['HECATON_E2E_PROGRAMS']` directly, where [[finding-programs]] says
   to read a variable with `environmentVariable` on Windows. Harmless: only
@@ -274,6 +202,3 @@ and `\/` in a regex.
   `e2e/agents.spec.ts` also runs on Windows. There `scenario.env` already
   names the programs, and its `PATH` of `/usr/bin` and `/bin` means nothing,
   so `git` is found only through Windows' own fallback folders. Harmless.
-- 2026-12-28 (#568): the chat-name regexes in `e2e/chat-name.spec.ts`,
-  `e2e/agent-name.spec.ts` and `e2e/explain.spec.ts` take `'?` after the
-  script on the Mac too, where no quote is written.

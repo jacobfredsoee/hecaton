@@ -1,7 +1,7 @@
 ---
 title: How the edit guard reads a path
 summary: How the edit guard resolves an edited path and its allowed folders part by part from their root, links and `..` included, on macOS, Linux and Windows, when a path is inside a folder, and the gaps it leaves.
-updated: 2026-12-28
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -90,10 +90,10 @@ system's own from `node:path` and a test sets to `win32` or `posix`
   new file in `c:\CODE\...` under the checkout `C:\code\...` can keep its
   other case, and is still inside only because `relative` ignores case
   there. A check that compares the strings itself would refuse it.
-- **The #300 cases of `guard-decision.test.ts` pass no `paths`,** so they
-  take the system's own. On a PC they would read their POSIX data the Windows
-  way, `/tmp/a/../b` as `\tmp\b` on the current drive
-  ([[checks-on-windows]]).
+- **A test of the guard passes its path rules,** `posix` or `win32`, as the
+  #300 cases of `guard-decision.test.ts` do. With none it takes the system's
+  own, and a PC reads POSIX data the Windows way, `/tmp/a/../b` as `\tmp\b`
+  on the current drive ([[tests-on-windows]]).
 
 ## Known debt
 

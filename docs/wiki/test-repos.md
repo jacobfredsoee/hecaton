@@ -1,7 +1,7 @@
 ---
 title: Test repositories
 summary: The temporary git repositories tests make in `test/helpers/git.ts`, with `git`, `createRepo` and `createRepoWithOrigin`, and how `useGitHubOrigin` gives one a GitHub origin that fetches from a local bare repository, so the app runs real git with no network.
-updated: 2026-12-28
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -21,6 +21,8 @@ it with no network and no login. The other helpers tests share are on
   - `git(cwd, ...args)`: runs git with no user or system config, a fixed
     author and committer, and without the git repository variables
     (`withoutGitRepo`, [[testing]]).
+  - `gitFolder(printed)`: a folder git printed, as the system writes it, since
+    git prints `/` on Windows too ([[tests-on-windows]]).
   - `tempFolder(prefix)`: a temporary folder and its `cleanup()`, the way
     any test makes one, with a `hecaton-` prefix ([[test-folders]]).
   - `GIT_REPO_VARIABLES` and `withoutGitRepo(env)`, an environment without
@@ -28,6 +30,9 @@ it with no network and no login. The other helpers tests share are on
     by git was started in ([[testing]]).
   - `createRepo(path, options)`: a repo at `path`, on `main`, with the
     `RepoOptions` `origin`, `originHead`, `remoteBranches` and `commit`.
+    It and the clone below set `core.autocrlf=false`: Git for Windows turns
+    it on for the whole system, and the app's own git calls would then give a
+    test CRLF (#582).
   - `createRepoWithOrigin(base)`: a bare repository `origin.git`, a `seed`
     repo whose first commit on `main` ignores `*.log` and is pushed there,
     and `work`, a clone of it. It returns `RepoWithOrigin`: `work`, `origin`
