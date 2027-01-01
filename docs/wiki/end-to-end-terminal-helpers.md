@@ -1,7 +1,7 @@
 ---
 title: End-to-end terminal helpers
 summary: How an end-to-end spec finds the shown terminal and reads it with `shownTerminal` and `terminalText`, types a line with `typeLine`, writes through the app with `writeToTerminal`, also to a hidden terminal, opens a development terminal on the fake tty with `openFakeTerminal`, reads a terminal's size from the fake tty or the fake `claude attach`, which prints at 80 x 24 before its terminal is fitted, makes the fake tty print escape sequences and reads its echo, clicks text in a terminal with `{ force: true }`, and types `window.hecaton` with `HecatonApi`.
-updated: 2026-12-27
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -28,9 +28,16 @@ is in one place (#363).
   - `openFakeTerminal(page, label)`: fills the development opener's Command
     field with the fake tty and clicks Open. `FAKE_TTY`, the program's
     path, is private to the file.
+  - `DA1`, the device attributes query Claude Code sends when it starts, and
+    `afterDa1Answer(line)`, what the fake `claude attach` reads for a line
+    typed after the one answer to it.
 - `test/fakes/fake-tty.cjs`: the fake tty. Run with a label, such as `A`, it
   prints `A:size=<cols>x<rows>` at start and on every resize, and
-  `A:got=<line>` for every line it reads.
+  `A:got=<line>` for every line it reads, with `\e` in the line printed as
+  ESC and `\a` as BEL.
+- `test/fakes/fake-terminal.cjs`: `readLines`, how both fakes read a
+  terminal: by line on the Mac, key by key on Windows
+  ([[checks-on-windows]]).
 - `test/fakes/fake-claude.cjs`: the fake `claude attach`, in a team agent's
   terminal, prints `<session name>:size=<cols>x<rows>` the same way once a
   spec calls `scenario.attachReportsSize()` (#522, [[test-helpers]]). It is
@@ -66,15 +73,21 @@ is in one place (#363).
   agent's terminal, under which the strip sits, `layout` reads `:size=` from
   the fake `claude attach` instead ([[pane-sizes]]).
 - **Making the fake tty print what a real program would.** It prints back
-  whatever line it reads, escape sequences too, so a spec writes them as one
-  line with `writeToTerminal`, as the link test of `terminal.spec.ts` writes
-  the switches that turn mouse reports on and two OSC 8 links
-  ([[terminal-links]]). The pty also echoes the line as it is typed, with
-  control characters drawn as `^[`, so the line shows twice: the printed one
-  is the row with `A:got=`, such as
+  whatever line it reads, with `\e` as ESC and `\a` as BEL, so a spec writes
+  escape sequences that way, as one line with `writeToTerminal`. Typed as
+  they are, Windows' console takes some of them for itself (#582). The link
+  test of `terminal.spec.ts` writes the switches that turn mouse reports on
+  and two OSC 8 links this way ([[terminal-links]]). The pty also echoes the
+  line as it is typed, with control characters drawn as `^[`, so the line shows
+  twice: the printed one is the row with `A:got=`, such as
   `view.locator('.xterm-rows > div', { hasText: 'A:got=' })`. The echo also
   shows what the program was sent, such as a mouse report for a click,
   `^[[<0;`.
+- **The answer to a query.** `early-output` and `reload` check that a query
+  is answered once. Each has the fake `claude attach` print `DA1`, types a
+  line, and expects `afterDa1Answer(line)`. On the Mac xterm answers; on
+  Windows the console does, in a way of its own, and the query never reaches
+  xterm (#582).
 - **Typing `window.hecaton` in a spec.** The e2e files are checked with
   `tsconfig.node.json`, whose `lib` is `ES2023` alone
   ([[measuring-the-window]]). It includes `src/preload/index.d.ts`, which

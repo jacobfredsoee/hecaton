@@ -128,7 +128,10 @@ describe('requestCommandLine and requestAllowRule (#208)', () => {
 describe('folderReadRule (#209)', () => {
   it('lets a session read the files in one folder, by its absolute path, spaces and all', () => {
     expect(
-      folderReadRule('/Users/me/Library/Application Support/Hecaton/teams/memini/pair-1/messages')
+      folderReadRule(
+        '/Users/me/Library/Application Support/Hecaton/teams/memini/pair-1/messages',
+        'darwin'
+      )
     ).toBe('Read(//Users/me/Library/Application Support/Hecaton/teams/memini/pair-1/messages/**)')
   })
 
@@ -214,6 +217,22 @@ describe('guardCommandLine (#300)', () => {
     expect(
       guardCommandLine(node, { log: '/data/p.jsonl', agent: 'planner-1', checkout: null })
     ).toBe('node /code/hecaton/out/cli/guard.cjs --log /data/p.jsonl --agent planner-1')
+  })
+})
+
+describe('the scripts next to the report script, on Windows (#582)', () => {
+  it('keeps the folder as the report command writes it, in quotes', () => {
+    const packaged = {
+      kind: 'electron',
+      executable: 'C:\\Programs\\hecaton\\Hecaton.exe',
+      script: 'C:\\Programs\\hecaton\\out\\cli\\report.cjs'
+    } as const
+    expect(requestAllowRule(packaged)).toBe(
+      "Bash(ELECTRON_RUN_AS_NODE=1 'C:\\Programs\\hecaton\\Hecaton.exe' 'C:\\Programs\\hecaton\\out\\cli\\request.cjs' *)"
+    )
+    expect(teamStatusCommandLine(packaged, 'C:\\data\\status.json')).toBe(
+      "ELECTRON_RUN_AS_NODE=1 'C:\\Programs\\hecaton\\Hecaton.exe' 'C:\\Programs\\hecaton\\out\\cli\\status.cjs' --file 'C:\\data\\status.json'"
+    )
   })
 })
 

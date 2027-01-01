@@ -4,9 +4,11 @@
 //   node test/fakes/fake-tty.cjs A
 //
 // It prints `A:size=<cols>x<rows>` at start and whenever its terminal is
-// resized, and `A:got=<line>` for every line it reads.
+// resized, and `A:got=<line>` for every line it reads. A line can have it print
+// control characters with `\e` for ESC and `\a` for BEL: typed as they are,
+// Windows' console takes some of them for itself (#582).
 
-const readline = require('node:readline')
+const { readLines } = require('./fake-terminal.cjs')
 
 const label = process.argv[2] ?? 'fake'
 const printSize = () =>
@@ -14,7 +16,6 @@ const printSize = () =>
 
 printSize()
 process.stdout.on('resize', printSize)
-readline
-  .createInterface({ input: process.stdin })
-  .on('line', (line) => console.log(`${label}:got=${line}`))
-  .on('close', () => process.exit(0))
+readLines((line) =>
+  console.log(`${label}:got=${line.replaceAll('\\e', '\x1b').replaceAll('\\a', '\x07')}`)
+)

@@ -6,7 +6,7 @@ import {
   readlinkSync,
   writeFileSync
 } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { agentLine, type AgentsView } from '../../shared/agents'
 import { agentEvent } from '../../../test/helpers/events'
 import { tempFolder } from '../../../test/helpers/git'
@@ -1295,7 +1295,7 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
   it("gives a project role from a repo below the base folder that repo's own skills, at its start and on a restart, and the worker none (#538)", async () => {
     // Web has a skills folder of its own; api has none.
     const { runner, folder, service, project } = barSetup(
-      async (path) => path === '/code/app/web/.claude/skills',
+      async (path) => path === join('/code/app/web/.claude/skills'),
       [gameDev()]
     )
     try {
@@ -1311,7 +1311,10 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
         repoSkillsDir: plugin
       })
       // Web's skills folder, from the project's repos, never from the role file.
-      expect(readlinkSync(join(plugin, 'skills'))).toBe('/code/app/web/.claude/skills')
+      expect(readlinkSync(join(plugin, 'skills'))).toBe(
+        // A junction on Windows, which holds the full path with its drive.
+        resolve('/code/app/web/.claude/skills')
+      )
       // The built-in worker has no repo of its own.
       await service.newRoleAgent('app', 'worker')
       expect(runner.started.at(-1)?.name).toBe('hecaton-app-worker-1')
@@ -1449,24 +1452,24 @@ describe('AgentService: a role started from the agent bar (#201)', () => {
       project.repos.push({ owner: 'o', name: 'api', path: '/code/app/api', folder: 'api' })
       await service.newRoleAgent('app', 'worker')
       expect(asked).toEqual([
-        '/code/app/web/docs/wiki/index.md',
-        '/code/app/api/docs/wiki/index.md'
+        join('/code/app/web/docs/wiki/index.md'),
+        join('/code/app/api/docs/wiki/index.md')
       ])
       expect(brief('hecaton-app-worker-1')).not.toContain('## Wiki')
 
-      there = new Set(['/code/app/api/docs/wiki/index.md'])
+      there = new Set([join('/code/app/api/docs/wiki/index.md')])
       await service.newRoleAgent('app', 'worker')
       expect(brief('hecaton-app-worker-2')).toContain(
-        `\n\n${wikiParagraph([{ repo: 'o/api', path: '/code/app/api/docs/wiki/index.md' }])}\n\n## Skills\n`
+        `\n\n${wikiParagraph([{ repo: 'o/api', path: join('/code/app/api/docs/wiki/index.md') }])}\n\n## Skills\n`
       )
 
       // The folder of the project's settings, and for a role of yours too.
       project.settings.wikiFolder = 'kb'
       project.settings.rolesOn.triage = true
-      there = new Set(['/code/app/web/kb/index.md'])
+      there = new Set([join('/code/app/web/kb/index.md')])
       await service.newRoleAgent('app', 'triage')
       expect(brief('hecaton-app-triage-1')).toBe(
-        `You sort issues for App in /code/app: o/web at /code/app/web; o/api at /code/app/api.\n\n${wikiParagraph([{ repo: 'o/web', path: '/code/app/web/kb/index.md' }])}\n`
+        `You sort issues for App in /code/app: o/web at /code/app/web; o/api at /code/app/api.\n\n${wikiParagraph([{ repo: 'o/web', path: join('/code/app/web/kb/index.md') }])}\n`
       )
       service.stop()
     } finally {

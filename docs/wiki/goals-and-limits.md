@@ -44,9 +44,8 @@ The limits of the first version, and how each keeps a later goal open:
   [[keep-awake]]). The app is packaged and installed there since #462
   ([[packaging-and-installing]]). The app on a real Windows PC is
   still to be checked, in the Windows hand check, #464. The pre-PR checks
-  have run on one, where the unit and end-to-end tests do not pass yet
-  (#582, [[checks-on-windows]]). WSL is a later goal. Code for one operating
-  system stays in `src/main/platform/`.
+  pass on one (#582, [[checks-on-windows]]). WSL is a later goal. Code for one
+  operating system stays in `src/main/platform/`.
 - **GitHub only**, reached through the `gh` command. Other forges are a later
   goal, so forge access stays behind the one `Forge` interface.
 - **One issue is one repo and one pull request** (decision 3). A worker that

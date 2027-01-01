@@ -91,7 +91,8 @@ describe.skipIf(process.platform === 'win32')('scripts/install-command.sh', () =
   })
 })
 
-describe('the hecaton command', () => {
+// The command it installs is a shell script too, which opens the macOS app.
+describe.skipIf(process.platform === 'win32')('the hecaton command', () => {
   beforeEach(() => {
     install()
   })

@@ -1,7 +1,7 @@
 ---
 title: Measuring the window in tests
 summary: Why an end-to-end test must not depend on the window's size, how a test measures the window with `boxOf` and `within` and no DOM types, and how it checks that something moves and stands still with reduce motion.
-updated: 2026-12-21
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -20,8 +20,8 @@ true on any screen.
   writing its own copy (#314, #493).
 - `e2e/colours.ts`: the window's colours as tests read them, with a local
   `StyleWindow` for `getComputedStyle`.
-- `src/main/window.ts`: `createMainWindow`, which asks for 1400 x 900, with a
-  minimum of 900 x 600.
+- `src/main/window.ts`: `createMainWindow`, which asks for 1400 x 900, and
+  `keepRoomForPage`, which keeps the page at 900 x 600 or more ([[window]]).
 - `tsconfig.node.json`: the types the e2e files are checked with.
 
 ## How it works
@@ -97,9 +97,15 @@ switch's knob.
   `scrollWidth` is larger than its `clientWidth`, as the scrolling test in
   `e2e/project-tabs.spec.ts` adds projects (#485). On the hidden
   window of a test, macOS keeps a size set this way, even one past the work
-  area, but never one below the window's minimum of 900 x 600: the second
-  test asks for 1200 x 560 and gets 1200 x 600. Checked with Electron 45.7.0
-  on 2026-12-15 (#296).
+  area, but never one below the window's minimum (checked with Electron 45.7.0
+  on 2026-12-15, #296). The minimum is a page of 900 x 600 plus the frame, so
+  it differs between systems (#582): read it with `getMinimumSize()`, as
+  `e2e/agent-bar.spec.ts` does. The second test asks for 1200 x 560 and gets
+  a page 600 px high. `launchApp` waits for the page to load, so the minimum
+  is set before a test's first resize.
+- **Text is taller in Windows' font**, so rows and content are too. A drag or
+  a height that only just fits on the Mac may not fit there: the strip test in
+  `e2e/layout.spec.ts` drags 80 px, not 100, for this (#582).
 
 ## Known debt
 

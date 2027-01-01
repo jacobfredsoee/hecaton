@@ -107,14 +107,19 @@ export async function readFolderFacts(folder: string): Promise<FolderFacts> {
   return { realPath, gitTop: await gitTop(realPath) }
 }
 
-/** The top folder of the git repository `folder` is in, or null when git finds none. */
+/**
+ * The top folder of the git repository `folder` is in, or null when git finds
+ * none. Git prints it with `/` on Windows too, so it is written the system's
+ * way, as every other folder is (#582).
+ */
 async function gitTop(folder: string): Promise<string | null> {
   try {
     const { stdout } = await run('git', ['rev-parse', '--show-toplevel'], {
       cwd: folder,
       timeoutMs: 15_000
     })
-    return stdout.trim() || null
+    const top = stdout.trim()
+    return top === '' ? null : resolve(top)
   } catch {
     return null
   }

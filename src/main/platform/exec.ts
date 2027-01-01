@@ -110,8 +110,8 @@ export function runWithEnvironment(
         stdio: ['ignore', 'pipe', 'pipe']
       })
     } catch (error) {
-      // Some failures, such as arguments that are too long (E2BIG), are thrown
-      // instead of emitted.
+      // Some failures, such as arguments that are too long (E2BIG, on
+      // Windows ENAMETOOLONG), are thrown instead of emitted.
       const reason = errorMessage(error)
       reject(CommandError.couldNotStart(command, args, reason))
       return

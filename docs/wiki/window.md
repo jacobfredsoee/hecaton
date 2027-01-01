@@ -77,8 +77,9 @@ colours on [[label-colours]].
   double click (#394), beside `useMainView`. It returns `{ busy, run(task) }`.
   `useKeepAwake`, `useAgentStarter` and `useIssueStart` in `IssueParts.tsx`
   (for Clarify) use it.
-- `src/main/window.ts`: `createMainWindow`, which asks for 1400 x 900, with a
-  minimum of 900 x 600 ([[security]] for its settings).
+- `src/main/window.ts`: `createMainWindow`, which asks for 1400 x 900
+  ([[security]] for its settings), and `keepRoomForPage`, which sets its
+  smallest size (below).
 - Tests: `e2e/app.spec.ts` (the panes under the strip, the version). The
   strip's tests are on [[project-tabs]].
 
@@ -113,6 +114,14 @@ Clarify on an issue ([[issue-list]], [[issue-view]]). Start on an issue,
 `start` in `useIssueStart`, is not guarded, so a double click on it still
 asks twice; whether it should be is left to Jacob.
 
+**The smallest window (#582).** Its page is never smaller than 900 x 600
+(`MIN_PAGE_WIDTH` and `MIN_PAGE_HEIGHT`), on every system. Electron's minimum
+size counts the window's frame, which is 28 px of title bar on the Mac and
+more on Windows, where the menu is under it. So `keepRoomForPage` measures the
+frame, the window's size less its content's, and adds it to the minimum. It
+does so once, at the page's `dom-ready`: right after the window is made, the
+menu's height is not counted yet.
+
 **The status bar (#142).** Along the bottom, the app's name and version,
 "Hecaton 1.2.12", so you can tell which build you are running. A build of
 anything but a commit on `main`, such as a branch or a run from source with
@@ -137,6 +146,12 @@ worked out is on [[stack-and-tooling]].
   the three actions are the check); and treating the other
   `useRef(false)` flags in the window (`decided`, `refocus`, the drag flags) as
   copies, as they do other jobs and are never reset when a request settles.
+- 2027-01-01 (#582): the smallest size, 900 x 600, counts for the page, not
+  for the window with its frame, on every system. On Windows the agents pane
+  did not fit in what a window 600 px high left the page. Ruled out: a page
+  572 px high, which is what the Mac had, since in Windows' font it left the
+  running agents about 16 px; and measuring the frame at `ready-to-show`,
+  which is right too but came after a test's first resize.
 
 ## Gotchas
 
@@ -150,11 +165,15 @@ worked out is on [[stack-and-tooling]].
   1922 px wide in a 1400 px window.
 - The panes start right under the agent bar, whose height follows its
   icons: a change to `--bar-icon-size` moves every pane ([[icons-and-emblems]]).
-- **The shortest window leaves the middle little height.** Measured for
-  #522: the agent bar is 169 px tall, so the terminal and the strip under it
-  share 583 px at 1400 by 900, but 283 px at 1400 by 600 and 266 px at 900
-  by 600, where the terminal's header wraps. Check a size an issue says
-  fits "at the window's smallest height" against these ([[pane-sizes]]).
+- **The shortest window leaves the middle little height.** Measured on
+  the Mac for #522: the agent bar is 169 px tall, so the terminal and the
+  strip under it share 583 px in a window of 1400 by 900. With the page at its
+  smallest height, 600 px, they share about 311 px at 1400 wide and 294 px at
+  900 wide, where the terminal's header wraps. Those two are #522's 283 and
+  266 px, measured with a page of 572 px, plus the 28 px #582 added. They are
+  not measured again, nor on Windows, where the font is taller. Check a size an
+  issue says fits "at the window's smallest height" against these
+  ([[pane-sizes]]).
 - The window's size differs from Mac to Mac, so a test must not depend on it
   ([[measuring-the-window]]).
 

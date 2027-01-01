@@ -2,7 +2,7 @@ import { UsageService } from '../usage/service'
 import { NeedsService } from '../notifications/service'
 import { ActivityService } from '../projects/activity'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FakeForge } from '../../../test/helpers/fake-forge'
 import { fakePtySpawner } from '../../../test/helpers/fake-pty'
@@ -468,7 +468,7 @@ describe('project requests', () => {
     const project = {
       id: 'app',
       name: 'app',
-      baseFolder: '/code/app',
+      baseFolder: resolve('/code/app'),
       ...discovery,
       barRoles: [],
       agentChoices: { general: { model: null, effort: null } }

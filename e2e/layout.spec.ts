@@ -242,12 +242,13 @@ test('the strip scrolls inside its height, and dragging its handle up resizes th
       const y = box.y + box.height / 2
       await page.mouse.move(x, y)
       await page.mouse.down()
-      await page.mouse.move(x, y - 100, { steps: 10 })
+      // To less than the strip's content, which is a little lower in Windows' font.
+      await page.mouse.move(x, y - 80, { steps: 10 })
       await page.mouse.up()
 
-      await expect.poll(() => height(frame)).toBe(340)
-      expect(await height(terminal)).toBe(terminalBefore - 100)
-      await expect(handle).toHaveAttribute('aria-valuenow', '340')
+      await expect.poll(() => height(frame)).toBe(320)
+      expect(await height(terminal)).toBe(terminalBefore - 80)
+      await expect(handle).toHaveAttribute('aria-valuenow', '320')
 
       // The program sees the shorter terminal, in one resize for the whole drag.
       const after = await settledSizes(
@@ -257,7 +258,7 @@ test('the strip scrolls inside its height, and dragging its handle up resizes th
       )
       expect(after).toHaveLength(before.length + 1)
       expect(after.at(-1)?.[0]).toBe(colsBefore)
-      await expect.poll(() => storedLayout(userDataDir).stripHeight).toBe(340)
+      await expect.poll(() => storedLayout(userDataDir).stripHeight).toBe(320)
     } finally {
       await app.close()
     }

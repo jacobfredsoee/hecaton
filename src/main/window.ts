@@ -33,14 +33,31 @@ export function bringForward(window: BrowserWindow): void {
   app.focus({ steal: true })
 }
 
+/** The least room the window's page gets, in px. */
+const MIN_PAGE_WIDTH = 900
+const MIN_PAGE_HEIGHT = 600
+
+/**
+ * Sets the window's smallest size so that its page keeps its least room. That
+ * size counts the window's frame, which is taller on Windows: a thicker title
+ * bar, with the menu under it. The agents pane did not fit in what a window
+ * 600 px tall left it there (#582). The menu takes its room only once the
+ * window is laid out, so call this once the page is there.
+ */
+function keepRoomForPage(window: BrowserWindow): void {
+  const [width = 0, height = 0] = window.getSize()
+  const [pageWidth = 0, pageHeight = 0] = window.getContentSize()
+  window.setMinimumSize(MIN_PAGE_WIDTH + width - pageWidth, MIN_PAGE_HEIGHT + height - pageHeight)
+}
+
 /** Creates the app's single window with the security settings of docs/wiki/security.md. */
 export function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({
     title: 'Hecaton',
     width: 1400,
     height: 900,
-    minWidth: 900,
-    minHeight: 600,
+    minWidth: MIN_PAGE_WIDTH,
+    minHeight: MIN_PAGE_HEIGHT,
     show: false,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -56,6 +73,7 @@ export function createMainWindow(): BrowserWindow {
     }
   })
 
+  window.webContents.once('dom-ready', () => keepRoomForPage(window))
   if (!launchedByTest()) window.once('ready-to-show', () => window.show())
 
   const page = appPage()

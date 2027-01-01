@@ -15,6 +15,26 @@ export const TEST_FOLDER_PREFIX = 'hecaton-'
 /** No run lasts a day, so a test folder older than that is no running test's. */
 export const STALE_AFTER_MS = 24 * 60 * 60 * 1000
 
+/**
+ * The variables `os.tmpdir()` and the programs a test starts read the temp
+ * folder from: TMPDIR on macOS and Linux, TEMP and TMP on Windows, which does
+ * not read TMPDIR (#582).
+ */
+export const TEMP_VARIABLES: readonly string[] =
+  process.platform === 'win32' ? ['TMPDIR', 'TEMP', 'TMP'] : ['TMPDIR']
+
+/** Points every temp folder variable at `folder`. Returns what puts them back. */
+export function useTempFolder(folder: string): () => void {
+  const before = TEMP_VARIABLES.map((name) => [name, process.env[name]] as const)
+  for (const name of TEMP_VARIABLES) process.env[name] = folder
+  return () => {
+    for (const [name, value] of before) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
+  }
+}
+
 export interface TempEntry {
   name: string
   folder: boolean
@@ -80,9 +100,10 @@ export function leftBehind(names: string[]): string {
 /**
  * Starts a run: removes the stale test folders in the temp folder, and makes
  * the run a temp folder of its own, which every test, fake and launched app
- * of the run gets as `TMPDIR`, so what the run makes is told apart from what
- * other runs on the same Mac make. Returns the teardown, which removes the
- * run's folder and throws when a test left a folder in it.
+ * of the run gets as `TMPDIR`, or `TEMP` on Windows, so what the run makes is
+ * told apart from what other runs on the same computer make. Returns the
+ * teardown, which removes the run's folder and throws when a test left a
+ * folder in it.
  *
  * A run started by `git bisect run`, `git rebase --exec` or a hook has
  * GIT_DIR, and every git call of the code under test, such as a worktree
@@ -92,13 +113,11 @@ export function leftBehind(names: string[]): string {
 export default function globalSetup(): () => void {
   for (const name of GIT_REPO_VARIABLES) delete process.env[name]
   const temp = tmpdir()
-  const before = process.env['TMPDIR']
   removeStaleFolders(temp, Date.now())
   const run = mkdtempSync(join(temp, `${TEST_FOLDER_PREFIX}run-`))
-  process.env['TMPDIR'] = run
+  const restore = useTempFolder(run)
   return () => {
-    if (before === undefined) delete process.env['TMPDIR']
-    else process.env['TMPDIR'] = before
+    restore()
     const left = testFolders(run)
       .filter((entry) => entry.folder)
       .map((entry) => entry.name)

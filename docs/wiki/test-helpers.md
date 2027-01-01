@@ -1,7 +1,7 @@
 ---
 title: Test helpers
 summary: The helpers tests share in test/helpers/, the one build of the agent commands, the one reader of a parse result and the one parsed role file, the builders that stay in their test file and when a copy becomes an issue, why a window test cannot import a helper, how a test reaches the fakes' files and calls only through FakeScenario, and how it keeps a fake's rules when it changes them.
-updated: 2026-12-29
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -46,7 +46,7 @@ on [[fake-gh-helpers]].
     `sessions` and `caffeinates`. Its `claudeDir` is the fake's
     `claude-home`, which a test gives the runner as its `claudeDir`.
   - `modes.ts`: `expectMode(path, mode)`, a file's permission bits, which
-    checks nothing on Windows ([[checks-on-windows]]).
+    checks nothing on Windows ([[tests-on-windows]]).
   - `fake-forge.ts`: `FakeForge`, an in-memory `Forge`.
   - `fake-runner.ts`: `FakeSessionRunner`, an in-memory `SessionRunner`,
     whose `start` throws `WorkspaceNotTrustedError` for a folder in its

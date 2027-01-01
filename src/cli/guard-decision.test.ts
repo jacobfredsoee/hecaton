@@ -53,7 +53,7 @@ const FOLDERS: GuardFolders = {
 }
 
 const decide = (path: string, folders: GuardFolders = FOLDERS, cwd = '/code/app') =>
-  guardDecision({ path, cwd }, folders, realPath)
+  guardDecision({ path, cwd }, folders, realPath, posix)
 
 const refused = (path: string, checkout = CHECKOUT) => ({
   allowed: false,
@@ -232,10 +232,12 @@ describe('guardDecision on Windows (#563)', () => {
 
 describe('resolvedPath (#300)', () => {
   it('resolves links and .. part by part from the root, and the rest as written once a part does not exist', () => {
-    expect(resolvedPath('/tmp/a/../b', '/', realPath)).toBe('/private/tmp/b')
-    expect(resolvedPath('/nowhere/x/../y', '/', realPath)).toBe('/nowhere/y')
-    expect(resolvedPath('/', '/', realPath)).toBe('/')
-    expect(resolvedPath('./src//main.ts', CHECKOUT, realPath)).toBe(`${CHECKOUT}/src/main.ts`)
+    expect(resolvedPath('/tmp/a/../b', '/', realPath, posix)).toBe('/private/tmp/b')
+    expect(resolvedPath('/nowhere/x/../y', '/', realPath, posix)).toBe('/nowhere/y')
+    expect(resolvedPath('/', '/', realPath, posix)).toBe('/')
+    expect(resolvedPath('./src//main.ts', CHECKOUT, realPath, posix)).toBe(
+      `${CHECKOUT}/src/main.ts`
+    )
   })
 
   it('reads a Windows path from its drive, with either separator (#563)', () => {

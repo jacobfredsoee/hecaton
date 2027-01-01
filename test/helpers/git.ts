@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 /**
  * The variables that tell git where the repository is. `git bisect run`,
@@ -47,6 +47,11 @@ export function git(cwd: string, ...args: string[]): string {
   }).trim()
 }
 
+/** A folder git printed, as the system writes it: git prints `/` on Windows too (#582). */
+export function gitFolder(printed: string): string {
+  return resolve(printed)
+}
+
 /** A temporary folder that is removed by `cleanup`. */
 export function tempFolder(prefix = 'hecaton-'): { path: string; cleanup(): void } {
   const path = realpathSync(mkdtempSync(join(tmpdir(), prefix)))
@@ -64,10 +69,18 @@ export interface RepoOptions {
   commit?: boolean
 }
 
+/**
+ * Checks files out as they were committed. Git for Windows turns
+ * `core.autocrlf` on for the whole system, and the app's own git calls read
+ * that, so without this they would give a test CRLF (#582).
+ */
+const AS_COMMITTED = ['core.autocrlf', 'false'] as const
+
 /** Creates a git repository at `path`. */
 export function createRepo(path: string, options: RepoOptions = {}): string {
   mkdirSync(path, { recursive: true })
   git(path, 'init', '--quiet', '--initial-branch=main')
+  git(path, 'config', ...AS_COMMITTED)
   if (options.commit || options.remoteBranches?.length) {
     git(path, 'commit', '--quiet', '--allow-empty', '-m', 'init')
   }
@@ -111,7 +124,7 @@ export function createRepoWithOrigin(base: string): RepoWithOrigin {
   git(seed, 'commit', '--quiet', '-m', 'First commit')
   git(seed, 'remote', 'add', 'origin', origin)
   git(seed, 'push', '--quiet', 'origin', 'main')
-  git(base, 'clone', '--quiet', origin, work)
+  git(base, 'clone', '--quiet', '--config', AS_COMMITTED.join('='), origin, work)
   return {
     work,
     origin,

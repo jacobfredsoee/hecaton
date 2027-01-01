@@ -357,7 +357,8 @@ test('scrolls the tabs sideways as VS Code does, with +, the usage bars and Sett
     await expect
       .poll(async () => {
         const thumb = await boxOf(scrollbar)
-        return Math.round(view.x + view.width - (thumb.x + thumb.width))
+        // Math.abs: a gap of half a pixel too wide rounds to -0, which is not 0 to `toBe`.
+        return Math.abs(Math.round(view.x + view.width - (thumb.x + thumb.width)))
       })
       .toBe(0)
     await page.mouse.move(view.x + view.width / 2, 300)

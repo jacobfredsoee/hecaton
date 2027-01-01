@@ -1,7 +1,7 @@
 ---
 title: The agents pane
 summary: The left pane of the window: each agent's row with its emblem, name, badge and second line, the order of a team's agents, a team's block, Queued, Done and its order, a selected agent's actions and Rename, and how the pane scrolls in its own areas. The mark on a project's tab for its open agents is on project-activity.
-updated: 2026-12-29
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -174,10 +174,10 @@ it, so the status bar and the terminal pane are never covered. What runs
 area past that. Closed, Done is one line under it. Opened, Done fills the
 room left and scrolls on its own, with its "Done (N)" line at the top of
 that area, so it closes again without scrolling back. An open Done keeps
-room for that line and about three rows (`min-height: 264px`), however much
-runs: a stopped chat's row, with its type line and **Restart**, is 74 px, and
-four would not fit beside what runs in the smallest window. Both scroll
-positions are kept while the list updates.
+room for that line and about three rows (`min-height: 272px`), however much
+runs: a stopped chat's row, with its type line and **Restart**, is 74 px, or
+about 81 px in Windows' font (#582), and four would not fit beside what runs in
+the smallest window. Both scroll positions are kept while the list updates.
 
 **Done keeps its place (#170).** Scrolled down, when one finishes and comes
 in on top, or what runs above grows or shrinks, the rows in view stay where

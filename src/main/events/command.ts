@@ -6,7 +6,6 @@
 // team's messages (#209), with no permission prompt. And the guard that keeps
 // a team's agents in their checkout (#300).
 
-import { dirname, join } from 'node:path'
 import { posixPath } from '../platform/full-paths'
 
 export type ReportRuntime =
@@ -57,9 +56,13 @@ function cliProgram(runtime: ReportRuntime, script: string): string {
     : `ELECTRON_RUN_AS_NODE=1 ${quote(runtime.executable)} ${quote(script)}`
 }
 
-/** What runs `script`, a script in the report script's folder, the same way. */
+/**
+ * What runs `script`, a script in the report script's folder, the same way.
+ * Only the file name is replaced, so the folder is written as in the report
+ * command, with the same separators (#582).
+ */
 function siblingProgram(runtime: ReportRuntime, script: string): string {
-  return cliProgram(runtime, join(dirname(runtime.script), script))
+  return cliProgram(runtime, runtime.script.replace(/[^\\/]+$/, script))
 }
 
 /** The tool rule that lets a session run `program`, with any arguments. */

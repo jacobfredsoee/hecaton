@@ -3,11 +3,12 @@
 // @module-tag git
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   createRepoWithOrigin,
   git,
+  gitFolder,
   tempFolder,
   type RepoWithOrigin
 } from '../../../test/helpers/git'
@@ -612,7 +613,9 @@ describe('SlotManager', () => {
         'deleted with rm -rf, still listed by git',
         (path) => {
           rmSync(path, { recursive: true, force: true })
-          expect(git(repo.path, 'worktree', 'list', '--porcelain')).toContain(`worktree ${path}\n`)
+          expect(git(repo.path, 'worktree', 'list', '--porcelain')).toContain(
+            `worktree ${path.replaceAll(sep, '/')}\n`
+          )
         }
       ],
       [
@@ -653,7 +656,7 @@ describe('SlotManager', () => {
         continued: false
       })
       // A worktree of its own, not a folder inside the repo's checkout.
-      expect(git(again.path, 'rev-parse', '--show-toplevel')).toBe(again.path)
+      expect(gitFolder(git(again.path, 'rev-parse', '--show-toplevel'))).toBe(again.path)
       expect(git(again.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('hecaton/2-second')
       expect(existsSync(join(again.path, 'NEW.md'))).toBe(true)
       expect(git(repo.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main')
@@ -802,7 +805,9 @@ describe('excludeFile', () => {
   })
 
   it('takes a full git dir as it is, and a relative one under the repo, on macOS', () => {
-    expect(excludeFile('/code/app', '/code/app/.git', 'darwin')).toBe('/code/app/.git/info/exclude')
-    expect(excludeFile('/code/app', '.git', 'darwin')).toBe('/code/app/.git/info/exclude')
+    expect(excludeFile('/code/app', '/code/app/.git', 'darwin')).toBe(
+      join('/code/app/.git/info/exclude')
+    )
+    expect(excludeFile('/code/app', '.git', 'darwin')).toBe(join('/code/app/.git/info/exclude'))
   })
 })

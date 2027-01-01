@@ -45,6 +45,7 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   attach, the trust prompt, the status line), `fake-agents.cjs` (the scripted
   agents, [[fake-agents]]), `fake-caffeinate.cjs`, and `fake-state.cjs` with
   `readJson` and `writeAtomic`, the helpers they share for state files.
+  `fake-terminal.cjs` has `readLines`, how the fakes read a terminal.
   `test/fakes/fake-tty.cjs`: a fake program for the terminal tests, which a
   spec opens with `openFakeTerminal` ([[end-to-end-terminal-helpers]]).
   `test/fakes/shell/fake-login-shell.sh`: a fake login shell.
@@ -72,9 +73,8 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   Node with their script, named in `HECATON_E2E_PROGRAMS`, since Windows
   finds no script on the `PATH`. Tests about macOS or POSIX, such as the
   login shell, `caffeinate`, `/bin/sh`, links and `chmod`, skip there with
-  their reason. The unit and end-to-end tests do not pass there yet (#582).
-  What fails, which tests skip, and how a new test runs there:
-  [[checks-on-windows]].
+  their reason. What is different there is on [[checks-on-windows]], and
+  which tests skip and how a new test runs there on [[tests-on-windows]].
 - **What the checks read.** A push that changes only files in `docs/`,
   `README.md` or `CLAUDE.md` needs no checks, because none of them reads those
   files. Prettier skips every Markdown file (`*.md` in `.prettierignore`),
@@ -143,9 +143,10 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   self-hosted server, its org or its port is named anywhere in it.
 - **A test file that runs many git commands**, such as
   `test/version.test.ts`, opts into the `git` tag with a
-  `// @module-tag git` line. Its tests get 30 seconds instead of 5, since the
-  unit run is about eight times slower when the Mac is busy with other
-  teams' end-to-end tests (#177).
+  `// @module-tag git` line. On the Mac its tests get 30 seconds instead of 5,
+  since the unit run is about eight times slower when the Mac is busy with
+  other teams' end-to-end tests (#177). On Windows every unit test gets 60
+  seconds, with the tag or without ([[checks-on-windows]]).
 - **The commit of a change to tests alone** has no one rule yet.
   [`CLAUDE.md`](../../CLAUDE.md#conventions) asks only for a scope that names
   the module. The merged ones have the type `test` (#61, #277, #316),

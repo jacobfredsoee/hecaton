@@ -2,13 +2,17 @@ import { expect, test, type Page } from '@playwright/test'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, agentsPane, newChat, terminalText, typeLine } from './pair-setup'
+import {
+  addProject,
+  afterDa1Answer,
+  agentsPane,
+  DA1,
+  newChat,
+  terminalText,
+  typeLine
+} from './pair-setup'
 
 const SLOW = { timeout: 20_000 }
-/** A device attributes query (DA1), as Claude Code sends when it starts. */
-const DA1 = '\x1b[c'
-/** xterm's answer to it. */
-const DA1_ANSWER = '\x1b[?1;2c'
 
 /** How often `text` is on the visible terminal's screen. */
 async function timesShown(page: Page, text: string): Promise<number> {
@@ -86,7 +90,7 @@ test("a reload's new xterm does not answer the queries the old one answered (#12
     // The fake `claude attach` reads whole lines, so the xterm's answer to
     // its query reaches it at the start of the next line typed.
     await typeLine(page, 'before the reload')
-    await expect.poll(typed).toEqual([`${DA1_ANSWER}before the reload`])
+    await expect.poll(typed).toEqual([afterDa1Answer('before the reload')])
     await expect(terminalText(page)).toContainText('heard: before the reload')
 
     await Promise.all([
@@ -101,7 +105,7 @@ test("a reload's new xterm does not answer the queries the old one answered (#12
 
     // The old xterm answered the query: the new one does not answer it again.
     await typeLine(page, 'after the reload')
-    await expect.poll(typed).toEqual([`${DA1_ANSWER}before the reload`, 'after the reload'])
+    await expect.poll(typed).toEqual([afterDa1Answer('before the reload'), 'after the reload'])
   } finally {
     await app.close()
     base.cleanup()

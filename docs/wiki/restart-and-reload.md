@@ -1,7 +1,7 @@
 ---
 title: Restart and reload
-summary: What the app keeps when it restarts, how a terminal still shows its output after a reload of the window, and which of the window's subscriptions get the events held while its page loads.
-updated: 2026-12-21
+summary: What the app keeps when it restarts, why quitting waits for the terminals on Windows, how a terminal still shows its output after a reload of the window, and which of the window's subscriptions get the events held while its page loads.
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -27,6 +27,10 @@ again still shows what it printed.
 - `src/main/sessions/terminals.ts`: `TerminalManager`, the open terminals.
   `replay(id)` gives a new xterm the latest output with its size;
   `pageLoading()` marks a reload.
+  `closeAll()` ends them all at a quit, and `busy` says whether one is open
+  or opening.
+- `src/main/index.ts`: the `will-quit` listener and `QUIT_WAIT_MS`.
+  `src/main/platform/pty.ts`: `quitWaitsForTerminals`.
 - `src/main/sessions/history.ts`: `OutputHistory`, the output kept per
   terminal, `KEEP_CHARS` and `LASTING_MODES`. Pure.
 - `src/main/sessions/agents.ts`: attaches a terminal to each session of the
@@ -41,6 +45,17 @@ again still shows what it printed.
   `e2e/early-output.spec.ts`, and the unit tests beside each file above.
 
 ## How it works
+
+**Quitting (#582).** At `will-quit` the app kills its attach terminals with
+`closeAll` and opens no more. On the Mac it then exits at once, since a kill is
+a signal. On Windows it holds the quit until every terminal's program has
+ended, one still opening included, at most 5 s (`QUIT_WAIT_MS`), and then calls
+`app.exit()`. There node-pty keeps a `kill` for later while the console is
+starting, and the process cannot end while a program in one runs, so an app
+that quit just after it opened a terminal never went away. With no terminal
+open there is no wait. Everything else that stops at `will-quit`, such as keep
+awake, stops at once, before the wait. An exit of a terminal during a quit is
+not passed on, since an answer to it could start a session.
 
 **Output before the window is ready.** A terminal attached at start can print
 before the window has loaded. The main process holds its events until the
@@ -86,7 +101,11 @@ output held while a reloaded page loads.
 
 ## Decisions
 
-Nothing yet.
+- 2027-01-01 (#582): on Windows the quit waits for the terminals, at most 5 s.
+  In a small app that quit while a terminal was starting, 2 of 6 quits hung
+  without the wait and 0 of 6 with it. The Mac quits as before. Left alone:
+  Electron's own slow shutdown on an overloaded PC, which happens with no
+  terminal too ([[checks-on-windows]]).
 
 ## Gotchas
 
@@ -96,4 +115,6 @@ Nothing yet.
 
 ## Known debt
 
-Nothing yet.
+- 2027-01-01 (#587): the wiring of the wait at quit, in `will-quit` in
+  `src/main/index.ts`, has no test of its own. `terminals.test.ts` covers the
+  waiting in `closeAll`.

@@ -1,7 +1,7 @@
 ---
 title: Pane sizes
 summary: The sizes you choose in the window with a handle, the side panes' widths and the height of the strip under a team agent's terminal, their limits, how a drag or a key moves them through `useResizeHandle`, and that the main process keeps them in `layout.json`.
-updated: 2026-12-22
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -122,11 +122,13 @@ each handle gives it its own move, key, show and save.
   than 320 px. The window's minimum width of 900 px keeps that from
   happening.
 - The strip's minimum wins over the terminal's too, and here the window's
-  minimum height does not keep that from happening: in a window 600 px high
-  the terminal and the strip share less than 300 px ([[window]]). There the
-  default never fits: the strip gives up height down to what leaves the
-  terminal 200 px, and at 900 by 600, where that is less than 80 px, the
-  strip's 80 px wins and the terminal gets 186 px.
+  minimum height does not keep that from happening: in the
+  shortest window the terminal and the strip share about 300 px on the Mac
+  ([[window]]). There the default never fits: the strip gives up height down
+  to what leaves the terminal 200 px. Where the two share less than 280 px,
+  the strip's 80 px wins and the terminal gets less than 200 px. Since #582
+  made the shortest window taller, the Mac stays just above that; Windows,
+  with its taller font, is not measured.
 - While a handle is held, no terminal refits, not even on a resize of the
   window.
 - To make a strip taller than its height in an end-to-end test, narrow it:

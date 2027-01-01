@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { wikiParagraph } from './render'
 import { checkWikiFolder, findWikiIndexes, wikiFolderOf, wikiIndexPaths } from './wiki'
@@ -36,16 +37,16 @@ describe('wikiFolderOf', () => {
 describe('wikiIndexPaths', () => {
   it("looks in each repo's own folder, in the project's order, when there is no issue", () => {
     expect(wikiIndexPaths({ repos: [WEB, API], wikiFolder: 'docs/wiki' })).toEqual([
-      { repo: 'o/web', path: '/code/app/web/docs/wiki/index.md' },
-      { repo: 'o/api', path: '/code/app/api/docs/wiki/index.md' }
+      { repo: 'o/web', path: join('/code/app/web/docs/wiki/index.md') },
+      { repo: 'o/api', path: join('/code/app/api/docs/wiki/index.md') }
     ])
   })
 
   it("looks in the team's checkout for the issue's repo, and in their own folders for the others", () => {
     const checkout = { repoPath: API.path, path: '/code/app/api/.claude/worktrees/hecaton-1' }
     expect(wikiIndexPaths({ repos: [WEB, API], wikiFolder: 'notes', checkout })).toEqual([
-      { repo: 'o/web', path: '/code/app/web/notes/index.md' },
-      { repo: 'o/api', path: '/code/app/api/.claude/worktrees/hecaton-1/notes/index.md' }
+      { repo: 'o/web', path: join('/code/app/web/notes/index.md') },
+      { repo: 'o/api', path: join('/code/app/api/.claude/worktrees/hecaton-1/notes/index.md') }
     ])
   })
 
@@ -56,12 +57,12 @@ describe('wikiIndexPaths', () => {
 
 describe('findWikiIndexes', () => {
   it('keeps the indexes that are there, in order', async () => {
-    const there = new Set(['/code/app/api/docs/wiki/index.md'])
+    const there = new Set([join('/code/app/api/docs/wiki/index.md')])
     const found = await findWikiIndexes(
       wikiIndexPaths({ repos: [WEB, API], wikiFolder: 'docs/wiki' }),
       async (path) => there.has(path)
     )
-    expect(found).toEqual([{ repo: 'o/api', path: '/code/app/api/docs/wiki/index.md' }])
+    expect(found).toEqual([{ repo: 'o/api', path: join('/code/app/api/docs/wiki/index.md') }])
   })
 })
 

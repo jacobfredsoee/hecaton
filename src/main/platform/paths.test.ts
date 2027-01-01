@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { appPaths, safeId, sourceRunDataFolder } from './paths'
 
@@ -5,22 +6,24 @@ describe('appPaths', () => {
   const paths = appPaths('/data')
 
   it('lays out the data folder as in docs/wiki/data-on-disk.md', () => {
-    expect(paths.projectsFile).toBe('/data/projects.json')
-    expect(paths.layoutFile).toBe('/data/layout.json')
-    expect(paths.keepAwakeFile).toBe('/data/keep-awake.json')
-    expect(paths.appearanceFile).toBe('/data/appearance.json')
-    expect(paths.rolesDir).toBe('/data/roles')
-    expect(paths.pairsFile('memini')).toBe('/data/pairs/memini.json')
-    expect(paths.eventLog('memini', 'pair-3')).toBe('/data/events/memini/pair-3.jsonl')
-    expect(paths.teamDir('memini', 'pair-3')).toBe('/data/teams/memini/pair-3')
-    expect(paths.messagesDir('memini', 'pair-3')).toBe('/data/teams/memini/pair-3/messages')
-    expect(paths.teamStatusFile('memini', 'pair-3')).toBe('/data/teams/memini/pair-3/status.json')
-    expect(paths.agentBriefFile('memini', 'hecaton-memini-chat-2')).toBe(
-      '/data/briefs/memini/hecaton-memini-chat-2.md'
+    expect(paths.projectsFile).toBe(join('/data/projects.json'))
+    expect(paths.layoutFile).toBe(join('/data/layout.json'))
+    expect(paths.keepAwakeFile).toBe(join('/data/keep-awake.json'))
+    expect(paths.appearanceFile).toBe(join('/data/appearance.json'))
+    expect(paths.rolesDir).toBe(join('/data/roles'))
+    expect(paths.pairsFile('memini')).toBe(join('/data/pairs/memini.json'))
+    expect(paths.eventLog('memini', 'pair-3')).toBe(join('/data/events/memini/pair-3.jsonl'))
+    expect(paths.teamDir('memini', 'pair-3')).toBe(join('/data/teams/memini/pair-3'))
+    expect(paths.messagesDir('memini', 'pair-3')).toBe(join('/data/teams/memini/pair-3/messages'))
+    expect(paths.teamStatusFile('memini', 'pair-3')).toBe(
+      join('/data/teams/memini/pair-3/status.json')
     )
-    expect(paths.chatNamesDir).toBe('/data/chat-names')
+    expect(paths.agentBriefFile('memini', 'hecaton-memini-chat-2')).toBe(
+      join('/data/briefs/memini/hecaton-memini-chat-2.md')
+    )
+    expect(paths.chatNamesDir).toBe(join('/data/chat-names'))
     expect(paths.chatNameFile('0123456789abcdef0123456789abcdef')).toBe(
-      '/data/chat-names/0123456789abcdef0123456789abcdef.json'
+      join('/data/chat-names/0123456789abcdef0123456789abcdef.json')
     )
   })
 
@@ -53,7 +56,7 @@ describe('sourceRunDataFolder', () => {
 
   it('gives a run from the source folder its own data folder', () => {
     expect(sourceRunDataFolder({ packaged: false, explicitFolder: false, appData })).toBe(
-      '/Users/me/Library/Application Support/Hecaton Dev'
+      join(appData, 'Hecaton Dev')
     )
   })
 

@@ -119,9 +119,6 @@ Nothing yet.
 
 ## Known debt
 
-- 2027-01-01 (#583): on a Windows PC, many unit and end-to-end tests fail,
-  the unit tests on `main` too. #582 is the issue, and [[checks-on-windows]]
-  says what is known.
 - 2026-12-18 (#471): under load, a full `npm run e2e` run times out
   launching the app in specs the change does not touch, which pass when run
   again (How it works): `round-limit`, `scrollbar` and `settings` in #471's

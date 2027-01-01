@@ -2050,14 +2050,14 @@ body,
 /*
  * Opened, it keeps room for its "Done (N)" line (27 px) and about three rows,
  * however much runs: a stopped chat with its type line (#174) and its Restart
- * is 74 px. Four would not fit beside what runs in the smallest window. The
- * window's own scroll anchoring is off: it keeps rows still within Done but
- * not when Done itself moves, so DoneArea keeps the rows in view still on
- * screen (#170).
+ * is 74 px, and about 81 px in Windows' font (#582). Four would not fit beside
+ * what runs in the smallest window. The window's own scroll anchoring is off:
+ * it keeps rows still within Done but not when Done itself moves, so DoneArea
+ * keeps the rows in view still on screen (#170).
  */
 .agents-done[open] {
   flex: 1 1 0;
-  min-height: 264px;
+  min-height: 272px;
   overflow-y: auto;
   overflow-anchor: none;
 }

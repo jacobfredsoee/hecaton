@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createRepo, tempFolder } from '../../../test/helpers/git'
 import {
@@ -92,16 +92,18 @@ describe('parseOpenRequest', () => {
 
 describe('requestedFolder', () => {
   it('reads a relative folder against the folder the command ran in', () => {
-    expect(requestedFolder({ folder: '.', cwd: '/Users/j/work' })).toBe('/Users/j/work')
+    expect(requestedFolder({ folder: '.', cwd: '/Users/j/work' })).toBe(resolve('/Users/j/work'))
     expect(requestedFolder({ folder: 'hecaton/src', cwd: '/Users/j/work' })).toBe(
-      '/Users/j/work/hecaton/src'
+      resolve('/Users/j/work/hecaton/src')
     )
-    expect(requestedFolder({ folder: '../memini', cwd: '/Users/j/work' })).toBe('/Users/j/memini')
+    expect(requestedFolder({ folder: '../memini', cwd: '/Users/j/work' })).toBe(
+      resolve('/Users/j/memini')
+    )
   })
 
   it('keeps an absolute folder, tidied', () => {
     expect(requestedFolder({ folder: '/Users/j/memini/./', cwd: '/elsewhere' })).toBe(
-      '/Users/j/memini'
+      resolve('/Users/j/memini')
     )
   })
 })
@@ -170,14 +172,14 @@ describe('chooseOpen', () => {
   it('adds nothing for a folder that does not exist, and says so', () => {
     expect(chooseOpen(at('/Users/j/nope'), MISSING, PROJECTS)).toEqual({
       kind: 'missing',
-      message: 'Cannot open /Users/j/nope: the folder does not exist.'
+      message: `Cannot open ${resolve('/Users/j/nope')}: the folder does not exist.`
     })
   })
 
   it('reads a relative folder against the folder the command ran in', () => {
     expect(chooseOpen({ folder: '../nope', cwd: '/Users/j/memini' }, MISSING, PROJECTS)).toEqual({
       kind: 'missing',
-      message: 'Cannot open /Users/j/nope: the folder does not exist.'
+      message: `Cannot open ${resolve('/Users/j/nope')}: the folder does not exist.`
     })
   })
 
