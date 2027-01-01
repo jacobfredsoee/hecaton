@@ -1,6 +1,6 @@
 ---
 title: Claude Code permissions
-summary: What was checked by hand about permission prompts: the report command in `auto` mode, `--allowed-tools` in `manual` mode, hand-offs typed by the app, chats naming themselves, a request on standard input, Read rules, and a PreToolUse hook that refuses an edit, as the edit guard does.
+summary: What was checked by hand about permission prompts: the report command in `auto` mode, `--allowed-tools` in `manual` mode, hand-offs typed by the app, chats naming themselves, a request on standard input, Read rules, a PreToolUse hook that refuses an edit, as the edit guard does, and that the rules match Windows paths.
 updated: 2027-01-01
 ---
 

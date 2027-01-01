@@ -1,6 +1,6 @@
 ---
 title: Claude Code status line
-summary: What was checked by hand about the status line command every session gets, the JSON Claude Code pipes to it, and the rate limits in it.
+summary: What was checked by hand about the status line command every session gets, the JSON Claude Code pipes to it, the shell it runs in on Windows, and the rate limits in it.
 updated: 2027-01-01
 ---
 
@@ -41,7 +41,6 @@ its issue. The check of #28 ran on a Max plan.
   `--settings '{"statusLine":{"type":"command","command":"<path>"}}'` works
   together with `--bg`, and runs for a background session that has no terminal
   attached. Claude Code pipes JSON to it. (2.1.332, 2026-12-11, #28)
-
 - On Windows, Claude Code runs the command in Git Bash: a probe's command
   printed `$0` as `/usr/bin/bash`, `$BASH_VERSION` as `5.3.15(2)-release` and
   `$MSYSTEM` as `UCRT64`. So the app's POSIX command line, with its

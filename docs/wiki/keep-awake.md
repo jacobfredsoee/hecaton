@@ -87,9 +87,9 @@ the id it gave. So does `quit()` on `will-quit`.
 - Only stopping it ends it while the app runs, so "Turned off: ..." does not
   happen on Windows.
 - Checked on a Windows 11 PC with Hecaton 1.2.5: with the toggle on,
-  `powercfg /requests` listed `Hecaton.exe` under
-  `EXECUTION`, and before that it listed nothing. Nobody waited for an idle PC
-  to stay awake (2027-01-01, #464). The unit tests check the rest.
+  `powercfg /requests` listed `Hecaton.exe` under `EXECUTION`, and before that
+  it listed nothing. Nobody waited for an idle PC to stay awake (2027-01-01,
+  #464). The unit tests check the rest.
 
 **The toggle (#114, #141, #154, #172).** A square emblem button the size of
 Generalist's, its top in line with it, with no Model or Effort under it: the

@@ -1,6 +1,6 @@
 ---
 title: Checkout slots
-summary: The working copies teams use, worktree or main checkout, how one is prepared on an issue's branch, released after a merge or freed after a stop, made again when its folder is gone, how a git failure in them becomes text, and the trial merge.
+summary: The working copies teams use, worktree or main checkout, how one is prepared on an issue's branch, released after a merge or freed after a stop, made again when its folder is gone, how a git failure in them becomes text, the trial merge, and when a repo needs `core.longpaths` on Windows.
 updated: 2027-01-01
 ---
 

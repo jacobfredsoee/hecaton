@@ -1,6 +1,6 @@
 ---
 title: Hand checks
-summary: How a check against the real Claude Code is set up and read in this repo: a trusted folder that no test run empties, the session markers taken out, attaching from an agent's shell on macOS and Windows, a probe with a long conversation, timings on a quiet PC, the probe's transcript and job state, and a probe started with the arguments the app itself builds.
+summary: How a check against the real Claude Code is set up and read in this repo: a trusted folder that no test run empties, the session markers taken out, attaching from an agent's shell on macOS and Windows, a probe with a long conversation, timings on a quiet PC, the probe's transcript and job state, a probe started with the arguments the app itself builds, a check of a permission rule, and the app from the source folder run hidden against the real programs.
 updated: 2027-01-01
 ---
 
@@ -25,6 +25,11 @@ A probe that should start as the app does imports these:
   out of a probe's environment ([[sessions]]).
 - `src/main/sessions/claude.ts`: `transcriptFile`, which a probe can import
   too, to find its transcript (#573).
+- `src/main/events/command.ts`: the agents' command lines and their allow
+  rules, such as `reportCommandLine` and `reportAllowRule`, and
+  `folderReadRule`.
+
+A check of the whole app starts it as `e2e/launch.ts` does, without its fakes.
 
 ## How it works
 
@@ -54,6 +59,22 @@ A probe that should start as the app does imports these:
   the functions above and prints or runs their arguments runs with
   `node_modules/.bin/jiti <script>.ts` (#538). `jiti` comes with ESLint and
   Vite, not as a dependency of the repo's own.
+- **A permission rule** is checked with two probes in `manual` mode, one with
+  the rule and one without: the first must run with no prompt and the second
+  must stop on one. In `auto` mode a missing rule might not show. Build the
+  rule and the command with the functions in `command.ts`, so the check is of
+  what the app really writes (#464, [[claude-code-permissions]]).
+- **The app itself, against the real `claude`, `gh` and `git`.** Build it, and
+  start it from the source folder with Playwright's `_electron.launch`, with
+  `HECATON_E2E=1`, so the window stays hidden, and a `--user-data-dir` of its
+  own. On Windows add `--disable-frame-rate-limit`, or the hidden window draws
+  one frame a second ([[checks-on-windows]]). Do not use `launchApp` of
+  `e2e/launch.ts`: it always puts the fakes first. Leave
+  `HECATON_E2E_PROGRAMS` unset, which names the fakes on Windows. To add a
+  project, replace `dialog.showOpenDialog` as `e2e/pair-setup.ts` does, and
+  pick a checkout Claude Code already trusts, such as the slot's own folder.
+  Every session it starts is real, so stop and remove each one afterwards
+  (#464).
 - **Reading what it did.** Which skills a probe was offered, which it
   called and what each tool answered are in its transcript,
   `~/.claude/projects/<folder>/<sessionId>.jsonl`. [[claude-code-sessions]]
