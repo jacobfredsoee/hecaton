@@ -130,7 +130,7 @@ and that changes what a test sees:
 `TMPDIR`, so the run's own folder ([[test-folders]]) is set in all three.
 
 **Time.** Programs start much slower: `git` in up to 100 ms, Node in up to
-160 ms. A unit test and a hook get 30 s there, an end-to-end test 60 s, and
+160 ms. A unit test and a hook get 60 s there, an end-to-end test 60 s, and
 an `expect` in one 15 s: starting an agent took over 5 s on a busy PC.
 
 **Tests that skip on Windows.** Each skips with its reason next to it:
@@ -236,6 +236,10 @@ and `\/` in a regex.
 - **Use the pinned Node**, the one in `.tool-versions` ([[node-versions]]).
   On a Node below the pin, `npm ci` only warns (`EBADENGINE`) and the checks
   still run, so look for that warning.
+- **Windows' own upkeep slows a run a lot.** While it installed an update and
+  made a restore point, tests that take 12 s took up to 50 s (#582). When tests
+  time out in files you did not change, look in Event Viewer's System log for
+  the time of the run, and run again.
 - **"EPERM, Permission denied" on a temporary folder hides another error.**
   A spec that fails before it closes the app removes its folder while the
   app's programs still run in it, and Windows refuses. The real failure is the

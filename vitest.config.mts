@@ -7,8 +7,9 @@ export default defineConfig({
     // Windows starts a program much slower than macOS: `git` takes up to 100 ms
     // and Node up to 160 ms, so a test that starts a few, and a hook that makes
     // repositories, goes over the defaults of 5 s and 10 s when the PC is busy
-    // (#582). 30 s holds there and still stops one that hangs.
-    ...(process.platform === 'win32' ? { testTimeout: 30_000, hookTimeout: 30_000 } : {}),
+    // (#582). A test of many git commands took 43 s while Windows installed an
+    // update, so each gets 60 s, which still stops one that hangs.
+    ...(process.platform === 'win32' ? { testTimeout: 60_000, hookTimeout: 60_000 } : {}),
     // Removes stale test folders, gives the run a temp folder of its own and
     // fails the run when a test leaves a folder behind (#333).
     globalSetup: ['test/global-setup.ts'],
@@ -28,7 +29,7 @@ export default defineConfig({
         // second, far below the 10 s for hooks, so hooks keep the default.
         name: 'git',
         description: 'Runs many git commands in one test (#177)',
-        timeout: 30_000
+        timeout: process.platform === 'win32' ? 60_000 : 30_000
       }
     ]
   }

@@ -3164,9 +3164,11 @@ describe('PairService: when the pull request cannot merge (#88)', () => {
   it('shows a pair as stuck once a gate has been closed for a few minutes with nobody acting', async () => {
     serviceOptions.stuckAfterMs = 60_000
     service = followed(new PairService(serviceOptions), eventCache)
-    // The app stamps its own events with the real time: this test's clock starts there.
+    // The app stamps its own events with the real time: this test's clock starts
+    // there, and catches up with the time the approval took (#582).
     clock = Date.now()
     await approved()
+    clock = Math.max(clock, Date.now())
     const url = 'https://github.com/o/app/actions/runs/42'
     forge.checks.set('o/app#12', {
       summary: 'passed',
