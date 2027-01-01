@@ -25,11 +25,72 @@ the issues.
 ## Requirements
 
 - macOS, or Windows
-- [Claude Code](https://claude.com/claude-code), signed in
-- The GitHub CLI `gh`, signed in
+- [Claude Code](https://claude.com/claude-code), signed in. Every agent is a
+  Claude Code background session.
+- The GitHub CLI `gh`, signed in, and set up as git's login for GitHub with
+  `gh auth setup-git`, so the agents can push their branches
 - git
+- Node 26, 26.15.1 or later, to build Hecaton (the version is in
+  `.tool-versions`)
+
+Each project in Hecaton is a local clone of a GitHub repo that your `gh`
+account can push to.
 
 ## Install
+
+### With Claude Code
+
+Claude Code can install Hecaton for you. Start `claude` in a terminal and ask:
+
+```text
+Install Hecaton for me: follow the steps for Claude in https://github.com/jacobfredsoee/hecaton#steps-for-claude
+```
+
+#### Steps for Claude
+
+Go through these in order. Check each step first, and skip what is already
+done. Signing in happens in a browser, so only the person can do it: ask them
+to run the sign-in command themselves (in Claude Code, typed after `!`, such
+as `! gh auth login`) and wait until they have.
+
+1. **The system.** Hecaton installs on macOS and on Windows only. On any
+   other system, stop and say so. On Windows, run the commands in
+   PowerShell.
+2. **git.** Check with `git --version`. If it is missing, install it: on a
+   Mac with `xcode-select --install` (the person confirms a dialog) or
+   `brew install git`, on Windows with `winget install --id Git.Git -e`.
+3. **gh.** Check with `gh --version`. If it is missing, install it: on a Mac
+   with `brew install gh` or the installer from https://cli.github.com, on
+   Windows with `winget install --id GitHub.cli -e`.
+4. **gh signed in.** `gh auth status` must show an account signed in to
+   github.com. If it does not, the person runs `gh auth login`. Then run
+   `gh auth setup-git`, so that `git push` uses the same sign-in.
+5. **Claude Code.** `claude --version` must work, and `claude auth status`
+   must show that it is signed in. If it is not, the person runs
+   `claude auth login`. On Windows, `where.exe claude` must list a
+   `claude.exe`. A `claude.cmd`, from an install with npm, is one Hecaton
+   cannot run: install Claude Code with its native installer,
+   `irm https://claude.ai/install.ps1 | iex`.
+6. **Node 26.** `node --version` must print 26.15.1 or a later 26. If it
+   does not, install Node 26 with the version manager the person already
+   uses, such as mise, asdf, nvm, fnm or Volta, or with the Node 26 installer
+   from https://nodejs.org. Node is needed only to build Hecaton.
+7. **The code.** Use a clone of this repo if the person has one. If not,
+   ask where to put it and run
+   `git clone https://github.com/jacobfredsoee/hecaton.git` there.
+8. **Build and install.** In the clone, on a Mac run `scripts/install-mac.sh`,
+   on Windows run
+   `powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1`.
+   Never with `sudo` or as administrator. The build takes a few minutes.
+9. **Check.** On a Mac, `/Applications/Hecaton.app` and
+   `~/.local/bin/hecaton` must exist; if `~/.local/bin` is not on the PATH,
+   tell the person, since the `hecaton` command needs it. On Windows,
+   `%LOCALAPPDATA%\Programs\hecaton\Hecaton.exe` must exist.
+10. **Hand over.** Open Hecaton (`open /Applications/Hecaton.app` on a Mac)
+    and tell the person to add a project: a local clone of a GitHub repo
+    they can push to. When a project is first selected, Hecaton checks
+    `claude`, `gh` and `git` itself and names anything missing at the top of
+    the agents pane. To update Hecaton later, run the same script again.
 
 ### On a Mac
 
