@@ -47,8 +47,9 @@ lines and what it prints are on [[request-command]].
   or failure at its request.
 - Tests: `src/main/pairs/requests.test.ts`, "requests (#208)" in
   `service.test.ts`, the #208 cases in `team.test.ts` and
-  `describe.test.ts`, and `e2e/answer.spec.ts`, whose worker is refused by
-  the first rule, and `e2e/taskmaster.spec.ts` ([[end-to-end-specs]]).
+  `describe.test.ts`, and `e2e/answer.spec.ts`, whose worker is refused
+  because only the role that leads the issue can make a request, and
+  `e2e/taskmaster.spec.ts` ([[end-to-end-specs]]).
 
 ## How it works
 
