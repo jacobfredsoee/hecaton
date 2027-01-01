@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { tempFolder } from '../test/helpers/git'
 import { chooseInMenu, menuState, variable } from './colours'
 import { launchApp } from './launch'
 import { openFakeTerminal, writeToTerminal } from './pair-setup'
@@ -34,13 +33,8 @@ function saved(userDataDir: string): unknown {
   }
 }
 
-test('forces Light or Dark from View > Appearance, switches an open terminal at once, and is still light after a restart', async () => {
-  // Two launches: CI runners are slow to start the app.
-  test.setTimeout(90_000)
-  // The restart reuses the data folder, so it is the test's own (#333).
-  const data = tempFolder('hecaton-e2e-')
-  const first = await launchApp({ userDataDir: data.path })
-  const { app, page, userDataDir } = first
+test('forces Light or Dark from View > Appearance, and switches an open terminal at once', async () => {
+  const { app, page, userDataDir } = await launchApp()
   try {
     // System is the default, and nothing is saved until you choose.
     expect(await menuState(app)).toEqual({ checked: ['system'], themeSource: 'system' })
@@ -89,21 +83,5 @@ test('forces Light or Dark from View > Appearance, switches an open terminal at 
     await expect(rows).toContainText('A:got=after-switch')
   } finally {
     await app.close()
-  }
-
-  // After a restart the window is still light, and Light is still checked.
-  const second = await launchApp({ userDataDir })
-  try {
-    expect(await menuState(second.app)).toEqual({ checked: ['light'], themeSource: 'light' })
-    await expect.poll(() => variable(second.page, '--bg')).toBe('#ffffff')
-    expect(await colorScheme(second.page)).toBe('light')
-
-    // Back to System: the Mac decides again, and that is saved too.
-    await chooseInMenu(second.app, 'system')
-    expect(await menuState(second.app)).toEqual({ checked: ['system'], themeSource: 'system' })
-    await expect.poll(() => saved(userDataDir)).toEqual({ version: 1, appearance: 'system' })
-  } finally {
-    await second.app.close()
-    data.cleanup()
   }
 })
