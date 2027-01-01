@@ -51,7 +51,7 @@ one change too. The other helpers of `e2e/` are on [[end-to-end-helpers]].
   ([[end-to-end-settings-helpers]]). A spec then switches on only the roles
   it tests. With `{ fullSuite: true }` it returns after the click, and the
   project keeps what a new project starts with, every built-in role on
-  ([[project-settings]]): `roles-settings` and the first test of
+  ([[settings-roles]]): `roles-settings` and the first test of
   `taskmaster` check that default, and `agents`, `agents-scroll`, `blocked`,
   `issues`, `issue-view`, `projects` and `settings` keep every role on for
   the folders they make themselves (#352).
@@ -86,11 +86,11 @@ one change too. The other helpers of `e2e/` are on [[end-to-end-helpers]].
 - 2026-12-16 (#326): when a new project got every built-in role on, the
   specs written for a worker and a reviewer kept that team through
   `addProject`, which switches the other three off, with `fullSuite` for a
-  spec that wants the default ([[project-settings]], Gotchas). Its steps
+  spec that wants the default ([[settings-roles]], Gotchas). Its steps
   were first written inline in `addProject`, and became
   `switchRolesOff` next to `switchRolesOn` once #323 came in from `main`.
   Ruled out: changing each spec by itself; and a test variable that sets a
-  new project's role switches, as on [[project-settings]].
+  new project's role switches, as on [[settings-roles]].
 - 2027-01-01 (#608): one helper, `answerFilePicker(app, filePaths | null)`
   in `e2e/pair-setup.ts` next to `addProject`, its main caller, answers the
   system file picker for every spec: #600 added a third copy of the same

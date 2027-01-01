@@ -52,7 +52,7 @@ the [[end-to-end-helpers]]. What the dialog holds is on [[project-settings]].
   and before Start, with each role's title as the dialog shows it, all in
   one visit: `switchRolesOn(page, 'Taskmaster', 'Librarian')`. It opens
   the settings, checks each role's switch in the dialog's Roles group
-  ([[project-settings]]) and calls `saveSettings`. Two specs keep their
+  ([[settings-roles]]) and calls `saveSettings`. Two specs keep their
   own, as each does more: `settings` in `e2e/round-limit.spec.ts` also sets
   the round limit, and `switchRole` in `e2e/agent-bar.spec.ts` also
   switches a role off. A test that asserts on the switch before it saves
@@ -97,6 +97,12 @@ the [[end-to-end-helpers]]. What the dialog holds is on [[project-settings]].
 
 ## Gotchas
 
+- The Roles group is found with
+  `getByRole('group', { name: 'Roles', exact: true })`. Playwright matches a
+  name as a part of it unless `exact` is set, and the **Custom roles** group
+  inside it (#610) has "Roles" in its name too, so without `exact` the
+  lookup finds two groups and fails in strict mode. Every spec and helper
+  that looks it up has `exact: true` since #610.
 - `switchRolesOn` and `switchRolesOff` find a role by its title with
   `exact: true`, which is a whole, case-sensitive match: `'Librarian'`, not
   `'librarian'`, the role's name. A role of yours is named by the title in

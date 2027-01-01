@@ -1,7 +1,7 @@
 ---
 title: Models and effort
 summary: Where an agent's model and effort come from, the Model and Effort fields, and the model line that says what each agent really runs on. A restart on another model or effort is on its own page.
-updated: 2026-12-29
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -16,7 +16,7 @@ an agent restarts it once it is idle ([[restart-on-model]]).
 
 What was checked by hand about `--model`, `/model`, `--effort` and
 `CLAUDE_EFFORT` is on [[claude-code-models-and-effort]]. The project's
-settings for each role are on [[project-settings]].
+settings for each role are on [[settings-roles]].
 
 ## Where the code is
 
@@ -173,7 +173,7 @@ the effort asked for, or none for your default. `modelLine` decides.
   `roleSetting`. A role named `constructor`, the one property of
   `Object.prototype` that `ROLE_NAME` lets through (lower-case words with
   dashes), reads the prototype's function off a plain object
-  ([[project-settings]]).
+  ([[settings-roles]]).
 - Empty does not mean the same everywhere. Under a role's icon in the agent
   bar, and in the settings, it falls through to the project's setting and
   the role file (`ROLE_CHOICE_EMPTY` says so), though the agent bar's

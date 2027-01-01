@@ -169,7 +169,7 @@ shown: see [[screenshots]].
   the worker and the reviewer on and switches the other built-in roles off
   ([[end-to-end-setup]]). A change to a role's default, or to what
   `addProject` switches, reaches every spec that adds a project
-  ([[project-settings]]).
+  ([[settings-roles]]).
 - The fake `claude`'s `attach` prints plain lines on the normal screen. It
   never switches to the alternate screen, as the real `claude attach` does
   ([[claude-code-terminal]]). So a session's terminal in a test has a

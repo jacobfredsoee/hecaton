@@ -10,7 +10,7 @@ The app runs a team on an issue, not a fixed pair: the reconciler works on
 the team's assignment (decision 23, see [[decisions]]) and on the facts of
 its roles, never on a role's name ([[reconciler]]). Which roles take part
 comes from the loaded roles and the project's role switches (#198,
-[[project-settings]]). A new project has every built-in role on (#326), so
+[[settings-roles]]). A new project has every built-in role on (#326), so
 its team is the taskmaster, which leads it, the worker, the reviewer and
 the librarian. The planner joins only when the taskmaster has the issue
 planned first or sends it back to planning ([[led-teams]]), or at the round

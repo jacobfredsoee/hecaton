@@ -141,7 +141,7 @@ other's files.
 
 So a change that must run once against an older file is a flag with a
 default, not a new `version`. There are two, both in `projects.json` and
-both run by `ProjectStore.load` ([[project-settings]]). Missing, each reads
+both run by `ProjectStore.load` ([[settings-roles]], [[project-settings]]). Missing, each reads
 as `false`; with no file, the store starts with each `true`, as there is no
 older project.
 

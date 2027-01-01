@@ -109,13 +109,13 @@ built-in role is on in a new project (#326), a project role is on once it
 is in a repo of the project (#533), and your own roles are off until you
 switch them on, in each project by itself. The settings, an issue's team
 and the agent bar read that one rule. The rows, the projects added before
-#326 and the invalid files listed under the rows are on
-[[project-settings]].
+#326 and the invalid files listed with them are on [[settings-roles]].
 
 **Started from the agent bar** (#201, decision 42). `barRoles` gives the
 bar's roles after Generalist: every role on, built-in, yours or the
-project's, in the order of the settings' Roles part, each with its emblem
-(#200). The project store sends them with the project, so the bar follows a
+project's, in the order of the settings' Roles part, the built-in roles
+first and the custom roles behind a line (#610, [[agent-bar]]), each with
+its emblem (#200). The project store sends them with the project, so the bar follows a
 switch or a role file within a few seconds. One click starts an agent of the
 role with no issue (`newRoleAgent`): a session in the project's base folder
 that waits for you, like a chat, with no checkout of its own, no report

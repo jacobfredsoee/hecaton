@@ -110,13 +110,14 @@ the reason is gone. `packRolesFrom` checks each pack in its order:
   taken by a pack loaded before it.
 
 **Its row** says "From" and its path with the home folder as `~`, such as
-"From ~/workspace/fredsoe/gamedev-notes/roles/game-tester.md", and is
-placed as a project role's is, among the project roles at its step by
-title ([[project-settings]]). `rowKey` keys it by its path.
+"From ~/workspace/fredsoe/gamedev-notes/roles/game-tester.md". It is a
+custom role, under **Custom roles**, placed among them by step, then title;
+a pack that cannot run comes after every other row ([[settings-roles]]).
+`rowKey` keys it by its path.
 
 **Saved by name.** A pack's switch, model, effort and more skills are saved
 by its role's name in `rolesOn`, `roleModels`, `roleEfforts` and
-`roleSkills`, like any role's ([[project-settings]]). A loaded pack is on,
+`roleSkills`, like any role's ([[settings-roles]]). A loaded pack is on,
 as a project role is. A switch saved before a **Remove** is kept, as for a
 project role whose file is gone.
 
