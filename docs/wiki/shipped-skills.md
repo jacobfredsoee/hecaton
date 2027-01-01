@@ -76,7 +76,7 @@ whoever builds the issue it writes.
     a table of the four steps and their roles. Find the step whose job the
     role does; one that fits none is said to fit none, and no new kind of
     role is invented.
-  - A role, or more skills for the built-in role ([[project-settings]]):
+  - A role, or more skills for the built-in role ([[settings-roles]]):
     recommend one and say why, a role when only some issues need it, more
     skills when every issue does. With more skills the issue adds the skill
     alone.

@@ -1,6 +1,6 @@
 ---
 title: Project settings
-summary: Every setting of a project with its default, the Review token file's check on each system, the settings dialog's Roles part with every built-in role and project role on in a new project and the role files it loads as role packs with Load role…, the one-time save of older projects' switches and the taskmaster's choice of models and effort, its Merge gates part, keeping agents in their checkout, auto queue and the labels it leaves alone, the one-time rename of `needs:jacob` to `needs:human` in saved labels, and the wiki folder.
+summary: Every setting of a project with its default, the Review token file's check on each system, its Merge gates part, keeping agents in their checkout, auto queue and the labels it leaves alone, the one-time rename of `needs:jacob` to `needs:human` in saved labels, the wiki folder and the dialog's error lines; its Roles part is on its own page.
 updated: 2027-01-01
 ---
 
@@ -9,7 +9,9 @@ updated: 2027-01-01
 Each project has its own settings, kept in `projects.json` ([[data-on-disk]])
 and changed in the settings dialog. They apply to teams started afterwards,
 except the gate switches, which apply to running teams too, from the
-reconciler's next run ([[merge-gates]]).
+reconciler's next run ([[merge-gates]]). The dialog's Roles part, a row per
+role with its switch, model, effort and more skills, the built-in roles
+first and then the Custom roles section, is on [[settings-roles]].
 
 | Setting | In the dialog | Default |
 | --- | --- | --- |
@@ -30,7 +32,7 @@ reconciler's next run ([[merge-gates]]).
 | `roleSkills`: more skills for each role, by role name, added to the role's own in its brief (#196) | More skills for `<role title>`, one field per role, comma-separated | `{}`: none |
 | `gates`: whether each merge gate is on, as `approved`, `checks`, `blockers` and `mainHealthy` (#197) | Merge gates | each `true`. A project saved before #197, or a gate missing from it, has that gate on |
 | `wikiFolder`: the folder inside each repo of the project where it keeps its wiki, the same for all of them (#214) | Wiki folder | `docs/wiki`. A project saved before #214 has it, and its file is not changed for it |
-| `rolePacks`: the role packs the project loaded, role files from anywhere on this Mac, each by its path in full, as picked, in the order loaded, each once (#600, [[role-packs]]) | **Load role…** at the end of Roles, and **Remove** on a pack's row | `[]`: none, also for a project saved before #577, and for one saved with #577's packs, which are dropped |
+| `rolePacks`: the role packs the project loaded, role files from anywhere on this Mac, each by its path in full, as picked, in the order loaded, each once (#600, [[role-packs]]) | **Load role…** in the Custom roles section of Roles, and **Remove** on a pack's row ([[settings-roles]]) | `[]`: none, also for a project saved before #577, and for one saved with #577's packs, which are dropped |
 
 ## Where the code is
 
@@ -42,7 +44,7 @@ reconciler's next run ([[merge-gates]]).
 - `src/main/projects/store.ts`: `settingsSchema` (looser on purpose, see the
   limits below), the defaults as read from `projects.json`, and `ProjectStore`, which keeps the settings and
   `agentChoices`, whose `saveRoleSwitchesOnce` saves the role switches
-  of the projects added before #326, whose `replaceNeedsJacobOnce`, with the
+  of the projects added before #326 ([[settings-roles]]), whose `replaceNeedsJacobOnce`, with the
   pure `withNeedsHuman`, renames `needs:jacob` in the saved labels (#552),
   and whose `setAutoQueue` saves the switch on the issue list alone.
 - `src/main/projects/settings.ts`: `checkSettings`, which checks what the
@@ -51,94 +53,30 @@ reconciler's next run ([[merge-gates]]).
   each `PathStyle`. `checkSettings` takes `ProjectSettings`, as both
   its callers in `src/main/ipc/handlers.ts` give it: saved settings parsed by
   `settingsSchema`, and the window's parsed by `settingsArg`.
-- `src/main/projects/roles.ts`: `projectRoles`, `roleIsOn`, `roleLock`,
-  `roleOnByDefault`, `withSwitchesBefore326`, `barRoles` and `ALWAYS_ON`.
+- `src/main/projects/roles.ts`: the rows of the Roles part and the rule of
+  which roles are on ([[settings-roles]]).
 - `src/main/platform/token-file.ts`: `checkTokenFile` and its result
   `FileCheck`, the token file's check by stat only, which the handlers of
   `projects.getSettings` and `projects.updateSettings` pass to `checkSettings`.
 - `src/main/roles/wiki.ts`: `checkWikiFolder` and `wikiFolderOf`.
 - `src/main/roles/model.ts`: `chooseModel`, `chooseEffort` and the skills of
   a brief, from the agent, the project and the role file.
-- `src/main/ipc/handlers.ts`: `projects.getSettings` sends the settings, the
-  rows, the invalid files of your roles folder (`invalidRoles`) and of the
-  project's repos (`invalidProjectRoles`), and `newTeamApprovers`
-  ([[approval]]). `roleRows` works out the rows for it and for
-  `projects.roleRows`, the one request that gives the dialog rows it has
-  not saved, while you load and remove packs; `projects.pickRoleFiles`
-  shows the file picker of **Load role…** ([[role-packs]]). `settingsArg`,
-  the schema of the settings the window sends, gives `keepInCheckout` its
-  default too.
-- `src/renderer/src/projects/SettingsDialog.tsx`: the dialog, with
-  `InvalidRoles`, the list of files that are not roles, used twice.
-- Tests: `src/main/projects/settings.test.ts`, `roles.test.ts`,
-  `store.test.ts` for the one-time save and the one-time rename,
-  `src/main/platform/token-file.test.ts`, and
-  `e2e/settings.spec.ts`,
-  `e2e/roles-settings.spec.ts`, `e2e/gate-switches.spec.ts`,
-  `e2e/more-skills.spec.ts`, `e2e/project-roles.spec.ts`,
-  `e2e/role-packs.spec.ts`.
+- `src/main/ipc/handlers.ts`: `projects.getSettings` sends the settings,
+  the rows of the Roles part and its invalid files ([[settings-roles]]),
+  and `newTeamApprovers` ([[approval]]). `settingsArg`, the schema of the
+  settings the window sends, gives `keepInCheckout` its default too.
+- `src/renderer/src/projects/SettingsDialog.tsx`: the dialog, with `field`
+  and `errorLine`.
+- Tests: `src/main/projects/settings.test.ts`, `store.test.ts` for the
+  one-time rename, `src/main/platform/token-file.test.ts`, and
+  `e2e/settings.spec.ts` and `e2e/gate-switches.spec.ts`. The Roles part's
+  are on [[settings-roles]].
 
 ## How it works
 
-**Roles (#195).** A row per role the project has: every role in the
-[[roles]] library, the project's own project roles (#533) and the role
-packs it loaded (#600, [[role-packs]]). The roles at
-a step come first, in the order their steps run, from the taskmaster at
-lead (#211) to the librarian at after, a project role after the built-in
-role at its step; then the roles with no step, built-in before yours, each
-by title. A role pack is placed as a project role is, among the project
-roles at its step by title. A row has
-the role's title, its description, where it comes from, "Built-in", "Yours",
-"From godot: .hecaton/roles/game-dev.md" or, for a pack, its file's path
-with the home folder as `~`, "From
-~/workspace/fredsoe/gamedev-notes/roles/game-tester.md" (`RoleRow.from`), a
-pack's **Remove**, a switch, Model for and Effort for the
-role, the role's own skills and More skills. A project role that shows its
-letter and not its own icon says why under its description
-(`RoleRow.iconFallback`, #534), such as "There is no game-dev.svg, so the
-role shows its letter." ([[role-drawings]]). Left at Default, a role runs on
-the model and effort its role file names, or on your Claude Code default,
-unless the taskmaster chose for it.
-
-- **The taskmaster's choice (#432).** Above the rows, a checkbox, **The
-  taskmaster picks the model and effort of roles left at Default**, off by
-  default, with "Only while the Taskmaster is on. A role with its model or
-  effort set here keeps it." under it (`LEAD_CHOOSES_HELP`). It is always
-  shown and always saved, whether the taskmaster is on or not; it does
-  something only in a led team. How the taskmaster chooses, and when a
-  choice counts, is on [[lead-choice]].
-- **The switch** is a checkbox with the role `switch`, so a screen reader
-  says "Reviewer, on". Switching a role off keeps whatever is saved for it.
-- **The built-in role at `build` is locked on** (decision 28), with "Always
-  on. Every issue needs a worker." next to it. It is the only locked role,
-  a project role at build can be switched off, and
-  `checkSettings` refuses a request that switches it off, with the role and
-  the reason.
-- **The reviewer can be switched off** (#198). An issue started then has the
-  worker alone. A running team keeps the reviewer it started with, and a
-  queued issue gets the team of the moment it starts.
-- **On by default: every built-in role (#326) and every project role
-  (#533).** A new project has all five built-in roles on, so Start begins
-  with the taskmaster (decision 27) and Clarify is offered on its issues. A
-  project role is on once it is in a repo of the project. Your own roles are
-  off until you switch them on. A
-  role with nothing saved has its default (`roleOnByDefault`), so a role that
-  joins the library later shows up in every project with its default, and no
-  saved settings change. A switch saved for a role whose file is gone is
-  kept and shows nowhere.
-- **Projects added before #326 keep the team they had.** On the first load
-  of `projects.json` since #326, `saveRoleSwitchesOnce` writes, in each
-  project, the switch of every built-in role it has nothing saved for, at
-  the old default (`withSwitchesBefore326`): on at `build` and `review`, off
-  at lead, before and after. Your own roles and project roles are left
-  alone. The file then
-  holds `roleSwitchesSaved: true`, so this runs once ([[data-on-disk]]). A
-  library with no built-in role, as when the role files cannot be read,
-  saves nothing, and the next load tries again.
-- **One rule.** `projectRoles` works out the rows from the roles the project
-  has and `rolesOn`, and `roleIsOn` answers for one role, so the settings,
-  an issue's team (`teamRoles`, #198) and the agent bar (`barRoles`, #201)
-  never disagree. The rule reads the roles' facts, never their names.
+**Roles (#195)**, under Merge gates: a row per role the project has, the
+built-in roles first, then **Custom roles** with **Load role…** (#610). It
+is on [[settings-roles]].
 
 **The limits of Teams at once and Maximum review rounds (#389).** Teams at
 once is 1 to `PAIRS_AT_ONCE_MAX` (8) and Maximum review rounds 1 to
@@ -148,37 +86,6 @@ its inputs' `max`, so the two cannot drift apart. The check stays in the main
 process: the dialog's `max` only guides the input. `settingsSchema` does not
 read them but keeps `max(20)`, a looser check that a hand-edited
 `projects.json` is sane (see Decisions).
-
-**More skills (#196, decision 41).** A built-in role cannot be edited, but a
-project can give any role more skills, added to its own in its brief for
-this project only. A project only adds: it cannot change or remove a role's
-own skills. The row says "Skills of the role: grill-me, tdd", or "none".
-
-- A name follows the rule of a role file's `skills`: a letter or digit, then
-  letters, digits, `:`, `_`, `.` and `-`, so `plugin:skill` passes.
-- `checkSettings` trims each name and drops an empty one, a second copy and
-  one the role's file names, without a message. It refuses a name that
-  breaks the rule, `"ui components" is not a skill name.`, and a 21st name,
-  `At most 20 more skills per role.`, next to that role's field.
-- The app does not check that the skill exists. Unlike in a role file, a
-  `hecaton:` name here is not checked against the skills the app ships.
-- More skills for a role that is off, or whose file is gone, are kept.
-
-Then a row per role pack that cannot run, by its file's name, with where
-it comes from, the reason and **Remove** and nothing to switch
-(`RoleRow.problem`). Under the rows, two lists of files that are not valid
-roles, each file with its reason: "These files in your roles folder are not
-roles:", and "These files in the project's repos are not roles:", whose
-reasons name the repo ([[role-files]]). The part ends with **Load role…**
-and **Open roles folder** side by side, and under both the note "Load role…
-adds a role file to this project only. Your roles folder holds roles for
-every project, which start from the agent bar only." (`LOAD_ROLE_HELP`),
-which is also each button's description for a screen reader. **Load
-role…** picks one or several role files, each a row of its own, and it and
-**Remove** are saved with **Save**: how they work is on [[role-packs]].
-**Open roles folder** shows your roles folder ([[role-files]]). The dialog
-reads the rows when it opens, and again after each **Load role…** and
-**Remove**.
 
 **Merge gates (#197, decision 29).** Above Roles, a switch per gate, each a
 checkbox with the role `switch`, saved with **Save** like the other settings.
@@ -279,7 +186,8 @@ role `alert` and the id `setting-<name>-message`, which the field's
 `field()` uses it for the ordinary fields, and falls back to the field's
 warning when there is no error (`errorLine(name) ?? warning`). The four
 role fields (`rolesOn`, `roleModels`, `roleEfforts`, `roleSkills`) call it
-under the rows. `roleSkills` shows there only when no role's row shows it,
+at the end of the Roles part, after Custom roles ([[settings-roles]]).
+`roleSkills` shows there only when no role's row shows it,
 as the per-role "more skills" message has its own id and stays apart, like
 the dialog's failure line, which has no id.
 
@@ -294,15 +202,7 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
   `needs:human` by #552: a new default never changes what an existing
   project does. Clear the field to see those issues. The app has written a
   stored setting on its own twice: #326 wrote the old defaults, to keep that
-  rule, and #552 broke it on purpose (below).
-- 2026-12-16 (#326): a new project starts with every built-in role on, the
-  team the roles round designed, now that the taskmaster is complete (#213,
-  #219, #220). Your own roles stay off. The default reads one fact, built-in
-  or yours. Projects added before keep their team by a one-time save, or the
-  taskmaster, the planner and the librarian would switch on in all of them,
-  and the librarian would start a wiki in a repo that had none. Ruled out: a
-  test variable for a new project's role switches under `HECATON_E2E`, as
-  the app would then behave differently under test in exactly what changed.
+  rule ([[settings-roles]]), and #552 broke it on purpose (below).
 - 2026-12-17 (#372): `checkSettings` takes `ProjectSettings`, not looser
   input, and checks only what can fail in the app: the defaults for a field a
   project saved before #195, #196, #197 or #214 lacks, the merge method and
@@ -335,13 +235,6 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
   there to protect your working copies in every project. Ruled out: off for
   older projects, as `autoQueue` (#430) and `leadChoosesModels` (#432) are.
 
-- 2026-12-22 (#533): a project role is on by default: it is on once it is
-  in a repo of the project, as the issue asked. The default reads where a
-  role comes from, so only your own roles are off, and the lock stays on the
-  built-in role at build alone. Its invalid files have a list of their own,
-  since "in your roles folder" would be wrong for them. Ruled out: off by
-  default, as your own roles are.
-
 - 2026-12-27 (#552): `needs:jacob` is replaced with `needs:human`, once,
   in every saved project's leave-alone and hidden labels. Hecaton is going
   public, and Jacob renamed the label on GitHub in all his repos, so the old
@@ -373,21 +266,10 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
 
 ## Gotchas
 
-- `roleModels`, `roleEfforts`, `rolesOn` and `roleSkills` are plain objects
-  keyed by the role's name, and a role of your own can be named
-  `constructor`. Read them only with `roleSetting`, never by indexing
-  ([[models-and-effort]]).
-
 - The settings in the file are read with their defaults filled in, and the
   file is only written again on a change, once on the first load since
   #326, and once on the first load since #552 if it had a `needs:jacob` to
   replace (above).
-- Most tests depend on a new project's role switches: #326 broke 137 unit
-  tests and 50 of 122 end-to-end tests, all written for a worker and a
-  reviewer. Now they name their team: `src/main/pairs/service.test.ts`
-  starts from `WORKER_AND_REVIEWER`, other unit tests save explicit `false`
-  switches, and `addProject` switches the other three off unless given
-  `{ fullSuite: true }` ([[end-to-end-setup]]).
 
 ## Known debt
 
@@ -398,18 +280,6 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
 - 2026-12-27 (#555): `replaceNeedsJacobOnce` does not rewrite the issue
   list's label filter, so a `needs:jacob` in a project's `labelFilter` keeps
   the old name ([[label-filter]]). No saved project had one.
-- 2026-12-22 (#537): the dialog reads the roles when it opens, so a change
-  to a role file while it is open, in your roles folder or a repo, shows on
-  the next open, or after the next **Load role…** or **Remove** of a role
-  pack.
-- 2026-12-17 (#377): the writes into the saved role settings
-  (`src/main/projects/settings.ts`) still assign by the role's name into
-  plain objects. That is safe for `constructor`, since `ROLE_NAME` decides
-  which names reach them. Let go.
-- 2026-12-17 (#377): in `src/renderer/src/projects/SettingsDialog.tsx` the
-  `roleSetting` value import is listed after the `type` imports in the same
-  braces. Taste.
-
 - 2026-12-17 (#437): the doc comment of `checkSettings` in
   `src/main/projects/settings.ts` says "Checks settings as the window sent
   them", but `projects.getSettings` also calls it on saved settings, for the
@@ -417,13 +287,6 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
 - 2026-12-17 (#437): the comment before the efforts loop in `checkSettings`,
   "The levels are an enum by now (#103)", could name the two schemas that
   check them.
-- 2026-12-16 (#348): a project added in a session whose role library had no
-  built-in role, which leaves `roleSwitchesSaved` false, gets the old
-  defaults written on the next load, not the full suite. That needs the
-  built-in role files to be unreadable, so it was let go.
-- 2026-12-16 (#348): `withSwitchesBefore326` and `onByDefaultBefore326` in
-  `src/main/projects/roles.ts` name an issue number. They read clearly.
-  Taste.
 - 2026-12-15 (#294): the dialog's "Gate switches apply at once, also to teams
   that are running." (`settings-gates-note` in
   `src/renderer/src/projects/SettingsDialog.tsx`) says "at once", but a
@@ -440,7 +303,3 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
   than one place in `SettingsDialog.tsx`: in the warning line of `field()`
   and in the literal `aria-describedby` lists of two controls. The issue
   asked only for the error line, so it was let go.
-- 2026-12-19 (#490): the capitals of the taskmaster's checkbox differ in
-  `src/renderer/src/projects/SettingsDialog.tsx`: its label says "The
-  taskmaster picks ...", from the issue, and its note,
-  `LEAD_CHOOSES_HELP`, "Only while the Taskmaster is on." App text.

@@ -1,7 +1,7 @@
 ---
 title: Role drawings
 summary: A project role's own icon, the drawing next to its role file: what the main process keeps of it as shapes in the emblem's colours, what it drops, when the role shows its letter instead and why, and the limits that keep a file from a repo harmless.
-updated: 2026-12-23
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -19,7 +19,7 @@ shapes as it draws every emblem, and never gets the file's markup
 ([[security]]).
 
 With no drawing, or one it cannot use, the role shows its letter and stays
-valid, and its row in Settings > Roles says why ([[project-settings]]):
+valid, and its row in Settings > Roles says why ([[settings-roles]]):
 "game-dev.svg is not 48 by 48, so the role shows its letter." Your own
 roles have no drawing: they keep the letter shield.
 

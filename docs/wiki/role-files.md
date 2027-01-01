@@ -12,8 +12,8 @@ in your roles folder. Both are loaded into one role library ([[roles]]). A
 project role is a file in a repo of a project, with facts and no brief: a
 variant of the built-in role at its step (#533). A
 file that breaks a rule is never loaded and never dropped in silence: it is
-listed as invalid, with the reason, under the rows of the settings' Roles
-part ([[project-settings]]). What each fact decides is on [[teams]], and
+listed as invalid, with the reason, in the Custom roles section of
+Settings > Roles ([[settings-roles]]). What each fact decides is on [[teams]], and
 what the brief holds on [[briefs]].
 
 ## Where the code is
@@ -174,8 +174,8 @@ when the taskmaster picks one for it, in place of the built-in role there
 ([[lead-pick]]). A project role's `title` and `description` are what the
 taskmaster's brief lists to pick by.
 
-**The example.** **Open roles folder**, next to **Load role…** under the
-rows of the settings' Roles part, puts `example.md.txt` in your roles folder and shows the
+**The example.** **Open roles folder**, next to **Load role…** in the
+Custom roles section of Settings > Roles, puts `example.md.txt` in your roles folder and shows the
 folder; in a test run it opens nothing on screen. Its name does not end in
 `.md`, so it is never loaded: it shows the format, with a researcher that
 looks something up and reports what it found, with no step, its approval not

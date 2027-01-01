@@ -1,7 +1,7 @@
 ---
 title: PairService tests
 summary: How a test of PairService in src/main/pairs/service.test.ts starts, with the project and fakes each test gets and the logs read as the follower would, the builders of a report, pull request #12 at a head, green or failed checks and a team in review, and how a test makes an agent's start fail.
-updated: 2026-12-19
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -38,7 +38,7 @@ All in `src/main/pairs/service.test.ts`:
 
 - A test starts with a team of a worker and a reviewer: `settings.rolesOn`
   is `WORKER_AND_REVIEWER`, with the taskmaster, the planner and the
-  librarian off ([[project-settings]]). A test switches the roles it tests
+  librarian off ([[settings-roles]]). A test switches the roles it tests
   on or off over it, such as
   `settings.rolesOn = { ...WORKER_AND_REVIEWER, reviewer: false }` for the
   worker alone.

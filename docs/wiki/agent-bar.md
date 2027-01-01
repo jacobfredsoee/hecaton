@@ -1,6 +1,6 @@
 ---
 title: The agent bar
-summary: The bar under the project tabs that starts agents with one click: Generalist and every role the project has on, the Model and Effort fields with no labels, starting, the choices it keeps per project and icon, its room and spacing, and the toggles at its right end.
+summary: The bar under the project tabs that starts agents with one click: Generalist and every role the project has on, the built-in roles, then a line and the custom roles, the Model and Effort fields with no labels, starting, the choices it keeps per project and icon, its room and spacing, and the toggles at its right end.
 updated: 2027-01-01
 ---
 
@@ -8,8 +8,9 @@ updated: 2027-01-01
 
 The agent bar (#113) runs across the window under the project tabs
 ([[window]]). At its left is **Generalist**, then every role the project has
-on, built-in, yours or a project role, its own or a role pack it loaded
-(#201, #533, #600, decision 42, see [[decisions]], [[role-packs]]). Each is an icon, its emblem with its name in it
+on (#201, decision 42, see [[decisions]]): the built-in roles, then a line,
+then the custom roles, yours, project roles and role packs (#533, #600,
+#610, [[role-packs]]). Each is an icon, its emblem with its name in it
 ([[icons-and-emblems]]), with a **Model** and an **Effort** field under it.
 One click on an icon starts a fresh agent of that type or role in the
 selected project, on what is chosen under it. Choosing starts nothing: it is
@@ -22,10 +23,11 @@ System or Dark ([[colours-and-themes]]).
 ## Where the code is
 
 - `src/renderer/src/agents/AgentBar.tsx`: `AgentBar`, which builds a
-  `BarColumn` for Generalist and for each role, and `AgentColumn`, one icon
-  with its two fields. `STARTS_ON` is the last line of Generalist's tooltip.
+  `BarColumn` for Generalist and for each role and draws the line before
+  the first custom one (`firstCustom`), and `AgentColumn`, one icon with
+  its two fields. `STARTS_ON` is the last line of Generalist's tooltip.
 - `src/shared/agent-types.ts`: `AGENT_TYPES`, the one agent type, Generalist;
-  `BarRole`, a role as the bar gets it; `ROLE_STARTS_ON` and
+  `BarRole`, a role as the bar gets it, with `custom`; `ROLE_STARTS_ON` and
   `ROLE_CHOICE_EMPTY`, a role's tooltip lines; `AgentChoiceKey` and
   `roleChoiceKey`.
 - `src/renderer/src/agents/useAgentStarter.ts`: `useAgentStarter`, which
@@ -33,17 +35,21 @@ System or Dark ([[colours-and-themes]]).
   talk, one at a time with `useOneAtATime` ([[window]], #394). The trust
   row in the agents pane, Talk about it and Explain on a team
   (`startExplainer`, [[explainers]]) use it too.
-- `src/main/projects/roles.ts`: `barRoles`, the roles in the bar ([[roles]]).
+- `src/main/projects/roles.ts`: `barRoles`, the roles in the bar ([[roles]]),
+  each with `custom` from `isCustomRole` in `src/shared/projects.ts`
+  ([[settings-roles]]).
 - `src/main/projects/agent-choices.ts`: `agentChoice`, `agentChoices` and
   `withAgentChoice`. `ProjectStore.setAgentChoice` in
   `src/main/projects/store.ts` keeps them, through `projects.setAgentChoice`
   in `src/main/ipc/handlers.ts`.
 - The fields: `ModelInput` and `EffortSelect` in `src/renderer/src/models/`
   ([[models-and-effort]]). The icons: `EmblemButton` ([[icons-and-emblems]]).
-- `src/renderer/src/styles.css`: `.agent-bar`, `.agent-types`, `.agent-type`
-  and `.bar-toggles`, with `--space-1` to `--space-4` and `--bar-icon-size`.
+- `src/renderer/src/styles.css`: `.agent-bar`, `.agent-types`, `.agent-type`,
+  `.agent-types-line` and `.bar-toggles`, with `--space-1` to `--space-4` and
+  `--bar-icon-size`.
 - Tests: `src/shared/agent-types.test.ts`,
-  `src/main/projects/agent-choices.test.ts`, `store.test.ts`, and
+  `src/main/projects/agent-choices.test.ts`, `store.test.ts`, `roles.test.ts`
+  for the order, and
   `e2e/agent-bar.spec.ts` and `e2e/effort.spec.ts`.
 
 ## How it works
@@ -56,9 +62,12 @@ it names itself or you name it ([[chat-names]]). Under it, Default is your
 Claude Code default.
 
 **A role in the bar (#201)** is every role the project has on, in the order
-of the settings' Roles part ([[project-settings]]): a project added before
-#326 has Worker and Reviewer, a new one all five built-in roles, and a
-project role follows the built-in role at its step. Its icon is its large
+of Settings > Roles ([[settings-roles]]): a project added before #326 has
+Worker and Reviewer, a new one all five built-in roles. The built-in roles
+come first, then the custom roles, every role that is not built in, behind
+a line (#610): with a project role at the plan step on, the bar reads
+Generalist, Taskmaster, Planner, Worker, Reviewer, Librarian, the line,
+then the project role. Its icon is its large
 emblem: a project role's own drawing ([[role-drawings]]), else the shared
 one with its letter for a role of yours or a project role, with the role's
 title as its name. Its tooltip is the title, the
@@ -118,6 +127,14 @@ rest of the stylesheet still writes its spacing in pixels.
   the two fields, which are 18 px tall.
 - The bar has 8 px of padding above and below and 12 px at the sides, and
   16 px between two icons and before the toggles.
+- **The line (#610)** before the first custom role, `.agent-types-line`, is
+  1 px in `--tab-separator`, as the line between two project tabs, as tall
+  as the columns, in the middle of the 16 px gap. It is an element of its
+  own in the row, with side margins of minus 8.5 px, so the gap stays 16 px
+  and no icon moves. It has `aria-hidden` and no role, so a screen reader
+  skips it and the columns keep their group names. It is there only while
+  a custom role is on, also when every built-in role is off: then the bar
+  reads Generalist, the line, the custom roles.
 - At the window's smallest width, 900 px, six icons fit. More than fit
   scroll sideways in their part of the bar, `.agent-types`, with no
   scrollbar drawn, and the toggles stay in view at the right end. Only a
@@ -132,6 +149,15 @@ rest of the stylesheet still writes its spacing in pixels.
 
 ## Decisions
 
+- 2027-01-01 (#610): the custom roles come after the built-in roles, behind
+  a line, as Jacob asked: "custom roles should be to the right of the
+  standard roles, and maybe with a vertical divider". The order is the
+  settings', so the bar and Settings > Roles agree ([[settings-roles]]). The
+  main process sends `BarRole.custom`, as the window holds no truth. The
+  line is an element of its own with minus margins, easy to measure in a
+  test, and leaves the gap and the columns' widths as they were, so six
+  icons still fit at 900 px. Ruled out: a pseudo-element on a column, as
+  the project tabs draw theirs.
 - 2026-12-15 (#201): every role a project has on is in the bar, and the bar
   is the one way to start a role by hand, built-in or yours. Since #139
   removed the New agent menu, nothing in the window started a role of yours.
@@ -149,6 +175,11 @@ rest of the stylesheet still writes its spacing in pixels.
   the field says "Default model" ([[models-and-effort]]).
 - A role's title comes from a role file with no length limit, so a long one
   is cut with "..." on its icon ([[icons-and-emblems]]).
+- A column's React key is on the `Fragment` that holds it and the line's
+  slot, which is `null` when there is no line. So a column keeps its place
+  among the Fragment's children and is not remounted when the line comes or
+  goes, and each project still gets fresh columns. Keep the slot when
+  changing it.
 
 ## Known debt
 
@@ -157,4 +188,10 @@ rest of the stylesheet still writes its spacing in pixels.
   (`.terminal-tabs` in `TerminalPane.tsx`), though both scroll with a
   trackpad. The project tabs do, through the wheel listener in
   `useTabScroll` and `wheelScroll` ([[project-tabs]]). Not part of #485.
+  Since #610 the custom roles sit at the right end, so a narrow window cuts
+  them off first.
+- 2027-01-01 (#611): `barRoles` in `src/main/projects/roles.ts` sets both
+  `builtIn: role.source === 'built-in'`, for the emblem, and
+  `custom: isCustomRole(role)` next to each other: two ways of writing one
+  fact. Harmless, as they serve different readers.
 - 2026-12-18 (#456): `AgentBar` calls `agentTypeEmblem(type.id)` for each type, which looks the type up by id again when the type is already at hand. Harmless, and it keeps one place that builds an agent type's emblem.

@@ -11,7 +11,7 @@ decision 40, see [[decisions]]): how to build, review, plan, keep a wiki or
 lead an issue well. The app ships the skills of its built-in roles in
 `resources/skills/` and loads them into its own sessions with a role, and
 nowhere else. A role names the skills it uses in its `skills` fact
-([[role-files]]), a project can give a role more ([[project-settings]]), and
+([[role-files]]), a project can give a role more ([[settings-roles]]), and
 the brief ends with a paragraph that tells the session to load them
 ([[briefs]]).
 
@@ -111,7 +111,7 @@ is on [[shipped-skills]].
 ## Gotchas
 
 - A `hecaton:` name in a project's more skills is not checked against the
-  shipped skills, as it is in a role file ([[project-settings]]).
+  shipped skills, as it is in a role file ([[settings-roles]]).
 - A skill is read as it is: a `{{name}}` in it would reach the session
   unfilled. The tests of each skill check that it has none.
 - A skill in a repo's `.claude/skills/` reaches a session only when the

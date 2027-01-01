@@ -190,6 +190,16 @@ export interface RolePack {
 export type RoleSource = 'built-in' | 'yours' | 'project'
 
 /**
+ * Whether a role is a custom role (#610): one that is not built in, a role of
+ * yours, a project role (#533) or a role pack (#600). The agent bar draws them
+ * after the built-in roles, behind a line, and Settings > Roles in a section
+ * of their own: the one rule for both, in the main process and the window.
+ */
+export function isCustomRole(role: { source: RoleSource }): boolean {
+  return role.source !== 'built-in'
+}
+
+/**
  * A row of the Roles part of a project's settings (#195). The main process
  * works it out; the window draws it.
  */

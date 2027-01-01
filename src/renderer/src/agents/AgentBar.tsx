@@ -1,4 +1,4 @@
-import { useState, type JSX } from 'react'
+import { Fragment, useState, type JSX } from 'react'
 import {
   AGENT_TYPES,
   agentTypeEmblem,
@@ -38,12 +38,15 @@ interface BarColumn {
   emblem: AgentEmblem
   /** Its Model and Effort fields' tooltips: their names, then what empty means, if they say. */
   fieldNote: string | null
+  /** A custom role's (#610): the bar draws a line before the first. */
+  custom: boolean
   start(choice: StartChoice): void
 }
 
 /**
  * The bar under the project tabs (#113): Generalist, then every role the
- * project has on (#201), each with its name in it (#141) and its model and
+ * project has on (#201), the built-in roles, then a line and the custom roles
+ * (#610), each with its name in it (#141) and its model and
  * effort under it, one column of one width with no labels (#165). A click on
  * an icon starts a fresh agent of that type or role in the selected project.
  * The main process sends the roles with the project, so the bar follows the
@@ -60,6 +63,7 @@ export function AgentBar({ project, starter }: AgentBarProps): JSX.Element {
       title: `${type.name}\n${type.description}\n${STARTS_ON}`,
       emblem: agentTypeEmblem(type.id),
       fieldNote: null,
+      custom: false,
       start: (choice: StartChoice) => {
         starter.startChat(choice)
       }
@@ -70,22 +74,23 @@ export function AgentBar({ project, starter }: AgentBarProps): JSX.Element {
       title: `${role.title}\n${role.description}\n${ROLE_STARTS_ON}`,
       emblem: role.emblem,
       fieldNote: ROLE_CHOICE_EMPTY,
+      custom: role.custom,
       start: (choice: StartChoice) => {
         starter.startRole(role.name, choice)
       }
     }))
   ]
+  const firstCustom = columns.findIndex((column) => column.custom)
   return (
     <section className="agent-bar" aria-label="Agent bar">
       <div className="agent-types">
-        {columns.map((column) => (
-          <AgentColumn
-            // A fresh column per project, starting from that project's choices.
-            key={`${project?.id ?? ''} ${column.key}`}
-            column={column}
-            project={project}
-            starter={starter}
-          />
+        {columns.map((column, at) => (
+          // A fresh column per project, starting from that project's choices.
+          <Fragment key={`${project?.id ?? ''} ${column.key}`}>
+            {/* Between the built-in roles and the custom ones (#610): decoration only. */}
+            {at === firstCustom ? <div className="agent-types-line" aria-hidden="true" /> : null}
+            <AgentColumn column={column} project={project} starter={starter} />
+          </Fragment>
         ))}
       </div>
       <div className="bar-toggles">

@@ -206,9 +206,10 @@ describe('a project role (#533)', () => {
     expect(lockedRoles([worker, gameDev])).toEqual(new Map([['worker', ALWAYS_ON]]))
   })
 
-  it('has a row that says where it comes from, after the built-in role at its step', () => {
+  it('has a row that says where it comes from, among the custom roles after the built-in ones (#610)', () => {
     expect(projectRoles([tester, researcher, reviewer, gameDev, worker], {})).toEqual([
       expect.objectContaining({ name: 'worker', source: 'built-in', from: null }),
+      expect.objectContaining({ name: 'reviewer', from: null }),
       {
         name: 'game-dev',
         title: 'Game dev',
@@ -224,7 +225,6 @@ describe('a project role (#533)', () => {
         pack: null,
         problem: null
       },
-      expect.objectContaining({ name: 'reviewer', from: null }),
       expect.objectContaining({ name: 'tester', from: 'From godot: .hecaton/roles/tester.md' }),
       expect.objectContaining({ name: 'researcher', source: 'yours', from: null })
     ])
@@ -237,6 +237,7 @@ describe('a project role (#533)', () => {
         name: 'game-dev',
         title: 'Game dev',
         description: 'The game-dev',
+        custom: true,
         emblem: { id: 'yours', letter: 'G', title: 'Game dev' }
       }
     ])
@@ -260,6 +261,7 @@ describe('a project role (#533)', () => {
         name: 'game-dev',
         title: 'Game dev',
         description: 'The game-dev',
+        custom: true,
         emblem: { id: 'yours', letter: null, title: 'Game dev', drawing }
       }
     ])
@@ -489,15 +491,100 @@ describe('barRoles (#201)', () => {
         name: 'reviewer',
         title: 'Reviewer',
         description: 'The reviewer',
+        custom: false,
         emblem: { id: 'reviewer', letter: null, title: 'Reviewer' }
       },
       {
         name: 'researcher',
         title: 'Researcher',
         description: 'The researcher',
+        custom: true,
         emblem: { id: 'yours', letter: 'R', title: 'Researcher' }
       }
     ])
+  })
+})
+
+describe('custom roles (#610)', () => {
+  // A project role at the plan step, as in the project mining-game.
+  const designer = role({
+    name: 'game-designer',
+    title: 'Game designer',
+    step: 'before',
+    source: 'project',
+    file: '.hecaton/roles/game-designer.md',
+    repo: 'mining-game'
+  })
+  const gameDev = role({
+    name: 'game-dev',
+    title: 'Game dev',
+    step: 'build',
+    source: 'project',
+    file: '.hecaton/roles/game-dev.md',
+    repo: 'mining-game'
+  })
+  const pack = role({
+    name: 'tester',
+    title: 'Game tester',
+    step: 'review',
+    source: 'project',
+    file: '/Users/someone/notes/roles/tester.md',
+    pack: { shown: '~/notes/roles/tester.md' }
+  })
+  const builtIn = [librarian, reviewer, worker, planner, taskmaster]
+  const rows = (roles: readonly LibraryRole[], rolesOn: Record<string, boolean> = {}) =>
+    projectRoles(roles, rolesOn).map(({ name }) => name)
+  const bar = (roles: readonly LibraryRole[], rolesOn: Record<string, boolean> = {}) =>
+    barRoles(roles, rolesOn).map(({ name, custom }) => ({ name, custom }))
+
+  it('puts a project role at the plan step after the built-in roles, in the bar as in the settings', () => {
+    const library = [designer, ...builtIn]
+    const order = ['taskmaster', 'planner', 'worker', 'reviewer', 'librarian', 'game-designer']
+    expect(rows(library)).toEqual(order)
+    expect(bar(library)).toEqual(order.map((name) => ({ name, custom: name === 'game-designer' })))
+  })
+
+  it('lists every role that is not built in after the built-in ones: yours, project roles and role packs, by step, then by title', () => {
+    const helper = role({ name: 'helper', title: 'Zeta helper', source: 'built-in' })
+    const library = [researcher, pack, scribe, helper, gameDev, designer, ...builtIn]
+    const order = [
+      'taskmaster',
+      'planner',
+      'worker',
+      'reviewer',
+      'librarian',
+      'helper',
+      'game-designer',
+      'game-dev',
+      'tester',
+      'scribe',
+      'researcher'
+    ]
+    expect(rows(library)).toEqual(order)
+    const rolesOn = { researcher: true, scribe: true }
+    expect(bar(library, rolesOn)).toEqual(
+      order.map((name) => ({
+        name,
+        custom: [designer, gameDev, pack, scribe, researcher].some((one) => one.name === name)
+      }))
+    )
+  })
+
+  it('keeps a role switched off in its place, and leaves it out of the bar', () => {
+    const library = [gameDev, designer, ...builtIn]
+    const rolesOn = { 'game-designer': false, reviewer: false }
+    expect(rows(library, rolesOn)).toEqual(rows(library))
+    expect(bar(library, rolesOn)).toEqual([
+      { name: 'taskmaster', custom: false },
+      { name: 'planner', custom: false },
+      { name: 'worker', custom: false },
+      { name: 'librarian', custom: false },
+      { name: 'game-dev', custom: true }
+    ])
+  })
+
+  it('has no custom role in the bar of a project with none on', () => {
+    expect(bar([researcher, ...builtIn]).some((one) => one.custom)).toBe(false)
   })
 })
 

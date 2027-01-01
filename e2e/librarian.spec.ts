@@ -38,7 +38,7 @@ test('lists the Librarian off, puts it in the bar when on, starts it read-only, 
 
     // Under Roles, after the roles of the path that run before it, and off.
     const settings = await openSettings(page)
-    const roles = settings.getByRole('group', { name: 'Roles' })
+    const roles = settings.getByRole('group', { name: 'Roles', exact: true })
     await expect(roles.getByRole('switch')).toHaveCount(5)
     expect(
       await roles.getByRole('switch').evaluateAll((inputs) => inputs.map((input) => input.id))

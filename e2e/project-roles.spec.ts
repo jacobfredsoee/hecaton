@@ -81,10 +81,10 @@ test("lists a repo's project role in its project only, on, starts it from the ba
     // Saved with its role switches: the session names start with it.
     const id = firstTeam(userDataDir).projectId
 
-    // On once it is in the repo: in the bar after the worker, as in the Roles part.
+    // On once it is in the repo: in the bar after the built-in roles, as in the Roles part (#610).
     await expect
       .poll(() => columnNames(page))
-      .toEqual(['Generalist', 'Worker', 'Game dev', 'Reviewer'])
+      .toEqual(['Generalist', 'Worker', 'Reviewer', 'Game dev'])
     const icon = agentBar(page).getByRole('button', { name: 'Game dev', exact: true })
     // The shared emblem, with the first letter of its title.
     await expect(icon.locator('svg path')).toHaveCount(EMBLEMS.yours.large.charge.length)
@@ -93,7 +93,7 @@ test("lists a repo's project role in its project only, on, starts it from the ba
     // Its row says where it comes from, with a switch that is on; the file
     // that is not a role is listed with the reason.
     const dialog = await openSettings(page)
-    const part = dialog.getByRole('group', { name: 'Roles' })
+    const part = dialog.getByRole('group', { name: 'Roles', exact: true })
     const row = part.getByRole('group', { name: 'Game dev', exact: true })
     await expect(row).toContainText(`From ${repo}: .hecaton/roles/game-dev.md`)
     await expect(row).toContainText('Builds gameplay in Godot')
@@ -135,7 +135,7 @@ test("lists a repo's project role in its project only, on, starts it from the ba
     writeFileSync(join(roles, 'game-dev.md'), projectRole('Gameplay dev', 'build'))
     await expect
       .poll(() => columnNames(page), { timeout: 15_000 })
-      .toEqual(['Generalist', 'Worker', 'Gameplay dev', 'Reviewer'])
+      .toEqual(['Generalist', 'Worker', 'Reviewer', 'Gameplay dev'])
 
     // An issue's team takes the built-in role at each step, also with it on.
     await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
@@ -197,7 +197,7 @@ test("starts a project role from a base folder of two repos with the skills in i
     const id = firstTeam(userDataDir).projectId
     await expect
       .poll(() => columnNames(page))
-      .toEqual(['Generalist', 'Worker', 'Game dev', 'Reviewer'])
+      .toEqual(['Generalist', 'Worker', 'Reviewer', 'Game dev'])
 
     // Its session starts in the base folder, with the app's skills and, as a
     // second plugin next to its brief, a link to web's skills folder: never
@@ -373,7 +373,7 @@ test("shows a project role's own icon, kept to simple shapes in the emblem's col
     await addProject(app, page, work)
     await expect
       .poll(() => columnNames(page))
-      .toEqual(['Generalist', 'Worker', 'Game dev', 'Reviewer', 'Tester'])
+      .toEqual(['Generalist', 'Worker', 'Reviewer', 'Game dev', 'Tester'])
 
     // Its own drawing, large in the bar: the two circles, in the emblem's
     // cream and gold, and nothing else.
@@ -393,7 +393,7 @@ test("shows a project role's own icon, kept to simple shapes in the emblem's col
 
     // The row says why the tester shows its letter; the game dev's says nothing of it.
     const dialog = await openSettings(page)
-    const part = dialog.getByRole('group', { name: 'Roles' })
+    const part = dialog.getByRole('group', { name: 'Roles', exact: true })
     await expect(part.getByRole('group', { name: 'Tester', exact: true })).toContainText(
       'tester.svg is not 48 by 48, so the role shows its letter.'
     )

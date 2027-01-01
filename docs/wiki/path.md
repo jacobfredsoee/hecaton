@@ -1,7 +1,7 @@
 ---
 title: The path
 summary: The five roles and the steps an issue goes through, which steps always run and which the taskmaster decides, the path with and without a taskmaster, and the after step, in which the librarian files what the issue taught in the same pull request before the merge: when it starts, its session, its push, the merge's wait, and the rest of the team's life.
-updated: 2026-12-23
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -28,7 +28,7 @@ The five roles and the path were decided with Jacob in the roles round, on
 
 The worker is the one role every project has (decision 28). The others are
 switched on or off per project, and a new project has all five on
-([[project-settings]]). A project role (#533) at a step does that step's
+([[settings-roles]]). A project role (#533) at a step does that step's
 job, on the brief of the built-in role there, when the taskmaster picks it
 for the issue, and the facts in this table hold for it as for that role
 ([[lead-pick]], #222).

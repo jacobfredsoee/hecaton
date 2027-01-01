@@ -1,7 +1,7 @@
 ---
 title: Briefs
 summary: The brief an agent with a role starts with: what it holds and leaves to skills, how it is filled in, its layout, the brief built for the agent bar, the Wiki and Skills paragraphs the app adds, and the naming part that ends it.
-updated: 2026-12-23
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -122,7 +122,7 @@ registry and its settings; nothing from GitHub goes in.
 
 **The Skills paragraph** (#196, #202). `chooseSkills` gives the skills a role
 uses in a project: its own first, then the project's more skills for it
-([[project-settings]]), each name once. A role with neither gets no
+([[settings-roles]]), each name once. A role with neither gets no
 paragraph. Every brief of a role takes its list from it: a team's agent at
 its start and when started again, with the project's skills as they are
 then, and an agent from the agent bar.
