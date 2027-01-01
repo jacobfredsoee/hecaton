@@ -1,7 +1,7 @@
 ---
 title: Test folders
 summary: How every temporary folder a test makes is removed, passed or failed: the run folder each test run gets as TMPDIR, the sweep of stale folders when a run starts, the check that fails a run that left one, how a test makes and removes its own, and the git repository variables the same setup drops.
-updated: 2026-12-21
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -147,6 +147,11 @@ compare. That is how #333 found the two `AgentService` tests below.
   `e2e/scrollbar.spec.ts`, each run under `GIT_DIR`. After an upgrade of
   either, check both again with a throwaway test that leaks a
   `hecaton-leak-` folder: the run should fail and name `hecaton-leak-* (1)`.
+- **On Windows the run folder is likely not used** (#582). `globalSetup` sets
+  `TMPDIR`, but `os.tmpdir()` reads `TEMP` and `TMP` there, so the tests'
+  folders land in the temp folder itself, and the check does not see one left
+  behind. Three tests of `test/global-setup.test.ts` failed on a PC on
+  2027-01-01. Read from the code and the failures, not debugged.
 - **A folder outside the run folder escapes the check.** A test that makes a
   folder under a path of its own, not under `tmpdir()`, or with a prefix
   that does not start with `hecaton-`, is neither swept nor counted.

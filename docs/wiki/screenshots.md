@@ -1,7 +1,7 @@
 ---
 title: Screenshots
 summary: How a picture of the window is made, never from a real project, with a window that is never shown; the README's picture from demo data with `npm run screenshot`, which no check runs, its scene and why it is made from `main`; and screenshots for a pull request, committed for one commit only.
-updated: 2026-12-28
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -93,7 +93,7 @@ has changed, and commit the new `docs/images/window.png`.
   changes to tracked files, gets one (`scripts/version.mjs`,
   [[stack-and-tooling]]). So the README's picture is best made from a build
   of `main`'s tracked files, where the status bar shows a plain version
-  such as `Hecaton 1.1.115`.
+  such as `Hecaton 1.2.12`.
 - **Light or dark from the Mac.** `launchApp` sets `colorScheme: null`, so
   the window follows the Mac that runs it. `page.emulateMedia({ colorScheme
   })` picks one for the picture without changing View > Appearance.

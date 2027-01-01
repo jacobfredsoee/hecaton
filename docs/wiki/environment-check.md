@@ -1,7 +1,7 @@
 ---
 title: Environment check
 summary: The check, when a project is first selected, that `claude`, `gh` and `git` are found, can run and give a version, and that `gh` is signed in; the one sentence for a missing tool; and the missing tools message it makes.
-updated: 2026-12-28
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -94,6 +94,11 @@ program, with no lookup ([[checks-on-windows]]).
 
 ## Gotchas
 
+- **The check does not say whether `git` can push.** It asks only for `git`'s
+  version and whether `gh` is signed in. On a Windows PC with `gh` signed in,
+  `git push` still failed, as git had no saved GitHub login, until
+  `gh auth setup-git` made git use `gh`'s (#572, 2027-01-01). The README's
+  Windows steps say to run it.
 - The tests write the sentence out in full, such as
   `claude is not installed or not on the PATH.`, and build it with
   `notInstalled` only where they make a missing tool as input. A test that

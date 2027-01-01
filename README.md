@@ -104,7 +104,8 @@ Hecaton on a Windows PC is new, and is still being checked (#464).
 Install these first, in this order:
 
 1. Git for Windows. Claude Code on Windows needs its Git Bash.
-2. The GitHub CLI `gh`, and sign in.
+2. The GitHub CLI `gh`, and sign in. Then run `gh auth setup-git`, so that
+   `git push` uses the same sign-in.
 3. Claude Code, from its native installer, and sign in. Not from npm: that
    gives a `claude.cmd`, which Hecaton cannot run.
 4. Node 24 (the version is in `.tool-versions`).

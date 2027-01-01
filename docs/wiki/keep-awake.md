@@ -1,7 +1,7 @@
 ---
 title: Keep awake
 summary: How the keep-awake toggle keeps the computer from sleeping, with `caffeinate` on a Mac and Electron's power save blocker on a Windows PC, how it is drawn in the agent bar, its name and tooltip, and how it is kept across a restart.
-updated: 2026-12-28
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -86,8 +86,8 @@ the id it gave. So does `quit()` on `will-quit`.
   `AwakeProcess`.
 - Only stopping it ends it while the app runs, so "Turned off: ..." does not
   happen on Windows.
-- It has not yet run on a real Windows PC: only the unit tests on the Mac
-  check it. The Windows hand check, #464, runs it there.
+- Only unit tests check it. That it keeps a real Windows PC awake is for the
+  Windows hand check, #464.
 
 **The toggle (#114, #141, #154, #172).** A square emblem button the size of
 Generalist's, its top in line with it, with no Model or Effort under it: the
