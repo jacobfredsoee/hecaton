@@ -1,7 +1,7 @@
 ---
 title: Merging
 summary: How the app merges a team's pull request, from the Merge button or by auto-merge, what it records, and what follows a merge: clean-up with the repo's own folder fast-forwarded, the watch on the default branch and the red mark, and the issue list fetched again.
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -42,8 +42,10 @@ bypass a gate that is on: to override one, merge on GitHub.
 - IPC: `pairs.merge` and `pairs.setAutoMerge`.
 - Tests: the merge and after-merge tests of `src/main/pairs/service.test.ts`,
   `automerge.test.ts`, `cleanup.test.ts`, `src/main/forge/gh.test.ts` and
-  `refresh-policy.test.ts`, and `e2e/merge.spec.ts`, `e2e/automerge.spec.ts`,
-  `e2e/cleanup.spec.ts` and `e2e/flow.spec.ts`.
+  `refresh-policy.test.ts`, and `e2e/merge.spec.ts`, `e2e/cleanup.spec.ts`,
+  `e2e/gate-switches.spec.ts` and `e2e/flow.spec.ts`, whose auto path is
+  held back by a blocker and merges with no click once it closes
+  ([[end-to-end-specs]]).
 
 ## How it works
 

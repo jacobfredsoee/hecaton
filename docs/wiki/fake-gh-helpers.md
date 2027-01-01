@@ -1,7 +1,7 @@
 ---
 title: Fake gh helpers
 summary: How an end-to-end spec shows pull request #12 on the fake `gh` with `pullRequest` and `shownRules`, takes it to a merge with `mergeableRules` and reads the merges with `merges`, lists an issue with `ghIssue` and `ghLabels`, and the `github` rules for issue #3, `SHA1`, `SHA2` and `wikiConflict`, all in `e2e/fix-setup.ts`.
-updated: 2026-12-21
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -124,15 +124,15 @@ the first team on [[fake-agents]] and [[first-team]].
   `mergeableRules` and `github`, all in `e2e/fix-setup.ts` and all meaning
   the fake repo. It was let go.
 - 2026-12-17 (#417): the green check
-  `{ name: 'Checks', bucket: 'pass', state: 'SUCCESS' }` is written six
-  times as an argument of `mergeableRules` (`activity`, `automerge` twice,
-  `gate-switches`, `merge`, `worker-only`), and the pending one twice. It
+  `{ name: 'Checks', bucket: 'pass', state: 'SUCCESS' }` is written four
+  times as an argument of `mergeableRules` (`activity`, `gate-switches`,
+  `merge`, `worker-only`), and the pending one twice. It
   is data passed to one helper, not logic, so it was let go.
 - 2026-12-17 (#417): in the second test of `gate-switches` and in
   `worker-only`, the second `setRules` spreads `scenario.rules('gh')`,
   which by then holds the first `mergeableRules` list, so old rules pile up
   behind the new ones. The first match wins, so they never answer.
-- 2026-12-17 (#417): seven specs still declare their own
+- 2026-12-17 (#417): six specs still declare their own
   `const HEAD = 'abc1234567890abcdef1234567890abcdef12345'`.
 - 2026-12-17 (#370): the default `updatedAt` of `ghIssue`,
   `2026-12-11T1${number}:00:00Z`, is not a valid time for an issue number of

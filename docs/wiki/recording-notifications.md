@@ -37,13 +37,12 @@ before anything can notify, and in every process started with
 restarts. The installed app and `npm run dev` notify as always.
 
 **`recordNotifications` records on top of that.** It replaces the same calls
-again, once the app has started. Four specs call it, each right after
+again, once the app has started. Three specs call it, each right after
 `launchApp`, before anything they check can notify:
 
 - Reading what is recorded: `e2e/needs.spec.ts` and `e2e/questions.spec.ts`
   check the notifications and the badge counts, and `e2e/agent-name.spec.ts`
-  the notifications. `e2e/flow.spec.ts` maps them to their bodies at the
-  call, as its assertion compares bodies.
+  the notifications.
 - Clicking a notification the app showed:
   `globalThis.shown[0]?.emit('click')` inside `app.evaluate`, as in
   `e2e/needs.spec.ts` and `e2e/questions.spec.ts`. The app then opens that

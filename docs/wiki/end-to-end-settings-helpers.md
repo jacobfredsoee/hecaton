@@ -1,7 +1,7 @@
 ---
 title: End-to-end settings helpers
 summary: The helpers the end-to-end specs open, change and save a project's settings with, `openSettings`, `saveSettings`, `autoMergeByDefault`, `switchRolesOn` and `switchRolesOff`, and the places that keep their own steps in the dialog.
-updated: 2026-12-21
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -42,8 +42,8 @@ the [[end-to-end-helpers]]. What the dialog holds is on [[project-settings]].
   columns in `e2e/agent-bar.spec.ts`, which does not wait for the dialog to
   close.
 - **A spec whose pair merges by itself** calls `autoMergeByDefault` after
-  `addProject` and before Start ([[merging]]), as `flow`, `automerge` and
-  `activity` do. It opens the settings, checks "Auto-merge by default" and
+  `addProject` and before Start ([[merging]]), as `flow` and `activity`
+  do. It opens the settings, checks "Auto-merge by default" and
   calls `saveSettings`. A visit that also changes another setting checks the
   box in its own steps after `openSettings`: `e2e/gate-switches.spec.ts`,
   which switches the Approved gate off in the same visit, and
@@ -109,7 +109,7 @@ the [[end-to-end-helpers]]. What the dialog holds is on [[project-settings]].
 
 ## Known debt
 
-- 2026-12-16 (#343): the second test of `e2e/planner.spec.ts` ("puts the
+- 2026-12-16 (#343): the test of `e2e/planner.spec.ts` ("puts the
   Planner in the bar when it is on...") calls `openSettings`, checks Planner
   and calls `saveSettings`, written inside the test: the same steps as
   `switchRolesOn(page, 'Planner')`. One line to change when someone is in

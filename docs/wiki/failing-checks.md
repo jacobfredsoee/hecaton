@@ -122,9 +122,17 @@ Nothing yet.
 - 2026-12-18 (#471): under load, a full `npm run e2e` run times out
   launching the app in specs the change does not touch, which pass when run
   again (How it works): `round-limit`, `scrollbar` and `settings` in #471's
-  checks, not caused by #399, nine specs in the first run of #501's, and
-  several during #500's work, at a load average of 74. If it happens on a
-  quiet Mac, look at the launch in `e2e/launch.ts` first.
+  checks, not caused by #399, nine specs in the first run of #501's,
+  several during #500's work, at a load average of 74, and seven in the
+  full run of #601's (`questions`, `recover`, `rename`, `stuck`,
+  `tab-order`, `talk` and `taskmaster`) at about 9 on 12 cores, with
+  other teams running: it comes below twice the core count too.
+  If it happens on a quiet Mac, look at the launch in `e2e/launch.ts`
+  first.
+- 2027-01-01 (#601): #593's worker ran the seven failed specs again on
+  their own once, not with `--repeat-each 3` as How it works says. The
+  reviewer let it go: the change did not touch them and the failures
+  were launch timeouts.
 - 2026-12-16 (#341): `e2e/questions.spec.ts`, "a question the taskmaster
   does not answer comes to you after the wait, saying so", failed once under
   load during #268's checks, and passed when run again: the Team status alert
