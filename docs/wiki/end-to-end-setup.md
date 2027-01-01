@@ -1,7 +1,7 @@
 ---
 title: End-to-end setup
 summary: How an end-to-end spec makes a project with `setup` and removes it with the one `cleanup()` it returns, and adds a folder to the app with `addProject`, which leaves the worker and the reviewer on, or every role with `fullSuite`, through the one stub of the folder dialog that picks a folder.
-updated: 2026-12-28
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -55,9 +55,10 @@ one change. The other helpers of `e2e/` are on [[end-to-end-helpers]].
 - **A spec adds a project through `addProject`, whatever its folder.**
   `addProject` fits any folder a spec adds through Add project, not only one
   made by `setup`, so no spec stubs the folder dialog to pick a folder
-  itself (#352). The one other stub is `cancelFolderPicker` in
-  `e2e/projects.spec.ts`, for a cancelled picker, which `addProject` does
-  not do.
+  itself (#352). Two other stubs of the same dialog remain:
+  `cancelFolderPicker` in `e2e/projects.spec.ts`, for a cancelled picker,
+  which `addProject` does not do, and `loadRoles` in
+  `e2e/role-packs.spec.ts`, which picks role files for Load role… (#600).
 
 ## Decisions
 
@@ -107,10 +108,11 @@ one change. The other helpers of `e2e/` are on [[end-to-end-helpers]].
 
 ## Known debt
 
-- 2026-12-17 (#416): two stubs of `dialog.showOpenDialog` are left in
-  `e2e/`: `addProject` in `e2e/pair-setup.ts` picks a folder, and
-  `cancelFolderPicker` in `e2e/projects.spec.ts` cancels. Two copies are
-  fine; a third makes them one.
+- 2027-01-01 (#607): three stubs of `dialog.showOpenDialog` are in
+  `e2e/`: `addProject` in `e2e/pair-setup.ts` picks a folder,
+  `cancelFolderPicker` in `e2e/projects.spec.ts` cancels, and `loadRoles`
+  in `e2e/role-packs.spec.ts` picks role files. The third makes them one:
+  jacobfredsoee/hecaton#608 (first noted 2026-12-17, #416).
 - 2026-12-16 (#348): `addProject` now opens the settings once in every spec
   that adds a project without `fullSuite`: one more dialog round trip per
   spec.

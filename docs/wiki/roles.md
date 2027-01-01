@@ -1,7 +1,7 @@
 ---
 title: Roles
 summary: The role library: where roles are loaded from, when they reload, how code finds a role and its step, which code reads a project's roles and which the library, which roles each project has and has on, its role packs too, and a role started from the agent bar with no issue.
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -17,8 +17,8 @@ role does when the taskmaster picks it (#222, [[lead-pick]]): what each
 fact decides is on [[teams]].
 
 A project has the roles of the library, its own project roles and the role
-packs it added: project roles of other projects of the app (#577,
-[[role-packs]]). It switches each role it has on or off, and every role it
+packs it loaded: role files from anywhere on this Mac, which only it has
+(#600, [[role-packs]]). It switches each role it has on or off, and every role it
 has on is in its agent bar, where one click starts an agent of it with no
 issue (decision 42). What a role's brief holds is on [[briefs]], and the
 skills a role names on [[skills]].
@@ -81,9 +81,9 @@ watches your roles folder.
 
 **A project's own roles** (#533) are read from its repos by
 `ProjectRoleLibrary`, and `rolesOf(projectId, packs)` gives the library's
-roles, then the project's, then the role packs it added: [[project-roles]]
+roles, then the project's, then the role packs it loaded: [[project-roles]]
 and [[role-packs]]. `src/main/index.ts` gives it the project's saved packs
-unless the caller passes others, as the settings do while you add and
+unless the caller passes others, as the settings do while you load and
 remove them.
 
 **Who reads which.** Code that finds a team's or a project's role by its
@@ -186,7 +186,7 @@ only.
   `rolesOf(projectId)`, as every reader of a team's roles does (Who reads
   which, above).
 - Every reader of a team's roles passes the whole `LoadedRole` on, so a
-  field added to it, such as a pack's `addedFrom`, reaches the code that
+  field added to it, such as a pack's `pack`, reaches the code that
   needs it, though a parameter may name fewer fields: Gotchas on
   [[role-packs]].
 

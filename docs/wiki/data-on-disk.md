@@ -1,7 +1,7 @@
 ---
 title: Data on disk
 summary: The app's data folder, the two of them, every file in it, how each is written and read, the one reader and one writer of the data files, and how `projects.json` reads a file an older or newer build wrote.
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -51,7 +51,7 @@ single-instance lock, which is per data folder. A folder given with
 
 | Path | What it holds |
 | --- | --- |
-| `projects.json` | The registry: the selected project, and per project its base folder, the repos found and those that could not be used, its settings ([[project-settings]]), the role packs it added among them ([[role-packs]]), the issue list's label filter ([[label-filter]]) and the agent bar's choices ([[agent-bar]]). The order of `projects` is the tab order (#183): a new project goes at the end, and removing one leaves the others in their order. `roleSwitchesSaved` says whether the projects in it have saved the role switches they had before #326, and `needsJacobReplaced` whether `needs:jacob` was replaced with `needs:human` in their labels (#552); see "Older and newer files" below. |
+| `projects.json` | The registry: the selected project, and per project its base folder, the repos found and those that could not be used, its settings ([[project-settings]]), the paths of the role files it loaded among them ([[role-packs]]), the issue list's label filter ([[label-filter]]) and the agent bar's choices ([[agent-bar]]). The order of `projects` is the tab order (#183): a new project goes at the end, and removing one leaves the others in their order. `roleSwitchesSaved` says whether the projects in it have saved the role switches they had before #326, and `needsJacobReplaced` whether `needs:jacob` was replaced with `needs:human` in their labels (#552); see "Older and newer files" below. |
 | `layout.json` | The window's layout (#75, #126, #522): the widths of the agents pane and the issue list, the largest height of the strip under a team agent's terminal (`stripHeight`, [[pane-sizes]]), and whether the project box on top of the issue list is open. One for the whole app. No file, or no boolean for the box, is collapsed; no file, or no number for the strip, is its default height, 240 px. See [[kept-layout]]. |
 | `keep-awake.json` | Whether the keep-awake toggle is on, `{ "version": 1, "on": true }`. One for the whole app. No file is off. See [[keep-awake]]. |
 | `appearance.json` | The appearance from View > Appearance (#157) or the appearance switch (#163), `{ "version": 1, "appearance": "light" }`: `system`, `light` or `dark`. One for the whole app. No file is `system`, which follows the Mac. |
@@ -129,7 +129,10 @@ aside ([[chat-names]], [[usage-bar]]).
 default, so a file an older build wrote reads as it did then, plus the
 defaults of what it lacks, such as `gates` (#197), `wikiFolder` (#214),
 `autoQueue` and `autoQueueLeaveAlone` (#430), and `rolePacks` (#577)
-([[project-settings]]). A key the schema does not know is dropped on reading
+([[project-settings]]). Since #600 an entry of `rolePacks` is `{ path }`,
+and `isRolePack` drops an entry of #577's shape, `{ project, role }`,
+rather than failing the schema, which would set the whole file aside
+([[role-packs]]). A key the schema does not know is dropped on reading
 (a zod object strips it) and is gone from the file at the next write, so an
 older build forgets what a newer one added. Only `agentChoices` keeps keys it
 does not know. A `version` other than `1` fails the schema, and the file is

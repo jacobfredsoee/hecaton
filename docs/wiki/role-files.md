@@ -1,7 +1,7 @@
 ---
 title: Role files
 summary: The format of a role file and each of its facts, what makes one invalid, the built-in roles and their facts, the rules for your own roles, project roles in a project's repos with the drawing next to each and how one is made through an issue, and the example the app puts in your roles folder.
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -115,9 +115,11 @@ nowhere else ([[roles]]).
 
 **Project roles** (#533) are role files in a repo of a project, at
 `.hecaton/roles/<name>.md`. Each is a variant of the built-in role at its
-step: the same job and protocol, with knowledge of its own in skills. Any
-other project of the app can add one as a role pack (#577,
-[[role-packs]]).
+step: the same job and protocol, with knowledge of its own in skills. Only
+that project has them. Another project has a file in this format, from
+anywhere on this Mac, only by loading it as a role pack (#600,
+[[role-packs]]); a role several projects need is kept outside
+`.hecaton/roles/`, so the repo that holds it does not have it.
 
 ```
 ---
@@ -172,8 +174,8 @@ when the taskmaster picks one for it, in place of the built-in role there
 ([[lead-pick]]). A project role's `title` and `description` are what the
 taskmaster's brief lists to pick by.
 
-**The example.** **Open roles folder**, under the rows of the settings'
-Roles part, puts `example.md.txt` in your roles folder and shows the
+**The example.** **Open roles folder**, next to **Load role…** under the
+rows of the settings' Roles part, puts `example.md.txt` in your roles folder and shows the
 folder; in a test run it opens nothing on screen. Its name does not end in
 `.md`, so it is never loaded: it shows the format, with a researcher that
 looks something up and reports what it found, with no step, its approval not

@@ -1,7 +1,7 @@
 ---
 title: Project settings
-summary: Every setting of a project with its default, the Review token file's check on each system, the settings dialog's Roles part with every built-in role and project role on in a new project and the role packs it adds from other projects, the one-time save of older projects' switches and the taskmaster's choice of models and effort, its Merge gates part, keeping agents in their checkout, auto queue and the labels it leaves alone, the one-time rename of `needs:jacob` to `needs:human` in saved labels, and the wiki folder.
-updated: 2026-12-31
+summary: Every setting of a project with its default, the Review token file's check on each system, the settings dialog's Roles part with every built-in role and project role on in a new project and the role files it loads as role packs with Load role…, the one-time save of older projects' switches and the taskmaster's choice of models and effort, its Merge gates part, keeping agents in their checkout, auto queue and the labels it leaves alone, the one-time rename of `needs:jacob` to `needs:human` in saved labels, and the wiki folder.
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -30,7 +30,7 @@ reconciler's next run ([[merge-gates]]).
 | `roleSkills`: more skills for each role, by role name, added to the role's own in its brief (#196) | More skills for `<role title>`, one field per role, comma-separated | `{}`: none |
 | `gates`: whether each merge gate is on, as `approved`, `checks`, `blockers` and `mainHealthy` (#197) | Merge gates | each `true`. A project saved before #197, or a gate missing from it, has that gate on |
 | `wikiFolder`: the folder inside each repo of the project where it keeps its wiki, the same for all of them (#214) | Wiki folder | `docs/wiki`. A project saved before #214 has it, and its file is not changed for it |
-| `rolePacks`: the role packs the project added, project roles of other projects of the app, each by that project's id and the role's name, in the order added, each once (#577, [[role-packs]]) | **Add** under "Roles from other projects:", and **Remove** on a pack's row | `[]`: none, also for a project saved before #577 |
+| `rolePacks`: the role packs the project loaded, role files from anywhere on this Mac, each by its path in full, as picked, in the order loaded, each once (#600, [[role-packs]]) | **Load role…** at the end of Roles, and **Remove** on a pack's row | `[]`: none, also for a project saved before #577, and for one saved with #577's packs, which are dropped |
 
 ## Where the code is
 
@@ -60,13 +60,14 @@ reconciler's next run ([[merge-gates]]).
 - `src/main/roles/model.ts`: `chooseModel`, `chooseEffort` and the skills of
   a brief, from the agent, the project and the role file.
 - `src/main/ipc/handlers.ts`: `projects.getSettings` sends the settings, the
-  rows, the role packs the project can add (`offeredPacks`), the invalid
-  files of your roles folder (`invalidRoles`) and of the project's repos
-  (`invalidProjectRoles`), and `newTeamApprovers` ([[approval]]). `roleRows`
-  works out the rows and the offers for it and for `projects.roleRows`,
-  the one request that gives the dialog rows it has not saved, while you
-  add and remove packs ([[role-packs]]). `settingsArg`, the schema of
-  the settings the window sends, gives `keepInCheckout` its default too.
+  rows, the invalid files of your roles folder (`invalidRoles`) and of the
+  project's repos (`invalidProjectRoles`), and `newTeamApprovers`
+  ([[approval]]). `roleRows` works out the rows for it and for
+  `projects.roleRows`, the one request that gives the dialog rows it has
+  not saved, while you load and remove packs; `projects.pickRoleFiles`
+  shows the file picker of **Load role…** ([[role-packs]]). `settingsArg`,
+  the schema of the settings the window sends, gives `keepInCheckout` its
+  default too.
 - `src/renderer/src/projects/SettingsDialog.tsx`: the dialog, with
   `InvalidRoles`, the list of files that are not roles, used twice.
 - Tests: `src/main/projects/settings.test.ts`, `roles.test.ts`,
@@ -81,15 +82,16 @@ reconciler's next run ([[merge-gates]]).
 
 **Roles (#195).** A row per role the project has: every role in the
 [[roles]] library, the project's own project roles (#533) and the role
-packs it added (#577, [[role-packs]]). The roles at
+packs it loaded (#600, [[role-packs]]). The roles at
 a step come first, in the order their steps run, from the taskmaster at
 lead (#211) to the librarian at after, a project role after the built-in
 role at its step; then the roles with no step, built-in before yours, each
 by title. A role pack is placed as a project role is, among the project
 roles at its step by title. A row has
 the role's title, its description, where it comes from, "Built-in", "Yours",
-"From godot: .hecaton/roles/game-dev.md" or, for a pack, "From the project
-godot: .hecaton/roles/game-tester.md in gamedev-notes" (`RoleRow.from`), a
+"From godot: .hecaton/roles/game-dev.md" or, for a pack, its file's path
+with the home folder as `~`, "From
+~/workspace/fredsoe/gamedev-notes/roles/game-tester.md" (`RoleRow.from`), a
 pack's **Remove**, a switch, Model for and Effort for the
 role, the role's own skills and More skills. A project role that shows its
 letter and not its own icon says why under its description
@@ -162,16 +164,21 @@ own skills. The row says "Skills of the role: grill-me, tdd", or "none".
   `hecaton:` name here is not checked against the skills the app ships.
 - More skills for a role that is off, or whose file is gone, are kept.
 
-Then a row per role pack that cannot run, by its name, with the reason and
-**Remove** and nothing to switch (`RoleRow.problem`). Under the rows, two
-lists of files that are not valid roles, each file with its reason: "These
-files in your roles folder are not roles:", and "These files in the
-project's repos are not roles:", whose reasons name the repo
-([[role-files]]). Then "Roles from other projects:", the project roles of
-the other projects of the app, each with **Add**. **Add** and **Remove** are
-saved with **Save**: how they work is on [[role-packs]]. **Open roles
-folder** shows your roles folder. The dialog reads the rows when it opens,
-and again after each **Add** and **Remove**.
+Then a row per role pack that cannot run, by its file's name, with where
+it comes from, the reason and **Remove** and nothing to switch
+(`RoleRow.problem`). Under the rows, two lists of files that are not valid
+roles, each file with its reason: "These files in your roles folder are not
+roles:", and "These files in the project's repos are not roles:", whose
+reasons name the repo ([[role-files]]). The part ends with **Load role…**
+and **Open roles folder** side by side, and under both the note "Load role…
+adds a role file to this project only. Your roles folder holds roles for
+every project, which start from the agent bar only." (`LOAD_ROLE_HELP`),
+which is also each button's description for a screen reader. **Load
+role…** picks one or several role files, each a row of its own, and it and
+**Remove** are saved with **Save**: how they work is on [[role-packs]].
+**Open roles folder** shows your roles folder ([[role-files]]). The dialog
+reads the rows when it opens, and again after each **Load role…** and
+**Remove**.
 
 **Merge gates (#197, decision 29).** Above Roles, a switch per gate, each a
 checkbox with the role `switch`, saved with **Save** like the other settings.
@@ -393,7 +400,8 @@ not settings: the bar sets them, one icon at a time ([[agent-bar]]).
   the old name ([[label-filter]]). No saved project had one.
 - 2026-12-22 (#537): the dialog reads the roles when it opens, so a change
   to a role file while it is open, in your roles folder or a repo, shows on
-  the next open, or after the next **Add** or **Remove** of a role pack.
+  the next open, or after the next **Load role…** or **Remove** of a role
+  pack.
 - 2026-12-17 (#377): the writes into the saved role settings
   (`src/main/projects/settings.ts`) still assign by the role's name into
   plain objects. That is safe for `constructor`, since `ROLE_NAME` decides
