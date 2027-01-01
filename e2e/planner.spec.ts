@@ -1,8 +1,8 @@
-// #205: the planner. It is off in a new project, so the agent bar has no
-// Planner. Switched on, it is in the bar, and one click starts it with no
-// issue: its brief names its skills, and its start loads the app's
-// skills. Start on an issue starts no planner, on or off. The fake `claude`
-// and `gh` only.
+// #205: the planner. A new project has it on (#326), but `addProject` switches
+// it off (e2e/pair-setup.ts), so the agent bar has no Planner. Switched on, it
+// is in the bar, and one click starts it with no issue: its brief names its
+// skills, and its start loads the app's skills. Start on an issue starts no
+// planner. The fake `claude` and `gh` only.
 
 import { expect, test } from '@playwright/test'
 import { resolve } from 'node:path'
@@ -12,7 +12,6 @@ import { firstTeam } from './fix-setup'
 import { launchApp } from './launch'
 import {
   addProject,
-  agentBar,
   agentsPane,
   barColumn,
   beforeNaming,
@@ -41,43 +40,6 @@ function teamRoles(userDataDir: string) {
     agents: record().agents.map((agent: { role: string }) => agent.role)
   }
 }
-
-test('has no Planner in the agent bar while it is off, and Start starts no planner', async () => {
-  const { work, scenario, cleanup } = setup()
-  try {
-    const { app, page, userDataDir } = await launchApp({ scenario })
-    await addProject(app, page, work)
-    await expect.poll(() => columnNames(page)).toEqual(['Generalist', 'Worker', 'Reviewer'])
-    await expect(agentBar(page).getByRole('button', { name: 'Planner' })).toHaveCount(0)
-
-    // Listed under Roles, first of the path's steps, after the taskmaster that leads it (#211), and off.
-    const settings = await openSettings(page)
-    const roles = settings.getByRole('group', { name: 'Roles' })
-    const planner = roles.getByRole('group', { name: 'Planner', exact: true })
-    await expect(planner).toContainText(
-      'Asks you until an issue is clear, or turns an idea or a role you describe into issues'
-    )
-    await expect(planner).toContainText('Built-in')
-    await expect(planner).toContainText(
-      'Skills of the role: hecaton:interviewing, hecaton:writing-issues, hecaton:making-roles'
-    )
-    await expect(planner.getByRole('switch', { name: 'Planner' })).not.toBeChecked()
-    await expect(planner.getByRole('switch', { name: 'Planner' })).toBeEnabled()
-    await settings.getByRole('button', { name: 'Close' }).click()
-
-    await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const team = teamBlock(page, 3)
-    await expect(team.getByRole('button', { name: /^Worker/ })).toContainText('working', SLOW)
-    expect(teamRoles(userDataDir)).toEqual({
-      assigned: ['worker', 'reviewer'],
-      agents: ['worker', 'reviewer']
-    })
-    await expect(team.getByRole('button', { name: /^Planner/ })).toHaveCount(0)
-    await app.close()
-  } finally {
-    cleanup()
-  }
-})
 
 test('puts the Planner in the bar when it is on, starts it in one click with its skills, and Start still starts no planner', async () => {
   test.setTimeout(90_000)

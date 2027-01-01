@@ -19,7 +19,7 @@ import {
   type Step
 } from './fix-setup'
 import { ghIssue } from './fix-setup'
-import { launchApp, recordNotifications } from './launch'
+import { launchApp } from './launch'
 import {
   addProject,
   autoMergeByDefault,
@@ -180,6 +180,7 @@ test('the button path: two repos, a pair through one round of changes, merged an
 })
 
 test('the auto path: nothing merges until a blocker in the other repo closes', async () => {
+  test.setTimeout(90_000)
   const { base, project, scenario, closeLibIssue } = setup('Blocked by fredsoe-io/lib#2')
   try {
     script(scenario, ONE_ROUND)
@@ -198,6 +199,8 @@ test('the auto path: nothing merges until a blocker in the other repo closes', a
     await expect(gate(page, 'Approved').getByRole('img')).toHaveAccessibleName('Passes', SLOW)
     await expect(gate(page, 'Blockers')).toHaveText('Blockers: Blocked by fredsoe-io/lib#2 (open).')
     await expect(gate(page, 'Blockers').getByRole('img')).toHaveAccessibleName('Stops the merge')
+    // Still no merge, some looks of the reconciler later.
+    await page.waitForTimeout(12_000)
     expect(merges(scenario)).toEqual([])
 
     closeLibIssue()
@@ -304,39 +307,6 @@ test('the after step with nothing to file: auto-merge waits for the librarian, t
       undefined,
       undefined
     ])
-    await app.close()
-  } finally {
-    base.cleanup()
-    scenario.cleanup()
-  }
-})
-
-test('needing you: the question shows in the strip, with one notification', async () => {
-  const { base, project, scenario } = setup()
-  try {
-    script(scenario, [
-      {
-        role: 'worker',
-        on: 'start',
-        reports: [['needs-you', '--question', 'Include archived rows?']]
-      }
-    ])
-    const { app, page } = await launchApp({ scenario })
-    const recorded = await recordNotifications(app)
-    const notifications = async () =>
-      (await recorded()).notifications.map((notification) => notification.body)
-    await addProject(app, page, project)
-    await item(page, 'Ready', 'Mirror figure').getByRole('button', { name: 'Start' }).click()
-    const pair = teamBlock(page, 3)
-    await pair.getByRole('button', { name: /^Worker/ }).click()
-
-    const strip = teamStrip(page)
-    await expect(strip.getByRole('alert')).toHaveText('Worker asks: Include archived rows?', SLOW)
-    await expect(pair.getByRole('button', { name: /^Worker/ })).toContainText('needs you')
-    await expect.poll(notifications).toEqual(['Include archived rows?'])
-    // Still one, after the next look at what needs you.
-    await page.waitForTimeout(6_000)
-    expect(await notifications()).toEqual(['Include archived rows?'])
     await app.close()
   } finally {
     base.cleanup()

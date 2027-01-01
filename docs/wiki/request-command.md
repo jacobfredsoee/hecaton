@@ -1,7 +1,7 @@
 ---
 title: The request command
 summary: How the taskmaster, or a question librarian, runs the request command, `hecaton-request`, its forms, what it checks before it writes, the request line, the app's two answer lines, what it prints and how long it waits.
-updated: 2026-12-23
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -44,8 +44,8 @@ and so are its build and the way its allow rule is written
   `src/main/roles/builtin.ts`: `leadValues`, which gives it to the brief as
   `{{request}}`.
 - Tests: `src/cli/request-args.test.ts`, `src/cli/request-answer.test.ts`,
-  `test/request-cli.test.ts`, and `e2e/requests.spec.ts`
-  ([[end-to-end-tests]]).
+  `test/request-cli.test.ts`, and `e2e/answer.spec.ts`, whose worker runs
+  it from its brief and is refused ([[end-to-end-specs]]).
 
 ## How it works
 

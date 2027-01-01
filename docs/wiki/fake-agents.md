@@ -1,7 +1,7 @@
 ---
 title: Fake agents
 summary: How the fake `claude` plays a team's agents, an agent from the agent bar and a chat in the end-to-end tests from a script, a chat that starts idle, how a spec gives it a conversation and how it stops it, a typed line with no step for it, a team agent shown working once its step is done, the record it keeps of each request they ran, and `script`, `requests` and `typedByRole`, with which a spec writes the script and reads back what happened.
-updated: 2026-12-29
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -124,8 +124,8 @@ the call:
 - `e2e/taskmaster.spec.ts` has `printed(scenario)`, which keeps `args`,
   `status` and `stdout` of each record, as its polls compare whole objects
   with `toEqual`. It reads no file of its own.
-- `e2e/answer.spec.ts` and `e2e/requests.spec.ts` compare the whole record,
-  with `id: expect.any(String)`.
+- `e2e/answer.spec.ts` compares the whole record, with
+  `id: expect.any(String)`.
 
 ## Decisions
 

@@ -202,8 +202,8 @@ compare. That is how #333 found the two `AgentService` tests below.
 - 2026-12-16 (#335): in the teardown of `globalSetup`, if removing the run
   folder throws, that error replaces the message that names the leftovers.
 - 2026-12-16 (#335): the restart tests in `e2e/layout.spec.ts`,
-  `e2e/appearance.spec.ts`, `e2e/appearance-switch.spec.ts` and
-  `e2e/tab-order.spec.ts` make their data folder before their first `try`.
+  `e2e/appearance-switch.spec.ts` and `e2e/tab-order.spec.ts` make their
+  data folder before their first `try`.
   When the first half fails, the folder is left to the run folder's
   removal, and the teardown names it on a run that already fails.
 - 2026-12-17 (#412): `src/main/pairs/service.test.ts` takes a team's

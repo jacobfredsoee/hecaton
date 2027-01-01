@@ -1,7 +1,7 @@
 ---
 title: Requests
 summary: How the taskmaster asks the app to start, bring back or skip a step with a request, the rules that refuse one in order with their reasons, what the app does with one it accepts, how each request is answered once, and what reads the app's answers, each by its outcome.
-updated: 2026-12-23
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -47,8 +47,9 @@ lines and what it prints are on [[request-command]].
   or failure at its request.
 - Tests: `src/main/pairs/requests.test.ts`, "requests (#208)" in
   `service.test.ts`, the #208 cases in `team.test.ts` and
-  `describe.test.ts`, and `e2e/requests.spec.ts` and `e2e/taskmaster.spec.ts`
-  ([[end-to-end-tests]]).
+  `describe.test.ts`, and `e2e/answer.spec.ts`, whose worker is refused
+  because only the role that leads the issue can make a request, and
+  `e2e/taskmaster.spec.ts` ([[end-to-end-specs]]).
 
 ## How it works
 
