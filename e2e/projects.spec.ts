@@ -1,10 +1,10 @@
-import { expect, test, type ElectronApplication } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { launchApp } from './launch'
-import { addProject, boxOf, issuesPane } from './pair-setup'
+import { addProject, answerFilePicker, boxOf, issuesPane } from './pair-setup'
 
 const GH_URL =
   'https://api.github.com/graphql?owner=fredsoe-io&name=finans-api&states=OPEN&first=100&after=Y3Vyc29yOnYyOpHOAAAAAA'
@@ -34,16 +34,6 @@ interface PageGlobals {
   }
 }
 
-/** Makes the system folder picker answer as if it was cancelled. */
-async function cancelFolderPicker(app: ElectronApplication): Promise<void> {
-  await app.evaluate(({ dialog }) => {
-    dialog.showOpenDialog = (async () => ({
-      canceled: true,
-      filePaths: []
-    })) as typeof dialog.showOpenDialog
-  })
-}
-
 test('adds a project, shows its repos, keeps it across a restart and removes it', async () => {
   const base = tempFolder('hecaton-project-')
   // The restart reuses the data folder, so it is the test's own (#333).
@@ -68,7 +58,7 @@ test('adds a project, shows its repos, keeps it across a restart and removes it'
     ).toBeVisible()
 
     // A cancelled picker adds nothing.
-    await cancelFolderPicker(first.app)
+    await answerFilePicker(first.app, null)
     await first.page.getByRole('button', { name: 'Add project' }).click()
     await expect(tabs.getByRole('tab')).toHaveCount(0)
 

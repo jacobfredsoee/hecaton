@@ -71,7 +71,8 @@ A check of the whole app starts it as `e2e/launch.ts` does, without its fakes.
   one frame a second ([[checks-on-windows]]). Do not use `launchApp` of
   `e2e/launch.ts`: it always puts the fakes first. Leave
   `HECATON_E2E_PROGRAMS` unset, which names the fakes on Windows. To add a
-  project, replace `dialog.showOpenDialog` as `e2e/pair-setup.ts` does, and
+  project, replace `dialog.showOpenDialog` as `answerFilePicker` in
+  `e2e/pair-setup.ts` does, and
   pick a checkout Claude Code already trusts, such as the slot's own folder.
   Every session it starts is real, so stop and remove each one afterwards
   (#464).

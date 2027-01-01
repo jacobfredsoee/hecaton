@@ -19,6 +19,7 @@ import {
   addProject,
   agentBar,
   agentsPane,
+  answerFilePicker,
   columnNames,
   item,
   openSettings,
@@ -108,12 +109,7 @@ async function selectProject(page: Page, name: string): Promise<void> {
 
 /** Picks these files in the system file picker with Load role… in the Roles part. */
 async function loadRoles(app: ElectronApplication, part: Locator, paths: string[]): Promise<void> {
-  await app.evaluate(({ dialog }, picked) => {
-    dialog.showOpenDialog = (async () => ({
-      canceled: false,
-      filePaths: picked
-    })) as typeof dialog.showOpenDialog
-  }, paths)
+  await answerFilePicker(app, paths)
   await part.getByRole('button', { name: 'Load role…' }).click()
 }
 

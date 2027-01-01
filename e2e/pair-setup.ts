@@ -52,6 +52,19 @@ export function setup(titles: Partial<Record<number, string>> = {}): {
   return { base, work: origin.work, origin: origin.origin, scenario, cleanup }
 }
 
+/** Makes the system file picker answer with these paths, or as cancelled for `null`. */
+export async function answerFilePicker(
+  app: ElectronApplication,
+  filePaths: string[] | null
+): Promise<void> {
+  await app.evaluate(({ dialog }, picked) => {
+    dialog.showOpenDialog = (async () => ({
+      canceled: picked === null,
+      filePaths: picked ?? []
+    })) as typeof dialog.showOpenDialog
+  }, filePaths)
+}
+
 /**
  * Adds a base folder as a project through Add project. Its team is the worker
  * and the reviewer, as a new project's was before #326: once it is the
@@ -65,12 +78,7 @@ export async function addProject(
   folder: string,
   { fullSuite = false }: { fullSuite?: boolean } = {}
 ): Promise<void> {
-  await app.evaluate(({ dialog }, picked) => {
-    dialog.showOpenDialog = (async () => ({
-      canceled: false,
-      filePaths: [picked]
-    })) as typeof dialog.showOpenDialog
-  }, folder)
+  await answerFilePicker(app, [folder])
   await page.getByRole('button', { name: 'Add project' }).click()
   if (fullSuite) return
   // A tab's title is its project's base folder, as the app keeps it: the real path.
