@@ -3,7 +3,7 @@
 // function it is given, so every rule is unit tested. Messages say what to
 // do, because an agent reads them.
 
-import nodePath, { isAbsolute, type PlatformPath } from 'node:path'
+import nodePath, { isAbsolute } from 'node:path'
 
 /** The real path of a file or folder that exists, with its links resolved, or null when there is none. */
 export type RealPath = (path: string) => string | null
@@ -60,7 +60,7 @@ export function resolvedPath(
   path: string,
   cwd: string,
   realPath: RealPath,
-  paths: PlatformPath = nodePath
+  paths: typeof nodePath = nodePath
 ): string {
   const full = paths.isAbsolute(path) ? path : `${cwd}${paths.sep}${path}`
   const root = paths.parse(full).root
@@ -86,7 +86,7 @@ export function resolvedPath(
 }
 
 /** Whether `path` is `folder` or inside it. Both are resolved. */
-function isInside(path: string, folder: string, paths: PlatformPath): boolean {
+function isInside(path: string, folder: string, paths: typeof nodePath): boolean {
   const rest = paths.relative(folder, path)
   return (
     rest === '' || (rest !== '..' && !rest.startsWith(`..${paths.sep}`) && !paths.isAbsolute(rest))
@@ -104,7 +104,7 @@ export function guardDecision(
   edit: Edit,
   folders: GuardFolders,
   realPath: RealPath,
-  paths: PlatformPath = nodePath
+  paths: typeof nodePath = nodePath
 ): GuardDecision {
   const path = resolvedPath(edit.path, edit.cwd, realPath, paths)
   const allowed = [

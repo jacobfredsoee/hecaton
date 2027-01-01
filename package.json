@@ -7,7 +7,7 @@
   "description": "A desktop app that runs Claude Code sessions on your issues.",
   "main": "./out/main/index.js",
   "engines": {
-    "node": ">=24.24.0 <25"
+    "node": ">=26.15.1 <27"
   },
   "scripts": {
     "postinstall": "install-electron",
@@ -37,7 +37,7 @@
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
     "@types/mdast": "^4.0.4",
-    "@types/node": "^24.19.5",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

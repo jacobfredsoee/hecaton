@@ -1,7 +1,7 @@
 // Parsing and checking the report command's arguments. Pure, so every rule is
 // unit tested. Messages say what to fix, because an agent reads them.
 
-import nodePath, { type PlatformPath } from 'node:path'
+import nodePath from 'node:path'
 import {
   AGENT_EVENT_TYPES,
   MAX_LINE_TEXT,
@@ -50,7 +50,7 @@ export interface AgentIdentity {
  */
 export function checkIdentity(
   values: ReadonlyMap<string, string>,
-  paths: PlatformPath = nodePath
+  paths: typeof nodePath = nodePath
 ): AgentIdentity | { error: string } {
   for (const flag of ['log', 'agent', 'role', 'token'] as const) {
     if (!values.get(flag)) return { error: `--${flag} is required.` }
