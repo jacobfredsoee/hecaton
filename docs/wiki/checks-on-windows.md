@@ -68,8 +68,8 @@ POSIX paths. These were bugs in the app, fixed in #582:
 - A terminal's tab was named by the program's whole path (`programName`).
 
 With them fixed, the whole line passes: of 3353 unit tests 3310 passed and 43
-skipped, and of 151 end-to-end tests 146 passed and 5 skipped, in 13 minutes
-with both running at once.
+skipped, and of 151 end-to-end tests 146 passed and 5 skipped. Each suite
+takes 10 to 15 minutes.
 
 **Line endings.** `* text=auto eol=lf` checks every text file out with LF on
 every system, whatever `core.autocrlf` says, and git tells binary files
@@ -240,6 +240,10 @@ and `\/` in a regex.
   made a restore point, tests that take 12 s took up to 50 s (#582). When tests
   time out in files you did not change, look in Event Viewer's System log for
   the time of the run, and run again.
+- **Run one suite at a time**, as the line in `CLAUDE.md` does. With every
+  core busy, Electron itself takes 17 to 60 s to shut down after `quit`,
+  against 0.3 s on a quiet PC, also in an app with no terminal. A spec then
+  passes every step and times out at `app.close()` (#582).
 - **"EPERM, Permission denied" on a temporary folder hides another error.**
   A spec that fails before it closes the app removes its folder while the
   app's programs still run in it, and Windows refuses. The real failure is the
