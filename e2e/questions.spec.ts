@@ -235,8 +235,13 @@ test('a question the taskmaster does not answer comes to you after the wait, say
     await expect(team.getByRole('img', { name: 'Needs you' })).toHaveCount(1)
     await worker.click()
     const strip = teamStrip(page)
+    // The notification comes from a fresh view every 5 seconds, and the
+    // strip from the reconciler, which runs every 10 seconds while the log
+    // does not change. So the strip can come more than 5 seconds after the
+    // notification (#616).
     await expect(strip.getByRole('alert')).toHaveText(
-      `Worker asks: ${SECOND}The taskmaster did not answer.`
+      `Worker asks: ${SECOND}The taskmaster did not answer.`,
+      SLOW
     )
     await expect(
       strip.getByRole('list', { name: 'Questions' }).getByRole('listitem').nth(0)

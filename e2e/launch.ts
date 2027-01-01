@@ -14,13 +14,14 @@ import { withoutGitRepo } from '../test/helpers/git'
 export const PROJECT_ROOT = join(__dirname, '..')
 
 /**
- * Chromium's own switches for a launch. On Windows a window that is never
- * shown draws about one frame a second, whatever `backgroundThrottling` says.
- * A click waits for two frames, and a terminal fits and draws on one, so
- * tests ran out of time. With no frame rate limit it draws about 60 a second,
- * as on macOS (#582).
+ * Chromium's own switches for a launch. On Windows, and on Linux under
+ * `xvfb-run` as the CI workflow runs it, a window that is never shown draws
+ * about one frame a second, whatever `backgroundThrottling` says. A click
+ * waits for two frames, and a terminal fits and draws on one, so tests ran
+ * out of time. With no frame rate limit it draws about 60 a second, as on
+ * macOS (#582, #616).
  */
-const CHROMIUM_SWITCHES = process.platform === 'win32' ? ['--disable-frame-rate-limit'] : []
+const CHROMIUM_SWITCHES = process.platform === 'darwin' ? [] : ['--disable-frame-rate-limit']
 
 export interface LaunchedApp {
   app: ElectronApplication

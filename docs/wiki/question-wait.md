@@ -1,7 +1,7 @@
 ---
 title: When a question comes to you
-summary: How a question with the taskmaster, or with a librarian it asked, still comes to you, at once or after the wait, which line the wait starts on (`waitOn`), and how the window learns of a change with no new line.
-updated: 2026-12-23
+summary: How a question with the taskmaster, or with a librarian it asked, still comes to you, at once or after the wait, which line the wait starts on (`waitOn`), how the window learns of a change with no new line, and why the strip can come up to 10 seconds after the notification.
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -61,8 +61,17 @@ changes where a question stands with nothing new in the log, and the
 window's view is sent only when the log or the sessions change. So
 `noteQuestions` compares each pair's question states with the reconciler's
 run before, and calls `onGates`, which sends the agents view again, when
-they differ. What needs you is collected from a fresh view every 5 seconds,
-so the notification would come without it, but the strip would lag.
+they differ. What needs you is collected from a fresh view every 5 seconds
+(`updateBadges` on `badgesTimer` in `src/main/index.ts`), so the notification
+would come without it, but the strip would lag.
+
+**The strip can come after the notification.** `noteQuestions` runs only
+when the reconciler does, which, with no new line in the log and no change
+in the sessions, is on its 10-second timer (`reconcileTimer`,
+[[reconciler]]). So after a wait runs out the notification can come first,
+and the strip's alert up to about 10 seconds later. A test that waits for the
+strip after the notification gives it more than the default 5 seconds, as
+`e2e/questions.spec.ts` gives it `SLOW` (#616).
 
 **The wait in tests.** `src/main/index.ts` reads `HECATON_E2E_STUCK_MS` once
 and gives it to `PairService` alone (`stuckAfterMs`). `PairService.questionWait()`
@@ -81,6 +90,10 @@ is the one reader of it: the reconciler (`describe`) and the window's view
   as silent while the line waits. The librarian gets the same wait, through
   the same `silentSince`, from its start, as the issue suggested. Ruled out:
   starting the lead's wait again when the answer is saved.
+- 2027-01-01 (#616): the strip may come up to a reconciler run after the
+  notification, and a test that checks both waits for it. Ruled out:
+  changing the app's timers, for a lag of seconds between two signs of the
+  same question.
 
 ## Gotchas
 

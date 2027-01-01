@@ -22,7 +22,7 @@ Unit and integration tests run with Vitest. **No test calls the real
 run gets a temp folder of its own, and a run that leaves a folder behind
 fails ([[test-folders]]). There is no CI on GitHub (#158): the pre-PR checks
 in [`CLAUDE.md`](../../CLAUDE.md#pre-pr-checks) are the only gate, and the CI
-workflow runs them on Linux only when started by hand.
+workflow runs them on Linux only when started by hand ([[checks-on-linux]]).
 
 What only the real Claude Code can show is checked by hand once, and written
 on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
@@ -60,7 +60,8 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   in `launch.ts`, `fix-setup.ts` and `colours.ts` ([[end-to-end-helpers]]).
   The specs take the fakes and the git helpers from `test/helpers/`, as the
   unit tests do.
-- `.github/workflows/ci.yml`: runs only when started by hand (#158).
+- `.github/workflows/ci.yml`: the CI workflow, which runs only when started
+  by hand (#158), on Linux ([[checks-on-linux]]).
 
 ## How it works
 

@@ -180,9 +180,12 @@ compare. That is how #333 found the two `AgentService` tests below.
   `hecaton-*` folder in the temp folder would lose it to a test run.
 - **A test's project is in the temp folder.** Every test folder, a test's
   project among them, is in the run folder, which is `TMPDIR`. So code that
-  allows "the temp folder" allows the test's project too: a test of the edit
-  guard gives the guard a `TMPDIR` of its own, as
-  `e2e/keep-in-checkout.spec.ts` does ([[edit-guard]]).
+  allows "the temp folder" allows the test's project too. Where the run had
+  no `TMPDIR`, as on the CI workflow's Linux runner, the run folder is under
+  `/tmp` ([[checks-on-linux]]), so code that allows `/tmp` allows it too,
+  whatever `TMPDIR` a test then gives. A test of such code, such as of the
+  edit guard, uses a path outside every temp folder: see [[edit-guard]],
+  Gotchas.
 - The launched app gets the run's `TMPDIR`, but Chromium keeps its
   single-instance socket where it did, outside the run folder, so the length
   limit of a socket's path is no risk.

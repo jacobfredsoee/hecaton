@@ -67,8 +67,9 @@ A check of the whole app starts it as `e2e/launch.ts` does, without its fakes.
 - **The app itself, against the real `claude`, `gh` and `git`.** Build it, and
   start it from the source folder with Playwright's `_electron.launch`, with
   `HECATON_E2E=1`, so the window stays hidden, and a `--user-data-dir` of its
-  own. On Windows add `--disable-frame-rate-limit`, or the hidden window draws
-  one frame a second ([[checks-on-windows]]). Do not use `launchApp` of
+  own. On Windows, and on Linux under `xvfb-run`, add
+  `--disable-frame-rate-limit`, or the hidden window draws one frame a second
+  ([[checks-on-windows]], [[checks-on-linux]]). Do not use `launchApp` of
   `e2e/launch.ts`: it always puts the fakes first. Leave
   `HECATON_E2E_PROGRAMS` unset, which names the fakes on Windows. To add a
   project, replace `dialog.showOpenDialog` as `answerFilePicker` in

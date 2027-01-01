@@ -40,8 +40,8 @@ from `CLAUDE.md` there, in Git Bash, the shell Claude Code uses on Windows.
 - `test/global-setup.ts`: `useTempFolder`, which sets `TEMP` and `TMP` too.
 - `test/helpers/git.ts`: `core.autocrlf=false` in every test repo
   ([[test-repos]]).
-- `e2e/launch.ts`: `CHROMIUM_SWITCHES`. `e2e/pair-setup.ts`:
-  `afterDa1Answer`.
+- `e2e/launch.ts`: `CHROMIUM_SWITCHES`, the frame rate switch, on every
+  system but macOS. `e2e/pair-setup.ts`: `afterDa1Answer`.
 - `vitest.config.mts` and `playwright.config.ts`: the longer timeouts.
 - Tests: `src/main/platform/test-programs.test.ts` (the parser, the gate, a
   name not listed, a prototype key such as `toString`, and a malformed
@@ -112,7 +112,9 @@ with `/bin/sh` elsewhere.
 **The hidden window.** A window that is never shown draws about one frame a
 second on Windows, even with `backgroundThrottling` off, and Playwright waits
 for frames before each click. `launchApp` passes `--disable-frame-rate-limit`
-there, which gives about 58 frames a second.
+there, which gives about 58 frames a second. It is not Windows' alone: Linux
+under `xvfb-run` draws the same, so the switch is on every system but macOS
+([[end-to-end-tests]], [[checks-on-linux]], #616).
 
 **The console.** A program runs in a console (ConPTY), not a plain terminal,
 and that changes what a test sees:

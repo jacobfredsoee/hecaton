@@ -7,6 +7,7 @@
 import { expect, test } from '@playwright/test'
 import { spawnSync } from 'node:child_process'
 import { realpathSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { flagValue } from '../test/helpers/fakes'
 import { firstTeam } from './fix-setup'
@@ -60,15 +61,16 @@ test("starts a team's agent with the guard, and shows an edit it refused on the 
     const { record } = firstTeam(userDataDir)
     expect(command).toContain(`--agent worker-1 --checkout ${record().slot.path}`)
 
-    // Claude Code runs it before the worker writes to your own working copy.
-    // The test's temp folder holds the project, so the hook gets another, as a
-    // session's temp folder never holds the project.
-    const outside = join(realpathSync(work), 'README.md')
+    // Claude Code runs it before the worker writes outside its checkout, here
+    // to a file in your home folder: the guard only decides, and writes no
+    // file. Not to the test's project, which is in the run's temp folder. The
+    // guard allows that, and on Linux it is in /tmp, which the guard always
+    // allows (#616).
+    const outside = join(realpathSync(homedir()), 'hecaton-outside-the-checkout', 'README.md')
     const call = { cwd: work, tool_name: 'Write', tool_input: { file_path: outside, content: 'x' } }
     const run = spawnSync('/bin/sh', ['-c', command], {
       input: JSON.stringify(call),
-      encoding: 'utf8',
-      env: { ...process.env, TMPDIR: scenario.dir }
+      encoding: 'utf8'
     })
     expect(JSON.parse(run.stdout).hookSpecificOutput.permissionDecision).toBe('deny')
 

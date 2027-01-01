@@ -41,7 +41,8 @@ running. It is MIT licensed. Which Node runs what is on [[node-versions]].
 - `scripts/version.mjs`: works out the version. `scripts/version.d.mts`: its
   types. `test/version.test.ts`: its tests, against temporary repositories.
 - `src/main/env.d.ts`: declares `__APP_VERSION__`.
-- `.github/workflows/ci.yml`: runs only when started by hand (#158).
+- `.github/workflows/ci.yml`: runs only when started by hand (#158), on
+  Linux ([[checks-on-linux]]).
 
 ## How it works
 
