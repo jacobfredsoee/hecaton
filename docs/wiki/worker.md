@@ -1,7 +1,7 @@
 ---
 title: The worker
-summary: The built-in role at the build step: its brief and its steps, the rules it shares with the reviewer and the librarian, the rule of three, and who runs the pre-PR checks.
-updated: 2026-12-23
+summary: The built-in role at the build step: its brief and its steps, the pull request on an empty commit when the work needs no change, the rules it shares with the reviewer and the librarian, the rule of three, and who runs the pre-PR checks.
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -86,6 +86,15 @@ change. When it asks for anything else, the worker reports `needs-you`.
     understand the work; it never changes what the issue asks
     ([[answers]]).
 
+**When the work needs no change (#588)**, such as an issue that asks for a
+check run and every check passes, the worker still opens the pull request,
+on one empty commit (`git commit --allow-empty`) on the default branch, so
+its tree is the default branch's. The body holds what came out, such as the
+run with its counts, the system and the commit, and says the checks passed
+on that head. The reviewer reviews it as any other pull request, and the
+librarian writes the result to the wiki in it before the merge, since only
+the librarian changes the wiki (decision 37, see [[decisions]]).
+
 **The rules it shares** with the reviewer ([[reviewer]]) and the librarian
 ([[librarian]]), each in its brief's `## Rules`:
 
@@ -148,6 +157,13 @@ code. The checks are the repo's: in this repo `CLAUDE.md`'s "Pre-PR checks"
 
 ## Decisions
 
+- 2027-01-01 (#588): an issue whose work needs no change gets its pull
+  request on an empty commit, which carries the result for the reviewer and
+  the librarian's wiki note, as a comment on the issue set out before the
+  build. Ruled out: the worker writing the note itself, since only the
+  librarian changes the wiki (decision 37); and no pull request, which
+  leaves the result unreviewed and the librarian's note with no pull
+  request to go in.
 - 2026-12-15 (#236): the rule of three, decided with Jacob after the review
   of #235 found a third copy of the same file-exists check. A third copy is
   filed as an issue of its own, the one exception to decision 38, so the

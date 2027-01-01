@@ -67,7 +67,8 @@ POSIX paths. These were bugs in the app, fixed in #582:
 
 With them fixed, the whole line passes: of 3353 unit tests 3310 passed and 43
 skipped, and of 151 end-to-end tests 146 passed and 5 skipped. Each suite
-takes 10 to 15 minutes.
+takes 10 to 15 minutes. On the Mac the whole line passed after #587 too,
+every test run and none skipped ([[testing]], #588).
 
 **Line endings.** `* text=auto eol=lf` checks every text file out with LF on
 every system, whatever `core.autocrlf` says, and git tells binary files
@@ -189,6 +190,9 @@ an `expect` in one 15 s: starting an agent took over 5 s on a busy PC.
 
 ## Known debt
 
+- 2027-01-01 (#589): #582 is closed with its "It still passes on the Mac"
+  box unticked, though #588's run on the Mac settles it ([[testing]]).
+  Ticking the box ends this note.
 - 2027-01-01 (#587): on Windows the `git` tag in `vitest.config.mts` gives
   60 s, the same as the default there, so the tag changes nothing.
 - 2026-12-28 (#568): `testProgram` reads `env['HECATON_E2E']` and
