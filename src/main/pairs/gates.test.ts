@@ -172,12 +172,6 @@ describe('computeGates', () => {
   describe('Approved, without a review account', () => {
     it.each([
       [
-        'a valid approve event on the head commit',
-        [verdict('approve', HEAD)],
-        true,
-        'Approved by the reviewer on the head commit.'
-      ],
-      [
         'a short head commit in the event',
         [verdict('approve', 'def5678')],
         true,
@@ -505,24 +499,11 @@ describe('computeGates', () => {
       ).toEqual([['main-healthy', ['trunk']]])
       expect(waiting({ pipeline: null })).toEqual([['main-healthy', ['main']]])
     })
-
-    it('says nothing for an open gate', () => {
-      expect(computeGates(input({})).map((gate) => gate.waitingFor)).toEqual([
-        undefined,
-        undefined,
-        undefined,
-        undefined
-      ])
-    })
   })
 
   describe('a switch per gate (#197)', () => {
     const names = (change: Partial<GatesInput>) => computeGates(input(change)).map((g) => g.name)
     const on = { approved: true, checks: true, blockers: true, mainHealthy: true }
-
-    it('keeps all four gates, as before, with every switch on', () => {
-      expect(names({ switches: on })).toEqual(['approved', 'checks', 'blockers', 'main-healthy'])
-    })
 
     it('leaves out each gate that is off, also one that would be closed', () => {
       const closedEverywhere: Partial<GatesInput> = {

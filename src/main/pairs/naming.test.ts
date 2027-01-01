@@ -94,16 +94,6 @@ describe('pairSessionName (#140)', () => {
       'hecaton-boardgame-rag-oracle-api-3-worker'
     )
   })
-
-  it('names a talk the same way', () => {
-    expect(talkSessionName('memini', repoPart('memini', 'memini', ['memini']), 12)).toBe(
-      'hecaton-memini-12-talk'
-    )
-    const repos = ['finansberegner-backend', 'finansberegner-app']
-    expect(
-      talkSessionName('finansberegner', repoPart('finansberegner', 'finansberegner-app', repos), 7)
-    ).toBe('hecaton-finansberegner-app-7-talk')
-  })
 })
 
 describe('session names of one project (#140)', () => {
@@ -180,11 +170,5 @@ describe('escapeRegExp (#519)', () => {
       expect(new RegExp(`^${escapeRegExp(char)}$`).test(char)).toBe(true)
     }
     expect(escapeRegExp('a.p')).toBe('a\\.p')
-  })
-
-  it('makes a project id such as a.p match only itself', () => {
-    const pattern = new RegExp(`^${escapeRegExp('a.p')}$`)
-    expect(pattern.test('a.p')).toBe(true)
-    expect(pattern.test('axp')).toBe(false)
   })
 })

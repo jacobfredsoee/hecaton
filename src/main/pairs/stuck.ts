@@ -29,7 +29,7 @@ export interface StuckInput {
   /** The merge gates in order, each closed one with the time it was first seen closed. */
   gates: { gate: Gate; closedSince: number | null }[]
   /** The after step's hold (#217), with the time it was first seen, or null. */
-  hold?: { hold: MergeHold; since: number | null } | null
+  hold: { hold: MergeHold; since: number | null } | null
   /**
    * The last time anyone in the pair acted: an agent's report, a hand-off, or
    * an agent seen at work. In milliseconds.

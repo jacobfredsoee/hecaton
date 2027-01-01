@@ -21,6 +21,7 @@ function input(change: Partial<StuckInput> = {}): StuckInput {
       { gate: gate('blockers', true), closedSince: null },
       { gate: gate('main-healthy', true), closedSince: null }
     ],
+    hold: null,
     lastActivityAt: NOW - 10 * MINUTE,
     now: NOW,
     ...change
@@ -75,14 +76,6 @@ describe('decideStuck', () => {
     expect(decideStuck(input({ gates, lastActivityAt: 0 }))).toBeNull()
     // A test can shorten the wait.
     expect(decideStuck(input({ gates, lastActivityAt: 0, stuckAfterMs: 1000 }))).not.toBeNull()
-  })
-
-  it('is not stuck with every gate open', () => {
-    const gates = input().gates.map((entry) => ({
-      gate: { ...entry.gate, open: true },
-      closedSince: null
-    }))
-    expect(decideStuck(input({ gates }))).toBeNull()
   })
 
   it('names the first closed gate, with the run to open for the default branch', () => {

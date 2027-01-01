@@ -1,0 +1,92 @@
+---
+title: Needless tests
+summary: Which tests the project takes out, one of something the app no longer has or one that repeats another, what is not a repeat, how a repeat goes, and why an "as before" test is often one.
+updated: 2027-01-01
+---
+
+## What it does
+
+A test the project no longer needs is taken out, so there is less to read
+and to run. #590 swept every test once, as of `ecb7f4a`, and filed one
+`tech-debt` issue per group of findings, #593 to #598: 41 of the 3353 unit
+tests and 5 of the 151 end-to-end tests in all. Each group goes in a pull
+request of its own, as #595 took out 12 pairs unit tests. #237 swept the
+code the same way ([[worker]], the rule of three).
+
+## Where the code is
+
+- The tests themselves: `src/**/*.test.ts(x)`, `test/*.test.ts` and
+  `e2e/*.spec.ts`, with what each kind covers on [[testing]].
+
+## How it works
+
+**What counts as needless (#590):**
+
+- A test of something the app no longer has: code that only tests reach, a
+  behaviour a later decision replaced, a fake rule, fake path or builder
+  that no test uses, or an obsolete snapshot.
+- **Overlap:** tests of the same kind that put the same input through the
+  same function and expect the same, so that taking one out loses no check,
+  or an end-to-end test that checks nothing a unit test does not and no
+  wiring of its own.
+
+**What is not:**
+
+- Tests that look alike on purpose, one case each (#237), such as a retry
+  test per step in `service.test.ts` or a hand-off test per source in
+  `team.test.ts`.
+- A unit test and an end-to-end test of the same behaviour, when the
+  end-to-end test checks the wiring: the IPC, the window, the report
+  command or the fakes through the real app.
+- Tests that skip on one system and run on the other ([[tests-on-windows]]).
+- A slow test that is the only check of what it checks.
+- A rule a test states on its own, even where a full-text test covers it
+  today: it survives a change of wording that rewrites the other.
+- A pure helper's test next to its caller's: they test different
+  functions.
+
+**How a repeat goes.** The test that stays takes any check only the other
+made, so it checks at least as much as both did. #595 moved the after
+step's `deliver` into "starts the agent at after once the pull request is
+approved and signed off" in `team.test.ts`, which now checks
+`decideTeam(...)` whole with `toEqual`; the round limit's label into
+"shows the round limit once changes were requested maxRounds times" in
+`describe.test.ts`; and that no planner is added or started into "marks
+the pair at the round limit and hands nothing more off" in
+`service.test.ts`. Where a repeat was there only because a field was
+optional though every caller passes it, the field becomes required, as
+`StuckInput.hold` did ([[stuck]]). Neither unit tests nor types are in the
+build, so such a change cannot make an end-to-end test fail
+([[failing-checks]]).
+
+## Decisions
+
+- 2027-01-01 (#590): the tests were swept once for ones the project no
+  longer needs, as Jacob asked ("do we really need all those test? ...
+  Some things they test for might not even exists anymore"). The sweep
+  changed nothing. It filed related findings as one `tech-debt` issue each,
+  to be taken out one pull request per issue when Jacob starts it. Ruled
+  out: one issue per finding, which Jacob corrected during the sweep, and
+  taking tests out in the sweep itself.
+
+## Gotchas
+
+- **An "as before" test is often a repeat.** When #197 (a switch per
+  gate), #207 (a planning round at the round limit) and #219 (the
+  taskmaster at the after step) added a path, a test beside it showed that
+  the old path was as it was, such as "keeps all four gates, as before,
+  with every switch on" or "shows the round limit with the planner off, as
+  before". Each repeated the old path's test, whose defaults already had
+  every switch on, the planner off or no lead, and #595 took them out.
+  When a change adds a path, look at the defaults of the old path's test
+  first, and give that test the check instead.
+- **A brief's text is tested beside its snapshot.** 49 tests in
+  `src/main/roles/builtin.test.ts` check text of a brief that the snapshots
+  in `src/main/roles/__snapshots__/` hold whole. #590 left them for Jacob
+  to decide: taking them out loses no check today, but each names one
+  issue's rule, and `vitest -u` rewrites a snapshot wholesale, so a broken
+  rule could slip past it.
+
+## Known debt
+
+Nothing yet.

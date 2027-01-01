@@ -83,7 +83,14 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   tests and 5 specs skipped ([[checks-on-windows]]), so on the Mac every
   test runs. Compare a later run with these counts: fewer tests, with none
   failed or skipped and none taken out since `ecb7f4a`, means a test
-  stopped running. The next full run on the Mac replaces this one.
+  stopped running. The `tech-debt` issues the #590 sweep filed take tests
+  out on purpose, as #595 took out 12 pairs unit tests, so count those in:
+  `git log --oneline ecb7f4a..origin/main -- '*.test.ts' '*.test.tsx' 'e2e/*.spec.ts'`
+  lists every change to tests since. The next full run on the Mac replaces
+  this one.
+- **A test that repeats another goes (#590, #595)**, and the test that
+  stays takes any check only the other made: what counts as a repeat, and
+  what does not, is on [[needless-tests]].
 - **What the checks read.** A push that changes only files in `docs/`,
   `README.md` or `CLAUDE.md` needs no checks, because none of them reads those
   files. Prettier skips every Markdown file (`*.md` in `.prettierignore`),
