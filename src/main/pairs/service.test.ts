@@ -822,11 +822,6 @@ describe('PairService.stop', () => {
     )
   })
 
-  it('starts an issue with no branch yet with the usual kickoff', async () => {
-    await service.start('p', 'o/app#3')
-    expect(runner.started[0]?.kickoff).toBe('Start on issue o/app#3. Your brief has the steps.')
-  })
-
   it('continues a branch with an open pull request: the reviewer starts once the worker reports it', async () => {
     await service.start('p', 'o/app#3')
     const branch = (await service.records('p'))[0]?.branch ?? ''
@@ -1116,6 +1111,9 @@ describe('PairService: the review', () => {
     await service.reconcile('p')
     expect(typed).toEqual([])
     expect((await service.records('p'))[0]?.attention?.kind).toBe('round-limit')
+    // With the planner off, no planner is added or started.
+    expect((await service.records('p'))[0]?.agents).toHaveLength(2)
+    expect(runner.started).toHaveLength(2)
   })
 
   it('marks the pair when the session a hand-off is for has stopped', async () => {
@@ -3607,15 +3605,6 @@ describe('PairService: a planning round at the round limit (#207)', () => {
       'planner-1'
     ])
     expect((await record())?.attention).toBeNull()
-  })
-
-  it('marks the pair at the round limit, as before, with the planner off', async () => {
-    settings.rolesOn = { ...WORKER_AND_REVIEWER }
-    await atLimit()
-    await service.reconcile('p')
-    expect((await record())?.attention?.kind).toBe('round-limit')
-    expect((await record())?.agents).toHaveLength(2)
-    expect(runner.started).toHaveLength(2)
   })
 
   it('tells the worker and the reviewer in their briefs what the round limit does in the project', async () => {

@@ -1,7 +1,7 @@
 ---
 title: Team test builders
 summary: How the main-process tests build a team's data: the agents pane's view of a team and a question in it, the facts and pull request head of team.test.ts, and the service, team source and team agent of agents.test.ts, with their defaults. A team's log is on team-log-builders.
-updated: 2026-12-21
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -174,6 +174,11 @@ Nothing yet. The gotcha of a team's log is on [[team-log-builders]].
   test and the Restart test in `agents.test.ts` are still the same four
   lines twice. Two
   copies are fine; a third earns a file-level builder.
+- 2027-01-01 (#602): "starts the agent at after once the pull request is
+  approved and signed off", in the after-step `describe` of `team.test.ts`,
+  writes out the state that the `due()` helper beside it builds, since it
+  checks `decideTeam(...)` whole and `due()` returns only `.after`. #595 did
+  not widen `due()`.
 - 2026-12-17 (#434): the round-limit tests in `team.test.ts` still declare a
   local `const head = failing('bbb2222')`, which shadows the shared `head()`
   builder. It was there before #369 and is harmless.

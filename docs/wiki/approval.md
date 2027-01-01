@@ -1,7 +1,7 @@
 ---
 title: Approval
 summary: How an approval is given, with a review account or through the event log, who approves a team's pull request, what changes when it is your click on Merge, and where the count of agents whose approval counts is worked out.
-updated: 2026-12-23
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -84,7 +84,10 @@ Says how a team's pull request is approved, and by whom.
 commands. With a review account:
 `GH_TOKEN="$(cat '<token file>')" gh pr review <pr> --repo <owner/name> --approve --body-file -`,
 or `--request-changes`. The token is read inside the command, is never in the
-brief, and is never printed. Without one: `gh pr comment <pr> --repo
+brief, and is never printed. In Git Bash on Windows, `"$(cat '<token file>')"`
+reads a file at a `C:\...` path with a space in it, checked with a made-up
+value. A real review from a review account was not tried on Windows
+(2027-01-01, #464). Without one: `gh pr comment <pr> --repo
 <owner/name> --body-file -` for both. Either way the text ends with
 `<!-- hecaton:verdict approve sha=<head commit> -->`, and the reviewer then
 reports the same verdict and commit with the report command.

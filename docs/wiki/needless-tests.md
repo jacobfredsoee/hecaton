@@ -1,6 +1,6 @@
 ---
 title: Needless tests
-summary: Which tests the project takes out, one of something the app no longer has or one that repeats another, what is not a repeat, how a repeat goes, and what made a test a repeat in #594.
+summary: Which tests the project takes out, one of something the app no longer has or one that repeats another, what is not a repeat, how a repeat goes, what made a test a repeat in #594, and why an "as before" test is often one.
 updated: 2027-01-01
 ---
 
@@ -11,8 +11,8 @@ and to run. #590 swept every test once, as of `ecb7f4a`, and filed one
 `tech-debt` issue per group of findings, #593 to #598: 41 of the 3353 unit
 tests and 5 of the 151 end-to-end tests in all. Each group goes in a pull
 request of its own, as #594 took out 17 unit tests of sessions, projects,
-roles and appearance. #237 swept the code the same way ([[worker]], the
-rule of three).
+roles and appearance, and #595 12 pairs unit tests. #237 swept the code the
+same way ([[worker]], the rule of three).
 
 ## Where the code is
 
@@ -32,7 +32,7 @@ rule of three).
   the same input as another test in its file, or a subset of another test's
   input and checks, and checks nothing of its own, so taking it out loses
   no check. An end-to-end test repeats when it checks nothing a unit test
-  does not, and no wiring of its own. #594 used this rule.
+  does not, and no wiring of its own. #594 and #595 used this rule.
 
 **What is not:**
 
@@ -59,10 +59,24 @@ rule of three).
 already checks the same. The worker checks each pair before it deletes,
 takes out exactly the issue's list, and takes out the imports only those
 tests used, which lint would flag. The test that stays takes any check only
-the other made, so it checks at least as much as both did: #594 moved "a
-chat read from a file from before chat names has no name" (`chatName` is
-null) into "reads a file from before models and efforts as agents on your
-default (#39, #103)" in `src/main/sessions/role-agents.test.ts`. The
+the other made, so it checks at least as much as both did:
+
+- #594 moved "a chat read from a file from before chat names has no name"
+  (`chatName` is null) into "reads a file from before models and efforts as
+  agents on your default (#39, #103)" in
+  `src/main/sessions/role-agents.test.ts`.
+- #595 moved the after step's `deliver` into "starts the agent at after
+  once the pull request is approved and signed off" in `team.test.ts`,
+  which now checks `decideTeam(...)` whole with `toEqual`; the round
+  limit's label into "shows the round limit once changes were requested
+  maxRounds times" in `describe.test.ts`; and that no planner is added or
+  started into "marks the pair at the round limit and hands nothing more
+  off" in `service.test.ts`.
+
+Where a repeat was there only because a field was optional though every
+caller passes it, the field becomes required, as `StuckInput.hold` did
+([[stuck]]). Neither unit tests nor types are in the build, so such a
+change cannot make an end-to-end test fail ([[failing-checks]]). The
 reviewer checks that every test named as the one that stays is untouched
 and still checks the same, and that the unit count fell by the number taken
 out: 3353 less 17 is 3336 in #594.
@@ -106,6 +120,15 @@ out: 3353 less 17 is 3336 in #594.
 
 ## Gotchas
 
+- **An "as before" test is often a repeat.** When #197 (a switch per
+  gate), #207 (a planning round at the round limit) and #219 (the
+  taskmaster at the after step) added a path, a test beside it showed that
+  the old path was as it was, such as "keeps all four gates, as before,
+  with every switch on" or "shows the round limit with the planner off, as
+  before". Each repeated the old path's test, whose defaults already had
+  every switch on, the planner off or no lead, and #595 took them out.
+  When a change adds a path, look at the defaults of the old path's test
+  first, and give that test the check instead.
 - **Read a test's input, not its title.** "gives a new time when it stops
   again after running" in `src/main/sessions/done.test.ts` called
   `stopTimes` with an empty map of known times, so it tested no "again": it

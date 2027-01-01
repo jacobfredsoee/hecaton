@@ -138,8 +138,8 @@ on npm.
   `package.json`.
 - 2027-01-01 (#572): the base is `1.2.0`, because Hecaton now also builds and
   installs on Windows (#459 to #463, #563). Ruled out: waiting for the
-  Windows hand check (#464). With the bump first, the build checked there is
-  a 1.2.x, and what the check finds is fixed in 1.2.x.
+  Windows hand check (#464). With the bump first, the build checked there was
+  a 1.2.x, 1.2.5, and what a check finds is fixed in 1.2.x.
 - 2026-12-27 (#549): Hecaton is MIT licensed, so its code is not all rights
   reserved once the repo is made public. The switch itself is Jacob's. The
   copyright line is the one of the MIT licences of fredsoe-io/memini and

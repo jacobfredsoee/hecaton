@@ -85,7 +85,13 @@ change code or bisect.
   `git reset --keep <the fix's commit>`.
 - A change only to unit test files (`*.test.ts` and `*.test.tsx`) is not in
   the build, and no end-to-end test imports one, so it cannot make an
-  end-to-end test fail. A change to `e2e/`, `test/helpers/`, `test/fakes/` or
+  end-to-end test fail. Nor can a change only to TypeScript types, such as a
+  field of an interface made required, as #595 did to `StuckInput.hold`: the
+  build (`electron-vite build`) strips the types one file at a time without
+  checking them (`isolatedModules` in `tsconfig.base.json`), so the
+  JavaScript it makes is the same. The repo has no `enum`, the one kind of
+  type the build would turn into code. `npm run typecheck` is the check that
+  reads such a change. A change to `e2e/`, `test/helpers/`, `test/fakes/` or
   `test/global-setup.ts` can: the specs import `test/helpers/fakes.ts` and
   `test/helpers/git.ts`, run the programs in `test/fakes/bin/`, and run under
   the global setup.
