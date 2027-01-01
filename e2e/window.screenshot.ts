@@ -25,8 +25,7 @@ function issue(number: number, title: string, labels: string[], body = '') {
   return ghIssue(number, title, {
     body,
     labels: ghLabels(labels),
-    url: `https://github.com/${REPO}/issues/${number}`,
-    updatedAt: `2026-12-${number - 30}T10:00:00Z`
+    url: `https://github.com/${REPO}/issues/${number}`
   })
 }
 

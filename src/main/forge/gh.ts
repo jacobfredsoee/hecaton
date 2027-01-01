@@ -35,7 +35,6 @@ const issuesSchema = z.array(
     body: z.string().nullish(),
     labels: z.array(z.object({ name: z.string() })).nullish(),
     url: z.string(),
-    updatedAt: z.string(),
     author: z.object({ login: z.string() }).nullish()
   })
 )
@@ -43,7 +42,6 @@ const issuesSchema = z.array(
 const pullRequestsSchema = z.array(
   z.object({
     number: z.number(),
-    headRefName: z.string(),
     url: z.string(),
     closingIssuesReferences: z
       .array(
@@ -81,10 +79,7 @@ const pullRequestSchema = z.object({
 const checksSchema = z.array(
   z.object({
     name: z.string(),
-    bucket: z.string(),
-    state: z.string(),
-    workflow: z.string().nullish(),
-    link: z.string().nullish()
+    bucket: z.string()
   })
 )
 
@@ -103,7 +98,6 @@ const runsSchema = z.array(
   z.object({
     status: z.string(),
     conclusion: z.string().nullish(),
-    headSha: z.string(),
     url: z.string()
   })
 )
@@ -114,7 +108,7 @@ export class GhCliForge implements Forge {
   async listOpenIssues(repo: RepoRef): Promise<ForgeIssue[]> {
     const data = await this.gh(
       ['issue', 'list', '-R', slug(repo), '--state', 'open', '--limit', ISSUE_LIMIT],
-      ['number', 'title', 'body', 'labels', 'url', 'updatedAt', 'author'],
+      ['number', 'title', 'body', 'labels', 'url', 'author'],
       issuesSchema
     )
     return data.map(mapIssue)
@@ -152,12 +146,11 @@ export class GhCliForge implements Forge {
   async listOpenPullRequests(repo: RepoRef): Promise<ForgePullRequest[]> {
     const data = await this.gh(
       ['pr', 'list', '-R', slug(repo), '--state', 'open', '--limit', PR_LIMIT],
-      ['number', 'headRefName', 'url', 'closingIssuesReferences'],
+      ['number', 'url', 'closingIssuesReferences'],
       pullRequestsSchema
     )
     return data.map((pr) => ({
       number: pr.number,
-      headBranch: pr.headRefName,
       url: pr.url,
       closes: (pr.closingIssuesReferences ?? []).map((issue) =>
         issueKey(issue.repository.owner.login, issue.repository.name, issue.number)
@@ -187,7 +180,7 @@ export class GhCliForge implements Forge {
   // so a repo without branch protection still waits for its CI.
   async getChecks(repo: RepoRef, number: number): Promise<ChecksSummary> {
     const args = ['pr', 'checks', String(number), '-R', slug(repo)]
-    const fields = ['name', 'bucket', 'state', 'workflow', 'link']
+    const fields = ['name', 'bucket']
     // gh exits 1 when a check failed and 8 while checks are pending, even with --json.
     const required = await this.ghOrEmpty(
       [...args, '--required'],
@@ -218,13 +211,12 @@ export class GhCliForge implements Forge {
   async getDefaultBranchPipeline(repo: RepoRef & { defaultBranch: string }): Promise<Pipeline> {
     const [run] = await this.gh(
       ['run', 'list', '-R', slug(repo), '--branch', repo.defaultBranch, '--limit', '1'],
-      ['status', 'conclusion', 'headSha', 'url'],
+      ['status', 'conclusion', 'url'],
       runsSchema
     )
-    if (!run) return { status: 'none', headSha: null, url: null }
+    if (!run) return { status: 'none', url: null }
     return {
       status: pipelineStatus(run.status, run.conclusion ?? null),
-      headSha: run.headSha,
       url: run.url
     }
   }
@@ -342,10 +334,7 @@ export function summarizeChecks(
     // An unknown bucket is treated as still running, never as passed.
     bucket: (BUCKETS as readonly string[]).includes(check.bucket)
       ? (check.bucket as CheckBucket)
-      : 'pending',
-    state: check.state,
-    workflow: check.workflow ?? '',
-    url: check.link ?? ''
+      : 'pending'
   }))
   let summary: ChecksSummary['summary'] = 'passed'
   if (runs.length === 0) summary = 'none'
@@ -369,7 +358,6 @@ export function mapIssue(issue: z.infer<typeof issuesSchema>[number]): ForgeIssu
     body: issue.body ?? '',
     labels: (issue.labels ?? []).map((label) => label.name),
     url: issue.url,
-    updatedAt: issue.updatedAt,
     author: issue.author?.login ?? ''
   }
 }

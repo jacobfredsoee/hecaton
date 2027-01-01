@@ -21,7 +21,7 @@ const pr: PullRequestInfo = {
 }
 
 function run(name: string, bucket: CheckRun['bucket']): CheckRun {
-  return { name, bucket, state: bucket.toUpperCase(), workflow: 'CI', url: '' }
+  return { name, bucket }
 }
 
 const passed: ChecksSummary = {
@@ -65,7 +65,7 @@ function input(change: Partial<GatesInput>): GatesInput {
     agents,
     review: { kind: 'comment' },
     blockers: [],
-    pipeline: { status: 'passed', headSha: 'aaa', url: 'u' },
+    pipeline: { status: 'passed', url: 'u' },
     headSeenAt: NOW - 60 * 60_000,
     now: NOW,
     defaultBranch: 'main',
@@ -371,22 +371,17 @@ describe('computeGates', () => {
     it.each([
       [
         'the default branch failed',
-        { status: 'failed', headSha: 'a', url: 'u' },
+        { status: 'failed', url: 'u' },
         false,
         'The latest run on trunk failed.'
       ],
       [
         'the default branch still running',
-        { status: 'running', headSha: 'a', url: 'u' },
+        { status: 'running', url: 'u' },
         false,
         'The latest run on trunk is still running.'
       ],
-      [
-        'no runs at all',
-        { status: 'none', headSha: null, url: null },
-        true,
-        'trunk has no pipeline runs.'
-      ],
+      ['no runs at all', { status: 'none', url: null }, true, 'trunk has no pipeline runs.'],
       [
         'a pipeline that could not be read',
         null,
@@ -450,16 +445,14 @@ describe('computeGates', () => {
 
     it('links the default branch run on GitHub, and nothing else', () => {
       const url = 'https://github.com/o/app/actions/runs/42'
-      expect(closed({ pipeline: { status: 'failed', headSha: 'a', url } })).toEqual([
+      expect(closed({ pipeline: { status: 'failed', url } })).toEqual([
         { name: 'main-healthy', inProgress: undefined, link: url }
       ])
-      expect(closed({ pipeline: { status: 'running', headSha: 'a', url } })).toEqual([
+      expect(closed({ pipeline: { status: 'running', url } })).toEqual([
         { name: 'main-healthy', inProgress: true, link: url }
       ])
       for (const other of ['javascript:alert(1)', 'https://evil.example/runs/1', 'u']) {
-        expect(
-          closed({ pipeline: { status: 'failed', headSha: 'a', url: other } })[0]?.link
-        ).toBeUndefined()
+        expect(closed({ pipeline: { status: 'failed', url: other } })[0]?.link).toBeUndefined()
       }
     })
   })
@@ -495,7 +488,7 @@ describe('computeGates', () => {
 
     it('names the default branch for Main healthy', () => {
       expect(
-        waiting({ pipeline: { status: 'running', headSha: 'a', url: 'u' }, defaultBranch: 'trunk' })
+        waiting({ pipeline: { status: 'running', url: 'u' }, defaultBranch: 'trunk' })
       ).toEqual([['main-healthy', ['trunk']]])
       expect(waiting({ pipeline: null })).toEqual([['main-healthy', ['main']]])
     })
@@ -509,7 +502,7 @@ describe('computeGates', () => {
       const closedEverywhere: Partial<GatesInput> = {
         events: [verdict('request-changes', HEAD)],
         blockers: [{ key: 'o/app#5', url: '', state: 'open', unreadable: false }],
-        pipeline: { status: 'failed', headSha: 'a', url: 'u' }
+        pipeline: { status: 'failed', url: 'u' }
       }
       expect(names({ ...closedEverywhere, switches: { ...on, approved: false } })).toEqual([
         'checks',

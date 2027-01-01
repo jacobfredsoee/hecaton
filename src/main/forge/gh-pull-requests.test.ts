@@ -85,43 +85,22 @@ describe('pull requests', () => {
 
 describe('checks', () => {
   const checksArgs = ['pr', 'checks', '7', '-R', 'o/app']
-  const fields = ['--json', 'name,bucket,state,workflow,link']
-  const check = (name: string, bucket: string, state: string) => ({
-    name,
-    bucket,
-    state,
-    workflow: 'CI',
-    link: `https://x/${name}`
-  })
+  const fields = ['--json', 'name,bucket']
+  const check = (name: string, bucket: string) => ({ name, bucket })
 
   it('sums up passed required checks', async () => {
     const forge = forgeWith([
       {
         args: [...checksArgs, '--required', ...fields],
-        stdout: JSON.stringify([
-          check('Checks', 'pass', 'SUCCESS'),
-          check('Lint', 'skipping', 'SKIPPED')
-        ])
+        stdout: JSON.stringify([check('Checks', 'pass'), check('Lint', 'skipping')])
       }
     ])
     expect(await forge.getChecks(repo, 7)).toEqual({
       summary: 'passed',
       requiredOnly: true,
       checks: [
-        {
-          name: 'Checks',
-          bucket: 'pass',
-          state: 'SUCCESS',
-          workflow: 'CI',
-          url: 'https://x/Checks'
-        },
-        {
-          name: 'Lint',
-          bucket: 'skipping',
-          state: 'SKIPPED',
-          workflow: 'CI',
-          url: 'https://x/Lint'
-        }
+        { name: 'Checks', bucket: 'pass' },
+        { name: 'Lint', bucket: 'skipping' }
       ]
     })
   })
@@ -130,10 +109,7 @@ describe('checks', () => {
     const forge = forgeWith([
       {
         args: [...checksArgs, '--required', ...fields],
-        stdout: JSON.stringify([
-          check('Checks', 'pending', 'IN_PROGRESS'),
-          check('Lint', 'pass', 'SUCCESS')
-        ]),
+        stdout: JSON.stringify([check('Checks', 'pending'), check('Lint', 'pass')]),
         exitCode: 8
       }
     ])
@@ -144,10 +120,7 @@ describe('checks', () => {
     const forge = forgeWith([
       {
         args: [...checksArgs, '--required', ...fields],
-        stdout: JSON.stringify([
-          check('Checks', 'fail', 'FAILURE'),
-          check('Lint', 'pass', 'SUCCESS')
-        ]),
+        stdout: JSON.stringify([check('Checks', 'fail'), check('Lint', 'pass')]),
         exitCode: 1
       }
     ])
@@ -158,10 +131,7 @@ describe('checks', () => {
     const forge = forgeWith([
       {
         args: [...checksArgs, '--required', ...fields],
-        stdout: JSON.stringify([
-          check('Checks', 'fail', 'FAILURE'),
-          check('E2E', 'pending', 'QUEUED')
-        ]),
+        stdout: JSON.stringify([check('Checks', 'fail'), check('E2E', 'pending')]),
         exitCode: 8
       }
     ])
@@ -177,7 +147,7 @@ describe('checks', () => {
       },
       {
         args: [...checksArgs, ...fields],
-        stdout: JSON.stringify([check('Checks', 'fail', 'FAILURE')]),
+        stdout: JSON.stringify([check('Checks', 'fail')]),
         exitCode: 1
       }
     ])
@@ -209,16 +179,7 @@ describe('checks errors', () => {
   it('still says when gh is not signed in', async () => {
     const forge = forgeWith([
       {
-        args: [
-          'pr',
-          'checks',
-          '7',
-          '-R',
-          'o/app',
-          '--required',
-          '--json',
-          'name,bucket,state,workflow,link'
-        ],
+        args: ['pr', 'checks', '7', '-R', 'o/app', '--required', '--json', 'name,bucket'],
         stderr: 'To get started with GitHub CLI, please run:  gh auth login',
         exitCode: 1
       }
@@ -229,16 +190,14 @@ describe('checks errors', () => {
 
 describe('summarizeChecks', () => {
   it('treats an unknown bucket as still running, never as passed', () => {
-    expect(summarizeChecks([{ name: 'x', bucket: 'mystery', state: 'X' }], true)).toMatchObject({
+    expect(summarizeChecks([{ name: 'x', bucket: 'mystery' }], true)).toMatchObject({
       summary: 'running',
       checks: [{ bucket: 'pending' }]
     })
   })
 
   it('treats a cancelled check as failed', () => {
-    expect(
-      summarizeChecks([{ name: 'x', bucket: 'cancel', state: 'CANCELLED' }], true).summary
-    ).toBe('failed')
+    expect(summarizeChecks([{ name: 'x', bucket: 'cancel' }], true).summary).toBe('failed')
   })
 })
 
@@ -314,7 +273,7 @@ describe('the default branch pipeline', () => {
     '--limit',
     '1',
     '--json',
-    'status,conclusion,headSha,url'
+    'status,conclusion,url'
   ]
 
   it.each([
@@ -326,12 +285,11 @@ describe('the default branch pipeline', () => {
     const forge = forgeWith([
       {
         args: runArgs,
-        stdout: JSON.stringify([{ ...fields, headSha: 'ccc3333', url: 'https://x/run' }])
+        stdout: JSON.stringify([{ ...fields, url: 'https://x/run' }])
       }
     ])
     expect(await forge.getDefaultBranchPipeline({ ...repo, defaultBranch: 'main' })).toEqual({
       status,
-      headSha: 'ccc3333',
       url: 'https://x/run'
     })
   })
@@ -340,7 +298,6 @@ describe('the default branch pipeline', () => {
     const forge = forgeWith([{ args: runArgs, stdout: '[]' }])
     expect(await forge.getDefaultBranchPipeline({ ...repo, defaultBranch: 'main' })).toEqual({
       status: 'none',
-      headSha: null,
       url: null
     })
   })
