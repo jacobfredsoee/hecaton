@@ -892,9 +892,9 @@ function greenChecks(): void {
   forge.checks.set('o/app#12', {
     summary: 'passed',
     requiredOnly: true,
-    checks: [{ name: 'Checks', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
+    checks: [{ name: 'Checks', bucket: 'pass' }]
   })
-  forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+  forge.pipelines.set('o/app', { status: 'passed', url: 'u' })
 }
 
 /** The one required check on pull request #12 failed. */
@@ -902,7 +902,7 @@ function failingChecks(): void {
   forge.checks.set('o/app#12', {
     summary: 'failed',
     requiredOnly: true,
-    checks: [{ name: 'e2e', bucket: 'fail', state: 'FAILURE', workflow: 'CI', url: '' }]
+    checks: [{ name: 'e2e', bucket: 'fail' }]
   })
 }
 
@@ -1235,9 +1235,9 @@ describe('PairService: the merge gates', () => {
     forge.checks.set('o/app#12', {
       summary: 'running',
       requiredOnly: true,
-      checks: [{ name: 'Checks', bucket: 'pending', state: 'IN_PROGRESS', workflow: 'CI', url: '' }]
+      checks: [{ name: 'Checks', bucket: 'pending' }]
     })
-    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+    forge.pipelines.set('o/app', { status: 'passed', url: 'u' })
     await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
     await service.reconcile('p')
 
@@ -1274,7 +1274,7 @@ describe('PairService: the merge gates', () => {
     ])
 
     // The default branch fails: seen within the next 20 seconds.
-    forge.pipelines.set('o/app', { status: 'failed', headSha: 'ccc', url: 'u' })
+    forge.pipelines.set('o/app', { status: 'failed', url: 'u' })
     clock += 30_000
     await service.reconcile('p')
     expect(gates()?.[3]).toEqual(['main-healthy', false, 'The latest run on main failed.'])
@@ -1308,7 +1308,7 @@ describe('PairService.merge', () => {
 
   it('merges nothing while a gate is closed, and names it', async () => {
     await readyPair()
-    forge.pipelines.set('o/app', { status: 'failed', headSha: 'ccc', url: 'u' })
+    forge.pipelines.set('o/app', { status: 'failed', url: 'u' })
     expect(await service.merge('p', 'pair-1')).toEqual({
       merged: false,
       reason: 'Not ready to merge. Main healthy: The latest run on main failed.'
@@ -1632,7 +1632,7 @@ describe('PairService: after a merge', () => {
 
   it('marks the repo red when its default branch fails after the merge, until a later run passes', async () => {
     await mergedPair()
-    forge.pipelines.set('o/app', { status: 'failed', headSha: 'ccc', url: 'u' })
+    forge.pipelines.set('o/app', { status: 'failed', url: 'u' })
     clock += 31_000
     await service.reconcile('p')
     expect(service.redRepos('p')).toEqual(['o/app'])
@@ -1642,7 +1642,7 @@ describe('PairService: after a merge', () => {
     await service.reconcile('p')
     expect(service.redRepos('p')).toEqual(['o/app'])
 
-    forge.pipelines.set('o/app', { status: 'passed', headSha: 'ddd', url: 'u' })
+    forge.pipelines.set('o/app', { status: 'passed', url: 'u' })
     clock += 31_000
     await service.reconcile('p')
     expect(service.redRepos('p')).toEqual([])
@@ -1770,7 +1770,7 @@ describe('PairService: auto-merge', () => {
 describe('PairService: a switch per merge gate (#197)', () => {
   /** A pair whose pull request on aaa1111 is open, with the default branch green. */
   async function pullRequest(): Promise<void> {
-    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+    forge.pipelines.set('o/app', { status: 'passed', url: 'u' })
     await inReview()
   }
   const names = () => service.mergeView('p', 'pair-1')?.gates.map((gate) => gate.name)
@@ -1895,7 +1895,7 @@ describe('PairService: a switch per merge gate (#197)', () => {
     try {
       greenChecks()
       await pullRequest()
-      forge.pipelines.set('o/app', { status: 'failed', headSha: 'ccc', url: 'u' })
+      forge.pipelines.set('o/app', { status: 'failed', url: 'u' })
       await report('reviewer-1', 'verdict', { verdict: 'approve', sha: 'aaa1111' })
       await service.reconcile('p')
       expect(await service.merge('p', 'pair-1')).toMatchObject({ merged: false })
@@ -3080,7 +3080,7 @@ describe('PairService: a pull request with no checks at all (decided on #20)', (
     await service.start('p', 'o/app#3')
     openPullRequest((await service.records('p'))[0]?.branch ?? '')
     // No checks entry: the fake forge reports none at all.
-    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+    forge.pipelines.set('o/app', { status: 'passed', url: 'u' })
     await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
     await service.reconcile('p')
     const seen = clock
@@ -3107,11 +3107,11 @@ describe('PairService: when the pull request cannot merge (#88)', () => {
   async function approved(): Promise<{ worker: string; reviewer: string }> {
     await service.start('p', 'o/app#3')
     openPullRequest((await service.records('p'))[0]?.branch ?? '')
-    forge.pipelines.set('o/app', { status: 'passed', headSha: 'bbb', url: 'u' })
+    forge.pipelines.set('o/app', { status: 'passed', url: 'u' })
     forge.checks.set('o/app#12', {
       summary: 'running',
       requiredOnly: true,
-      checks: [{ name: 'e2e', bucket: 'pending', state: 'IN_PROGRESS', workflow: 'CI', url: '' }]
+      checks: [{ name: 'e2e', bucket: 'pending' }]
     })
     await report('worker-1', 'pr-opened', { pr: 12, sha: 'aaa1111' })
     await report('worker-1', 'waiting')
@@ -3171,9 +3171,9 @@ describe('PairService: when the pull request cannot merge (#88)', () => {
     forge.checks.set('o/app#12', {
       summary: 'passed',
       requiredOnly: true,
-      checks: [{ name: 'e2e', bucket: 'pass', state: 'SUCCESS', workflow: 'CI', url: '' }]
+      checks: [{ name: 'e2e', bucket: 'pass' }]
     })
-    forge.pipelines.set('o/app', { status: 'failed', headSha: 'ccc', url })
+    forge.pipelines.set('o/app', { status: 'failed', url })
     clock += 30_000
     await service.reconcile('p')
     expect(service.mergeView('p', 'pair-1')?.stuck).toBeUndefined()

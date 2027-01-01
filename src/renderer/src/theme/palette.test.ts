@@ -306,14 +306,8 @@ describe('the emblems of the five roles and of your own roles, large and small (
   it.each(modes)(
     'set the small tile apart from the pane, a selected row and a row under the pointer in %s mode',
     (_mode, palette) => {
-      expect(contrastFailures(palette, SMALL_EMBLEM_RULES)).toEqual([])
       // The tile itself is dark on the dark pane: its outline is what sets it apart.
-      for (const row of SMALL_EMBLEM.rows) {
-        expect(
-          contrastRatio(colourOf(palette, SMALL_EMBLEM.outline), colourOf(palette, row)),
-          row
-        ).toBeGreaterThanOrEqual(LINE_MINIMUM)
-      }
+      expect(contrastFailures(palette, SMALL_EMBLEM_RULES)).toEqual([])
     }
   )
 
@@ -361,34 +355,6 @@ describe('the appearance switch under Keep awake (#163)', () => {
     'draws its knob, its sun, computer and moon, its outline and the focus ring at 3:1 or more in %s mode',
     (_mode, palette) => {
       expect(contrastFailures(palette, APPEARANCE_SWITCH_RULES)).toEqual([])
-    }
-  )
-
-  it.each(modes)(
-    'draws the knob and the three icons at 3:1 or more on the track and on the bar, and the icon under the knob on it, in %s mode',
-    (_mode, palette) => {
-      for (const foreground of [APPEARANCE_SWITCH.knob, APPEARANCE_SWITCH.icons]) {
-        for (const background of [APPEARANCE_SWITCH.track, APPEARANCE_SWITCH.bar]) {
-          expect(
-            contrastRatio(colourOf(palette, foreground), colourOf(palette, background)),
-            `${foreground} on ${background}`
-          ).toBeGreaterThanOrEqual(LINE_MINIMUM)
-        }
-      }
-      // The sun, computer or moon the knob sits on is drawn on the knob (#171).
-      expect(
-        contrastRatio(
-          colourOf(palette, APPEARANCE_SWITCH.iconOnKnob),
-          colourOf(palette, APPEARANCE_SWITCH.knob)
-        )
-      ).toBeGreaterThanOrEqual(LINE_MINIMUM)
-      // The focus ring is drawn around the track, on the bar.
-      expect(
-        contrastRatio(
-          colourOf(palette, APPEARANCE_SWITCH.focus),
-          colourOf(palette, APPEARANCE_SWITCH.bar)
-        )
-      ).toBeGreaterThanOrEqual(LINE_MINIMUM)
     }
   )
 
@@ -461,38 +427,6 @@ describe('the project tabs, drawn as folder tabs (#182)', () => {
       expect(PROJECT_TABS.selected).toBe('--bg-bar')
       expect(contrastRatio(selected, strip)).toBeGreaterThanOrEqual(SELECTED_MINIMUM)
       expect(luminanceOf(strip)).toBeLessThan(luminanceOf(selected))
-    }
-  )
-
-  it.each(modes)(
-    'draw the outline and the lines between tabs at 3:1 or more on the strip in %s mode',
-    (_mode, palette) => {
-      for (const line of [PROJECT_TABS.outline, PROJECT_TABS.separator]) {
-        expect(
-          contrastRatio(colourOf(palette, line), colourOf(palette, PROJECT_TABS.strip)),
-          line
-        ).toBeGreaterThanOrEqual(LINE_MINIMUM)
-      }
-    }
-  )
-
-  it.each(modes)(
-    'write the names at 4.5:1 or more on the strip, a tab under the pointer and the selected tab in %s mode, and × on its round background',
-    (_mode, palette) => {
-      for (const text of [PROJECT_TABS.text, PROJECT_TABS.quietText]) {
-        for (const background of [PROJECT_TABS.strip, PROJECT_TABS.hover, PROJECT_TABS.selected]) {
-          expect(
-            contrastRatio(colourOf(palette, text), colourOf(palette, background)),
-            `${text} on ${background}`
-          ).toBeGreaterThanOrEqual(TEXT_MINIMUM)
-        }
-      }
-      expect(
-        contrastRatio(
-          colourOf(palette, PROJECT_TABS.text),
-          colourOf(palette, PROJECT_TABS.closeHover)
-        )
-      ).toBeGreaterThanOrEqual(TEXT_MINIMUM)
     }
   )
 

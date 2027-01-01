@@ -174,6 +174,9 @@ Nothing yet. The gotcha of a team's log is on [[team-log-builders]].
   test and the Restart test in `agents.test.ts` are still the same four
   lines twice. Two
   copies are fine; a third earns a file-level builder.
+- 2027-01-01 (#605): the `summary` helper of the `checksFailedOnHead`
+  tests in `team.test.ts` types its buckets as `Parameters<typeof run>[0][]`,
+  which could now be `CheckBucket[]`, since `run` takes a `CheckBucket`.
 - 2027-01-01 (#602): "starts the agent at after once the pull request is
   approved and signed off", in the after-step `describe` of `team.test.ts`,
   writes out the state that the `due()` helper beside it builds, since it

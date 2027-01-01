@@ -49,7 +49,12 @@ own, like [[claude-code-plugins]], says them once at the top of the block.
   decides when a missing session counts as gone. Who asks it is on
   [[agent-session-state]].
 - `test/fakes/fake-claude.cjs`: the fake `claude` of the tests, which copies
-  these behaviours.
+  these behaviours as far as the app asks for them (#598). Its
+  `agents --json` lists every session, stopped ones too, as the real one
+  does with `--all`, the only way the app lists. It knows only the flags
+  with a value that `startArgs` passes, `optionsWithValues` in
+  `fakeSessions`: a flag with a value that `startArgs` gains goes there
+  too, or the fake takes its value for the prompt.
 
 ## How it works
 

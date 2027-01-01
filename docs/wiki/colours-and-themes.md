@@ -1,7 +1,7 @@
 ---
 title: Colours and themes
 summary: The window's colours as variables with a light value each, the contrast limits and how a selection is marked, the checks, light mode with View > Appearance and the appearance switch, and the terminals' themes. The label pills' colours are on label-colours.
-updated: 2026-12-20
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -89,7 +89,12 @@ also read on its own.
 pair against its limit in both modes, that every colour variable has a light
 value and every variable used is declared, and finds any colour written
 outside a variable (`coloursOutsideVariables`). It fails if `--border` or
-`--text-muted` is set back to its value from before #83.
+`--text-muted` is set back to its value from before #83. The pairs
+and limits of the project tabs, the appearance switch and the small emblem's
+tile are written once, in `PROJECT_TAB_RULES`, `APPEARANCE_SWITCH_RULES` and
+`SMALL_EMBLEM_RULES`, and the tests run the stylesheet against those with
+`contrastFailures`. Add a pair to the constant, not by hand to the test too:
+such copies were removed in #596.
 
 **Light mode (#157).** The main process keeps the choice, System (the
 default), Light or Dark, and sets `nativeTheme.themeSource` to it before the

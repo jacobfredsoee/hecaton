@@ -190,6 +190,15 @@ an `expect` in one 15 s: starting an agent took over 5 s on a busy PC.
 
 ## Known debt
 
+- 2027-01-01 (#606): a full `npm run e2e` was unsteady on the PC, cause not
+  known. On one head, three full runs failed 2, 1 and 2 specs, different ones
+  each time (`project-selection`, `rename`, `ask-librarian`, `agent-bar`,
+  `pairs`), and the fourth passed. The change touched only unit test files,
+  so it was not the cause. Each failure printed the `EPERM` above. The two
+  traces that were read, both from the third run, showed a 15-second wait
+  for an element in the window. `ask-librarian`, `agent-bar` and `pairs`
+  passed 3 of 3 alone. The processor load during the failures was not
+  measured: measure it if this happens again.
 - 2027-01-01 (#589): #582 is closed with its "It still passes on the Mac"
   box unticked, though #588's run on the Mac settles it ([[testing]]).
   Ticking the box ends this note.

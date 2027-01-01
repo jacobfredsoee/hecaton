@@ -48,7 +48,6 @@ export interface GhIssue {
   body: string
   labels: { id: string; name: string; description: string; color: string }[]
   url: string
-  updatedAt: string
   /** Who opened it (#430). Left out, as in most specs: no author, so auto queue never takes it. */
   author?: { login: string }
 }
@@ -64,7 +63,6 @@ export function ghIssue(number: number, title: string, fields: Partial<GhIssue> 
     body: '',
     labels: [],
     url: `https://github.com/fredsoe-io/app/issues/${number}`,
-    updatedAt: `2026-12-11T1${number}:00:00Z`,
     ...fields
   }
 }

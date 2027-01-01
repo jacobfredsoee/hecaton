@@ -13,14 +13,13 @@ import {
   type RepoIssues
 } from './issue-list'
 
-function issue(number: number, updatedAt: string, labels: string[] = []): ForgeIssue {
+function issue(number: number, labels: string[] = []): ForgeIssue {
   return {
     number,
     title: `Issue ${number}`,
     body: '',
     labels,
     url: `https://github.com/o/app/issues/${number}`,
-    updatedAt,
     author: 'jacob'
   }
 }
@@ -51,11 +50,10 @@ describe('groupIssues', () => {
       [
         {
           repo: app,
-          issues: [issue(1, '2026-12-01T00:00:00Z'), issue(2, '2026-12-02T00:00:00Z')],
+          issues: [issue(1), issue(2)],
           pullRequests: [
             {
               number: 9,
-              headBranch: 'b',
               url: 'https://github.com/o/app/pull/9',
               closes: ['o/app#2']
             }
@@ -72,7 +70,7 @@ describe('groupIssues', () => {
 
   it('flags an issue still open five minutes after its pull request was merged', () => {
     const merged = (mergedAt: number) => pairOf(1, { status: 'done', mergedAt })
-    const repos = [{ repo: app, issues: [issue(1, '2026-12-01T00:00:00Z')], pullRequests: [] }]
+    const repos = [{ repo: app, issues: [issue(1)], pullRequests: [] }]
     const now = Date.UTC(2026, 11, 11, 18, 10)
     const at = (mergedAt: number) =>
       groupIssues(repos, [], new Map(), [merged(mergedAt)], now).ready[0]?.pair
@@ -81,7 +79,7 @@ describe('groupIssues', () => {
   })
 
   it('lists an issue a planner clarifies under Running, and its own again once it is done (#206)', () => {
-    const repos = [{ repo: app, issues: [issue(1, '2026-12-01T00:00:00Z')], pullRequests: [] }]
+    const repos = [{ repo: app, issues: [issue(1)], pullRequests: [] }]
     const now = Date.UTC(2026, 11, 15, 10, 0)
     const running = groupIssues(repos, [], new Map(), [pairOf(1, { clarify: true })], now)
     expect(running.running).toMatchObject([
@@ -106,11 +104,7 @@ describe('groupIssues', () => {
       [
         {
           repo: app,
-          issues: [
-            issue(1, '2026-12-01T00:00:00Z'),
-            issue(2, '2026-12-02T00:00:00Z'),
-            issue(3, '2026-12-03T00:00:00Z')
-          ],
+          issues: [issue(1), issue(2), issue(3)],
           pullRequests: []
         }
       ],
@@ -138,11 +132,7 @@ describe('groupIssues', () => {
       [
         {
           repo: app,
-          issues: [
-            issue(1, '2026-12-01T00:00:00Z'),
-            { ...issue(2, '2026-12-02T00:00:00Z'), author: 'stranger' },
-            issue(3, '2026-12-03T00:00:00Z')
-          ],
+          issues: [issue(1), { ...issue(2), author: 'stranger' }, issue(3)],
           pullRequests: []
         }
       ],
@@ -167,7 +157,7 @@ describe('groupIssues', () => {
       [
         {
           repo: app,
-          issues: [1, 2, 3, 4].map((n) => issue(n, `2026-12-0${n}T00:00:00Z`)),
+          issues: [1, 2, 3, 4].map((n) => issue(n)),
           pullRequests: []
         }
       ],
@@ -192,23 +182,23 @@ describe('groupIssues', () => {
   it('lists each group but Queued by number, lowest first, however recently each was updated (#241)', () => {
     // As gh lists them, newest first. In each group but Queued, the higher number was updated last.
     const issues = [
-      issue(10, '2026-12-01T00:00:00Z'),
-      issue(9, '2026-12-10T00:00:00Z'),
-      { ...issue(8, '2026-12-08T00:00:00Z'), body: 'Blocked by other/x#1' },
-      { ...issue(7, '2026-12-03T00:00:00Z'), body: 'Blocked by other/x#1' },
-      issue(6, '2026-12-06T00:00:00Z'),
-      issue(5, '2026-12-05T00:00:00Z'),
-      issue(4, '2026-12-01T00:00:00Z'),
-      issue(3, '2026-12-02T00:00:00Z'),
-      issue(2, '2026-12-09T00:00:00Z'),
-      issue(1, '2026-12-04T00:00:00Z')
+      issue(10),
+      issue(9),
+      { ...issue(8), body: 'Blocked by other/x#1' },
+      { ...issue(7), body: 'Blocked by other/x#1' },
+      issue(6),
+      issue(5),
+      issue(4),
+      issue(3),
+      issue(2),
+      issue(1)
     ]
     const groups = groupIssues(
       [
         {
           repo: app,
           issues,
-          pullRequests: [{ number: 11, headBranch: 'b', url: 'u', closes: ['o/app#1', 'o/app#2'] }]
+          pullRequests: [{ number: 11, url: 'u', closes: ['o/app#1', 'o/app#2'] }]
         }
       ],
       [],
@@ -232,12 +222,12 @@ describe('groupIssues', () => {
   it("lists the same number in two repos in the order of the project's repos (#241)", () => {
     const appIssues = {
       repo: app,
-      issues: [issue(3, '2026-12-01T00:00:00Z'), issue(1, '2026-12-05T00:00:00Z')],
+      issues: [issue(3), issue(1)],
       pullRequests: []
     }
     const libIssues = {
       repo: lib,
-      issues: [issue(2, '2026-12-03T00:00:00Z'), issue(1, '2026-12-02T00:00:00Z')],
+      issues: [issue(2), issue(1)],
       pullRequests: []
     }
     const keys = (repos: RepoIssues[]) => groupIssues(repos, []).ready.map((row) => row.key)
@@ -255,10 +245,7 @@ describe('groupIssues', () => {
       [
         {
           repo: app,
-          issues: [
-            issue(1, '2026-12-01T00:00:00Z', ['needs:human']),
-            issue(2, '2026-12-01T00:00:00Z', ['bug'])
-          ],
+          issues: [issue(1, ['needs:human']), issue(2, ['bug'])],
           pullRequests: []
         }
       ],
@@ -274,14 +261,13 @@ describe('groupIssues', () => {
         {
           repo: app,
           issues: [
-            issue(1, '2026-12-01T00:00:00Z', waiting),
-            { ...issue(2, '2026-12-02T00:00:00Z', waiting), body: 'Blocked by #1' },
-            issue(3, '2026-12-03T00:00:00Z', waiting)
+            issue(1, waiting),
+            { ...issue(2, waiting), body: 'Blocked by #1' },
+            issue(3, waiting)
           ],
           pullRequests: [
             {
               number: 9,
-              headBranch: 'b',
               url: 'https://github.com/o/app/pull/9',
               closes: ['o/app#3']
             }
@@ -298,11 +284,11 @@ describe('groupIssues', () => {
   it('does not match a pull request in one repo to the same number in another', () => {
     const { hasOpenPr } = groupIssues(
       [
-        { repo: app, issues: [issue(5, '2026-12-01T00:00:00Z')], pullRequests: [] },
+        { repo: app, issues: [issue(5)], pullRequests: [] },
         {
           repo: lib,
           issues: [],
-          pullRequests: [{ number: 1, headBranch: 'b', url: 'u', closes: ['o/lib#5'] }]
+          pullRequests: [{ number: 1, url: 'u', closes: ['o/lib#5'] }]
         }
       ],
       []
@@ -330,11 +316,8 @@ function setup(repos: Repo[] = [repo('app'), repo('lib')]) {
 describe('IssueListService', () => {
   it('fetches every repo and reports the grouped list', async () => {
     const { forge, onChange, service } = setup()
-    forge.issues.set('o/app', [issue(1, '2026-12-01T00:00:00Z')])
-    forge.issues.set('o/lib', [
-      issue(2, '2026-12-02T00:00:00Z'),
-      issue(3, '2026-12-03T00:00:00Z', ['needs:human'])
-    ])
+    forge.issues.set('o/app', [issue(1)])
+    forge.issues.set('o/lib', [issue(2), issue(3, ['needs:human'])])
 
     expect(service.view('p').refreshedAt).toBeNull()
     await service.refresh('p')
@@ -367,10 +350,10 @@ describe('IssueListService', () => {
       now: () => 1000
     })
     forge.issues.set('o/app', [
-      issue(1, '2026-12-01T00:00:00Z', ['blocked']),
-      issue(2, '2026-12-02T00:00:00Z', ['blocked']),
-      issue(3, '2026-12-03T00:00:00Z'),
-      issue(4, '2026-12-04T00:00:00Z', ['blocked', 'needs:human'])
+      issue(1, ['blocked']),
+      issue(2, ['blocked']),
+      issue(3),
+      issue(4, ['blocked', 'needs:human'])
     ])
     await service.refresh('p')
 
@@ -407,7 +390,7 @@ describe('IssueListService', () => {
       onChange: (view) => seen.push(`list ${view.ready.length}`),
       onRefreshed: (projectId) => seen.push(`refreshed ${projectId} ${service.settled(projectId)}`)
     })
-    forge.issues.set('o/app', [issue(1, '2026-12-01T00:00:00Z')])
+    forge.issues.set('o/app', [issue(1)])
     await service.refresh('p')
     expect(seen.filter((line) => line.startsWith('refreshed'))).toEqual(['refreshed p true'])
     expect(seen.at(-2)).toBe('list 1')
@@ -420,7 +403,7 @@ describe('IssueListService', () => {
 
   it('shows one failing repo with its reason and still lists the others', async () => {
     const { forge, service } = setup()
-    forge.issues.set('o/app', [issue(1, '2026-12-01T00:00:00Z')])
+    forge.issues.set('o/app', [issue(1)])
     forge.failures.set('o/lib', new ForgeError('no-access', 'No access to this repository: o/lib'))
     await service.refresh('p')
     const view = service.view('p')
@@ -482,7 +465,7 @@ describe('IssueListService', () => {
       onChange: () => {}
     })
     const withBody = (number: number, body: string): ForgeIssue => ({
-      ...issue(number, `2026-12-0${number}T00:00:00Z`),
+      ...issue(number),
       body
     })
     forge.issues.set('o/app', [
@@ -516,11 +499,7 @@ describe('IssueListService', () => {
       clarifies: (projectId) => projectId === 'p' && clarifies,
       onChange: () => {}
     })
-    forge.issues.set('o/app', [
-      issue(1, '2026-12-01T00:00:00Z'),
-      { ...issue(2, '2026-12-02T00:00:00Z'), body: 'Blocked by #1' },
-      issue(3, '2026-12-03T00:00:00Z')
-    ])
+    forge.issues.set('o/app', [issue(1), { ...issue(2), body: 'Blocked by #1' }, issue(3)])
     await service.refresh('p')
     const groups = service.groups('p')
     expect(groups.ready.map((row) => [row.key, row.clarify])).toEqual([
@@ -581,7 +560,7 @@ describe('IssueListService', () => {
 })
 
 function blocked(number: number, body: string): ForgeIssue {
-  return { ...issue(number, '2026-12-01T00:00:00Z'), body }
+  return { ...issue(number), body }
 }
 
 describe('blockers', () => {
@@ -590,11 +569,7 @@ describe('blockers', () => {
       [
         {
           repo: app,
-          issues: [
-            blocked(1, 'Blocked by #2'),
-            issue(2, '2026-12-01T00:00:00Z'),
-            blocked(3, 'Blocked by #99')
-          ],
+          issues: [blocked(1, 'Blocked by #2'), issue(2), blocked(3, 'Blocked by #99')],
           pullRequests: []
         }
       ],
@@ -612,7 +587,7 @@ describe('blockers', () => {
     const { blocked: blockedRows } = groupIssues(
       [
         { repo: app, issues: [blocked(1, 'Blocked by o/lib#5')], pullRequests: [] },
-        { repo: lib, issues: [issue(5, '2026-12-01T00:00:00Z')], pullRequests: [] }
+        { repo: lib, issues: [issue(5)], pullRequests: [] }
       ],
       []
     )
@@ -651,8 +626,8 @@ describe('blockers', () => {
       [
         {
           repo: app,
-          issues: [blocked(1, 'Blocked by #2'), issue(2, '2026-12-01T00:00:00Z')],
-          pullRequests: [{ number: 9, headBranch: 'b', url: 'u', closes: ['o/app#1'] }]
+          issues: [blocked(1, 'Blocked by #2'), issue(2)],
+          pullRequests: [{ number: 9, url: 'u', closes: ['o/app#1'] }]
         }
       ],
       []
@@ -664,7 +639,7 @@ describe('blockers', () => {
 
   it('does not read the blocked label', () => {
     const { ready } = groupIssues(
-      [{ repo: app, issues: [issue(1, '2026-12-01T00:00:00Z', ['blocked'])], pullRequests: [] }],
+      [{ repo: app, issues: [issue(1, ['blocked'])], pullRequests: [] }],
       []
     )
     expect(ready.map((row) => row.key)).toEqual(['o/app#1'])
@@ -779,7 +754,7 @@ describe('blockers in project repos whose list is not complete', () => {
   it('stops trusting a list once a later fetch of it fails', async () => {
     const { forge, service } = setup()
     forge.issues.set('o/app', [blocked(1, 'Blocked by o/lib#3')])
-    forge.issues.set('o/lib', [issue(3, '2026-12-01T00:00:00Z')])
+    forge.issues.set('o/lib', [issue(3)])
     await service.refresh('p')
     expect(service.view('p').blocked).toHaveLength(1)
 
@@ -796,7 +771,7 @@ describe('blockers in project repos whose list is not complete', () => {
     forge.issues.set('o/app', [blocked(1, 'Blocked by o/lib#999')])
     forge.issues.set(
       'o/lib',
-      Array.from({ length: 500 }, (_, i) => issue(i + 1, '2026-12-01T00:00:00Z'))
+      Array.from({ length: 500 }, (_, i) => issue(i + 1))
     )
     await service.refresh('p')
     expect(forge.calls).toContain('getIssueState o/lib')
@@ -806,7 +781,7 @@ describe('blockers in project repos whose list is not complete', () => {
 
 describe('IssueListService.detail, for the issue view (#85)', () => {
   const withBody = (number: number, body: string, labels: string[] = []): ForgeIssue => ({
-    ...issue(number, '2026-12-01T00:00:00Z', labels),
+    ...issue(number, labels),
     body
   })
 
@@ -889,7 +864,7 @@ describe('IssueListService.detail, for the issue view (#85)', () => {
 
     forge.issues.set(
       'o/app',
-      Array.from({ length: 500 }, (_, i) => issue(i + 1, '2026-12-01T00:00:00Z'))
+      Array.from({ length: 500 }, (_, i) => issue(i + 1))
     )
     await service.refresh('p')
     expect(service.detail('p', 'o/app#999').state).toBe('not-listed')

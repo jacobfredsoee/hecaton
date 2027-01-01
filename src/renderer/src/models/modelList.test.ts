@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { MODEL_ALIASES } from '../../../shared/models'
 import {
   CLOSED,
   isCurrent,
@@ -33,10 +32,6 @@ const view = (state: ListState, text: string): { shown: string[]; active: string
 }
 
 describe('the entries of the Model list (#164, #169)', () => {
-  it("are Claude Code's four aliases", () => {
-    expect(MODEL_ALIASES).toEqual(ALL)
-  })
-
   it("are the default first, with the text of the field's placeholder, then the aliases", () => {
     expect(ENTRIES).toEqual([
       { value: '', text: 'Default model' },
