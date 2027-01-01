@@ -1,7 +1,7 @@
 ---
 title: Chats and talks
 summary: Chats, talks, explainers and agents from the agent bar once they stop, Done and when each stopped, one Claude Code could not start, talks about an issue, and explainers in short. The names they show are on chat-names, and explainers in full on explainers.
-updated: 2026-12-29
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -57,8 +57,8 @@ its start and its name among them, is on [[sessions]] and
 **Stopped (#102).** A chat, a talk, an explainer or an agent from the bar
 whose session is stopped, by **Stop** in the app or in any other way, is
 listed under **Done** in the agents pane, not with what runs. `agentGroup`
-decides: the session, and whether it is being restarted, in; the top list,
-Done or nowhere out.
+decides: a listed session, and whether it is being restarted, in; the top
+list or Done out (#597).
 
 - **Restart** on it attaches, which resumes the session on the same
   conversation ([[claude-code-sessions]]). It is back in the top list at
@@ -69,7 +69,9 @@ Done or nowhere out.
 - Stop's confirmation says where it goes: "Stop Chat 1? Its conversation is
   kept, and you can restart it from Done." Its terminal pane then says
   "Chat 1 is stopped. Its conversation is kept."
-- A session removed outside the app is gone and listed nowhere.
+- A session removed outside the app is gone and listed nowhere: Claude Code
+  no longer lists it, and `AgentService.view` starts from the listing, so
+  it never reaches `agentGroup`.
 - The listing keeps stopped sessions ([[sessions]]), so after the app
   restarts the same agents are under Done.
 - A stopped team leaves the agents pane. Its agents are restarted from the

@@ -93,8 +93,11 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   what does not, is on [[needless-tests]].
 - **What the checks read.** A push that changes only files in `docs/`,
   `README.md` or `CLAUDE.md` needs no checks, because none of them reads those
-  files. Prettier skips every Markdown file (`*.md` in `.prettierignore`),
-  ESLint and TypeScript read only code, and the tests that name such paths,
+  files. The rule goes by which files a push changes, not by how small the
+  change is: a push that changes only a comment in `src/` needs every check,
+  `npm ci` and the end-to-end tests too (#597). Prettier skips every
+  Markdown file (`*.md` in `.prettierignore`), ESLint and TypeScript read
+  only code, and the tests that name such paths,
   such as `src/main/pairs/conflicts.test.ts` and
   `src/main/checkouts/trial-merge.test.ts`, use them as strings or in
   temporary repositories. The Markdown in `resources/` is code: the tests read

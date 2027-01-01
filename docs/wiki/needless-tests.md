@@ -1,6 +1,6 @@
 ---
 title: Needless tests
-summary: Which tests the project takes out, one of something the app no longer has or one that repeats another, what is not a repeat, how a repeat goes, and why an "as before" test is often one.
+summary: Which tests the project takes out, one of something the app no longer has or one that repeats another, what is not a repeat, how a repeat goes, how code only tests reach goes with its test, and why an "as before" test is often one.
 updated: 2027-01-01
 ---
 
@@ -58,6 +58,24 @@ optional though every caller passes it, the field becomes required, as
 `StuckInput.hold` did ([[stuck]]). Neither unit tests nor types are in the
 build, so such a change cannot make an end-to-end test fail
 ([[failing-checks]]).
+
+**How code only tests reach goes (#597).** The code goes with its test,
+and a test at the setting the app uses keeps what it checked:
+
+- An option only a test passes goes. The poller's `failuresBeforeError`
+  brought back the message on the first failed listing that #110 ruled out;
+  the test of three in a row in `poller.test.ts` still shows the error
+  reaching `onError` ([[sessions]]).
+- A parameter that takes a case no caller has narrows. `agentGroup` no
+  longer takes a missing session, since its one caller passes only
+  sessions Claude Code listed, and returns a group, never `null`
+  ([[chats-and-talks]]).
+- A request or event that nothing in the window or the preload names goes
+  from `Requests` or `Events` in `src/shared/ipc.ts`, with its handler and
+  the line that sends it, as `pairs.list` and `pairs.changed` did. What it
+  returned stays when something else reads it: `PairService.view` still
+  gives the agents pane its teams, through `pairsOf` in `src/main/index.ts`
+  ([[agents-pane]]).
 
 ## Decisions
 
