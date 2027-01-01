@@ -11,13 +11,11 @@ export const FAILED_LISTINGS_REPORTED = 3
 
 export interface SessionPollerOptions {
   intervalMs?: number
-  /** How many listings in a row must fail before onError hears of it. */
-  failuresBeforeError?: number
   onChange(sessions: SessionInfo[]): void
   /** A listing worked, whether or not the list changed. */
   onListed?(): void
   /**
-   * Listing has failed failuresBeforeError times in a row, or more: called
+   * Listing has failed three times in a row, or more: called
    * with the latest error on each such failure. Also called when a listener
    * throws.
    */
@@ -59,7 +57,7 @@ export class SessionPoller {
       sessions = await this.runner.list()
     } catch (error) {
       this.failures++
-      if (this.failures >= (this.options.failuresBeforeError ?? FAILED_LISTINGS_REPORTED)) {
+      if (this.failures >= FAILED_LISTINGS_REPORTED) {
         this.options.onError?.(error)
       }
       return

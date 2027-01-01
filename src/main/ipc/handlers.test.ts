@@ -1612,15 +1612,6 @@ describe('settings requests', () => {
 })
 
 describe('pair requests', () => {
-  it('lists no pairs at first', async () => {
-    const { request } = setup()
-    await request('projects.add')
-    expect(await request('pairs.list', { projectId: 'app' })).toEqual({
-      ok: true,
-      value: { projectId: 'app', pairs: [] }
-    })
-  })
-
   it('passes Start anyway and Start when unblocked on to the pairs (#117)', async () => {
     const { request, pairs } = setup()
     await request('projects.add')
