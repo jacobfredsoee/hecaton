@@ -1,7 +1,7 @@
 ---
 title: Hand checks
-summary: How a check against the real Claude Code is set up and read in this repo: a trusted folder that no test run empties, the session markers taken out, attaching from an agent's shell, the probe's transcript and job state, and a probe started with the arguments the app itself builds.
-updated: 2026-12-29
+summary: How a check against the real Claude Code is set up and read in this repo: a trusted folder that no test run empties, the session markers taken out, attaching from an agent's shell on macOS and Windows, a probe with a long conversation, timings on a quiet PC, the probe's transcript and job state, and a probe started with the arguments the app itself builds.
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -41,7 +41,15 @@ A probe that should start as the app does imports these:
 - **Attaching from an agent's shell.** `claude attach` needs a
   pseudo-terminal, which an agent's shell is not. On macOS,
   `script -q <file> claude attach <id> < /dev/null` gives it one and keeps
-  what it printed in `<file>` (#574).
+  what it printed in `<file>` (#574). On Windows, a Node script that starts
+  `claude attach <id>` through the repo's own `node-pty` does (#586).
+- **A probe with a long, real conversation** is a copy of a session that has
+  one: `claude --bg --name hecaton-probe-<name> --resume <sessionId>
+  --fork-session`, run from the folder that session was started in. The
+  source's transcript stays unchanged. (2.1.358, 2027-01-01, #586)
+- **Timings** need a PC where no other checkout runs its tests: their load
+  changed the numbers of #586 a lot ([[claude-code-terminal]]). Write down
+  whether anything else ran.
 - **With the app's own arguments.** A small TypeScript script that imports
   the functions above and prints or runs their arguments runs with
   `node_modules/.bin/jiti <script>.ts` (#538). `jiti` comes with ESLint and

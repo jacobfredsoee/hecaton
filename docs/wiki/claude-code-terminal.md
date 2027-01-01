@@ -123,14 +123,16 @@ The long session was a copy of a worker's, with a 5 MB transcript.
 - **The uneven flashing has the same cause.** In Hecaton an idle session's
   cursor blinked about every 500 ms. While keys were typed, or while the agent
   printed, it kept going away for about 110 to 150 ms. This was seen with
-  another checkout's end-to-end tests running; the late "show cursor" above
-  was there without them too.
+  another checkout's end-to-end tests running. The late "show cursor" above
+  was there without them too, but Jacob saw the cursor blink normally once the
+  tests had stopped.
 - **Nothing tried in the app changes it.** The newer ConPTY that node-pty
   ships (`useConptyDll`) gives the same gap, and so does
   `CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT=0`, for the attach or for the session.
 - **Load makes typing slower.** With those tests running (27 to 44% CPU), the
   medians of `claude attach` were 10 to 22 ms in PowerShell and 31 to 43 ms in
-  Hecaton, with one key at 145 ms.
+  Hecaton, with one key at 145 ms. Two runs in a shown window under that load
+  were no slower than the hidden one.
 - **The app's own work does not delay keys.** Starting `claude agents --json
   --all` held the main process for 3 to 5 ms each time, and it was rarely held
   for more than 30 ms.
@@ -202,6 +204,12 @@ and the dialog was left with Escape, so your own theme setting did not change.
 
 ## Known debt
 
+- 2027-01-01 (#592): how visible the flashing cursor is on a quiet Windows PC
+  is open: it was measured only under load. Typing in a shown window was not
+  timed on a quiet PC either.
+- 2027-01-01 (#592): in one early console run on Windows, the first keys typed
+  about 4 seconds after attaching took up to 808 ms. Seven more runs did not
+  show it again (slowest key 149 ms), and it is not explained.
 - 2027-01-01 (#586): not checked whether `claude attach` also shows the cursor
   late on macOS, or in a Claude Code newer than 2.1.358.
 - 2026-12-16 (#329): no one has checked whether the interactive `claude`, which
