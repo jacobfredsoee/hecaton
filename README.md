@@ -47,8 +47,9 @@ It fetches the latest `main` from GitHub, builds it, and replaces
 `/Applications/Hecaton.app`. Run it again whenever `main` has moved. It does
 nothing when the latest commit is already installed.
 The status bar at the bottom of the window shows the version you are running,
-such as `Hecaton 1.1.12`: the base `1.1.0` from `package.json`, with the last
-number going up by one on every merge to `main` since the base was set.
+such as `Hecaton 1.2.12`: the base `1.2.0` from `package.json`, with the last
+number going up by one on every merge to `main` since the base was set. The
+base is 1.2 since Hecaton also builds and runs on Windows.
 
 - The build happens in a copy of the repo that belongs to the script
   (`~/Library/Caches/hecaton-build`), so it never touches a checkout that you
