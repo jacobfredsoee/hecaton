@@ -165,8 +165,9 @@ and no `hecaton` command (see Decisions).
   builds what you have in a checkout, and the installed app gets a clean
   number, not `-dev` ([[stack-and-tooling]]).
 - `install-windows.ps1` has no automated test, as `install-mac.sh` has
-  none: the pre-PR checks run on a Mac, with no PowerShell. To run it on a
-  Mac by hand, use `pwsh` 7 in Docker from `mcr.microsoft.com/dotnet/sdk:9.0`,
+  none: the pre-PR checks also run on a Mac, which has no PowerShell. To run
+  it on a Mac by hand, use `pwsh` 7 in Docker from
+  `mcr.microsoft.com/dotnet/sdk:9.0`,
   which has it for arm64, with `OS=Windows_NT` and `LOCALAPPDATA` set, since
   the script reads both, a fake `npm`, `node` and installer, and a local
   `origin`. The official `mcr.microsoft.com/powershell` image has no arm64
