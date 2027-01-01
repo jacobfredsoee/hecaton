@@ -1,7 +1,7 @@
 ---
 title: The edit guard
 summary: How a team's agents are kept in their checkout: the hook Claude Code runs before each Edit, Write and NotebookEdit, what it allows and refuses, what the agent and the timeline see, how it fails, and what it does not guard.
-updated: 2026-12-28
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -160,6 +160,12 @@ The decision to guard, and what is left out, is on [[security]].
   `/bin/sh` with a Write call, as Claude Code does, then checks the timeline
   in the window. Ruled out: making the fake `claude` run hooks, more code for
   the same check.
+- 2027-01-01 (#616): the spec's refused Write goes to a file in the home
+  folder, not to the test's project with a `TMPDIR` of its own for the hook,
+  which failed on Linux, where the project was under `/tmp`. The guard was
+  right to allow that edit and stays as it is. Ruled out: changing the
+  guard; and setting `TMPDIR` to `$RUNNER_TEMP` in `ci.yml`, which would fix
+  the CI run only, not a Linux machine with no `TMPDIR`.
 
 ## Gotchas
 
@@ -167,9 +173,14 @@ The decision to guard, and what is left out, is on [[security]].
   failure of the hook is a non-blocking error, and the edit goes on: a guard
   that cannot start (exit 127) or throws (exit 1) lets it through
   ([[claude-code-permissions]], and Known debt).
-- **A test's project is in the temp folder**, which the guard allows, so a
-  test that runs the guard gives it a `TMPDIR` of its own
-  ([[test-folders]]).
+- **A test's project is in the temp folder**, which the guard allows
+  ([[test-folders]]). Giving the guard a `TMPDIR` of its own does not keep it
+  out: where the run had no `TMPDIR`, as on the CI workflow's Linux runner,
+  the project is under `/tmp`, which the guard always allows
+  ([[checks-on-linux]]). So a test that should see a refusal edits a path
+  outside the checkout and every temp folder: `e2e/keep-in-checkout.spec.ts`
+  writes to `~/hecaton-outside-the-checkout/README.md`. The guard only
+  decides and writes no file, so nothing is made there (#616).
 - **A hand check of the guard** needs scratch folders outside `~/.claude`,
   where a Claude Code job keeps its own temp folder
   ([[claude-code-permissions]]).
@@ -188,6 +199,10 @@ The gaps in how a path is read are on [[guard-paths]].
   start (exit 127) or throws (exit 1), since Claude Code blocks only on exit
   2. `|| exit 2` at the end of the command line `guardCommandLine` writes
   would make every failure refuse the edit.
+- 2027-01-01 (#617): `e2e/keep-in-checkout.spec.ts` counts on the home
+  folder being outside `/tmp`, `os.tmpdir()` and the checkout. That holds on
+  the Mac and on the CI runner, but where `HOME` is under `/tmp`, as in some
+  containers, the guard would allow the edit and the spec fail again.
 - 2026-12-21 (#514): `EDIT_TOOLS` is exported from
   `src/main/sessions/claude.ts` but read only there, and `claude.test.ts`
   writes the string out again.

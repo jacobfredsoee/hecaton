@@ -65,10 +65,12 @@ act on the folders they are given, also in a run started by git
 since Playwright would make every page light on its own: the app decides, as
 it does outside tests.
 
-On Windows `launchApp` also passes `--disable-frame-rate-limit`
-(`CHROMIUM_SWITCHES`), since a hidden window there draws about one frame a
-second, and the timeouts are longer ([[checks-on-windows]]). It returns once
-the page has loaded, when the window has its smallest size ([[window]]).
+On every system but macOS `launchApp` also passes
+`--disable-frame-rate-limit` (`CHROMIUM_SWITCHES`), since a hidden window
+draws about one frame a second on Windows and on Linux under `xvfb-run`
+([[checks-on-windows]], [[checks-on-linux]]). On Windows the timeouts are
+longer too. It returns once the page has loaded, when the window has its
+smallest size ([[window]]).
 
 **Three files at a time (#161).** Every launch has its own data folder and
 its own fakes' folder, and the app opens no port, so files can run side by
@@ -153,6 +155,12 @@ shown: see [[screenshots]].
   removing the folder at the end of the test from inside `launch.ts`, which
   Playwright has no hook for; and `launchApp` keeping its folder for a later
   launch, which `close` cannot know about.
+- 2027-01-01 (#616): `CHROMIUM_SWITCHES` lifts the frame rate limit on
+  every system but macOS, where #582 had it on Windows only, since Linux
+  under `xvfb-run` draws a hidden window as slowly. Ruled out: "Windows or
+  Linux", and the switch on macOS too. The Mac's hidden window already draws
+  about 60 frames a second, and an unlimited rate there would only add load
+  when several teams run the suite on it at once.
 
 ## Gotchas
 
@@ -197,3 +205,7 @@ shown: see [[screenshots]].
 - 2026-12-31 (#580): `e2e/role-packs.spec.ts` has a second copy of
   `pluginDirs`, the one in `e2e/project-roles.spec.ts`. Two copies are
   fine; a third is the time for a shared helper ([[test-helpers]]).
+- 2027-01-01 (#617): the comment on `CHROMIUM_SWITCHES` in `e2e/launch.ts`
+  names Windows and Linux under `xvfb-run`, but the switch is passed on any
+  system but macOS, a Linux desktop with a real display among them.
+  Harmless.

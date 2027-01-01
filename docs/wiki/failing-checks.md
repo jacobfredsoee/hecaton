@@ -49,6 +49,9 @@ change code or bisect.
 - **On a Windows PC** full end-to-end runs have failed a few specs, different
   ones each time, with no cause found yet: see Known debt and the gotchas in
   [[checks-on-windows]].
+- **On the CI workflow's Linux runner** a spec can fail that passes on the
+  Mac, from what is different there. How to tell, and how to read a run's
+  traces without the Playwright UI, is on [[checks-on-linux]].
 - **At a load average of a few hundred, running again alone does not help;
   waiting does.** During #544's checks, other sessions' iOS simulators and
   Android emulators drove it to 268 to 594 on 12 cores. Single unit tests
@@ -161,8 +164,11 @@ Nothing yet.
   their own once, not with `--repeat-each 3` as How it works says. The
   reviewer let it go: the change did not touch them and the failures
   were launch timeouts.
-- 2026-12-16 (#341): `e2e/questions.spec.ts`, "a question the taskmaster
-  does not answer comes to you after the wait, saying so", failed once under
-  load during #268's checks, and passed when run again: the Team status alert
-  did not show within 5 seconds, in 1 run of 3 alone. That was before #342
-  reworked the spec. If it fails again, look at it here first.
+- 2027-01-01 (#617): `e2e/questions.spec.ts`, "a question the taskmaster
+  does not answer comes to you after the wait, saying so", gave the Team
+  status alert 5 seconds after the notification, and failed now and then
+  (#341, and the CI runner in #616). The strip can come up to about 10
+  seconds after the notification ([[question-wait]]), so #616 gave it the
+  spec's `SLOW`, 30 seconds. That rests on one trace from the runner: it
+  passed 12 of 12 on the Mac before the change, so the fix was not seen
+  failing first there. If it fails again, look at it here first.
