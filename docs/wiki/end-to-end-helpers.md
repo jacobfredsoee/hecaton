@@ -1,7 +1,7 @@
 ---
 title: End-to-end helpers
 summary: The helpers the end-to-end specs share in `e2e/`, what each file holds, `launchApp`'s `args` and `startAgain`, which start the app with a folder and a second time, `newChat` and `stopAgent`, which start a chat and stop an agent from the agents pane, `agentsPane`, `issuesPane`, `issueView` and `columnNames` for the window's panes and the agent bar's columns, where the helpers for a project's setup, the fake `gh`, the fake agents, the first team and the terminal are, `colours.ts` with its one colour probe and the View > Appearance helpers, and the copies in specs that should call them.
-updated: 2026-12-21
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -18,9 +18,9 @@ helpers, which the unit tests use too, are in `test/helpers/`
   ([[end-to-end-tests]]), with `args` after the app's own (#303), and
   `PROJECT_ROOT`. `startAgain`, which starts the app a second time on the
   same data folder, and `appEnvironment`, which builds the environment of
-  both from a scenario. Next to them, `recordNotifications`, which keeps
-  the system notifications and the Dock badge off your screen: see
-  [[recording-notifications]].
+  both from a scenario. Next to them, `recordNotifications`, for a
+  spec that reads or clicks the system notifications or reads the Dock
+  badge: see [[recording-notifications]].
 - `e2e/pair-setup.ts`: `setup`, a project for pair tests with the one
   `cleanup()` it returns, and `addProject`, which adds a folder through Add
   project with the worker and the reviewer on: both are on
