@@ -26,7 +26,8 @@ for all four, so they cannot drift apart again (#375).
   `UsageService` in `src/main/usage/service.ts`, `RoleLibrary` in
   `src/main/roles/loader.ts`, and `ProjectRoleLibrary` in
   `src/main/roles/project-roles.ts`, once per repo (#533) and once per
-  folder of a role file a project loaded (#600).
+  role file a project loaded, on that file's folder, so two loaded files
+  in one folder watch it twice (#600, [[reading-role-packs]]).
 - Tests: `src/main/platform/watch.test.ts`. The services' own tests, such as
   `chat-names.test.ts`, `service.test.ts` and `loader.test.ts`, run through
   the helper unchanged.
