@@ -2,7 +2,8 @@
 
 A desktop app that runs Claude Code sessions on your issues. Pick an issue and
 Hecaton starts a team of agents on it, by default a taskmaster that leads it, a
-planner, a worker, a reviewer and a librarian. It shows each in a terminal
+worker, a reviewer and a librarian, and a planner when the taskmaster asks for
+one. It shows each in a terminal
 inside the app, tells you when one of them needs you, and merges the pull
 request once it is approved and green.
 
@@ -10,6 +11,33 @@ request once it is approved and green.
 
 The name is short for the Hecatoncheires, the hundred-handed giants of Greek
 myth: many hands on the work at once.
+
+## How you use it
+
+1. **Add a project.** Press **+** at the top of the window and choose a
+   folder. It is either a clone of a GitHub repo, or a folder that holds
+   clones, one or more, as its direct subfolders: Hecaton looks one level
+   down, not deeper. Each repo needs its `origin` on github.com. The box above
+   the issue list shows the repos found, and any folder that cannot be used,
+   with the reason.
+2. **Write the work down as issues.** Hecaton works on the GitHub issues of
+   the project's repos, all of them in one list. Write them on GitHub, or
+   start a chat with **Generalist** in the agent bar and ask Claude to file
+   them. A `Blocked by #12` line in an issue's body makes it wait until #12
+   is closed.
+3. **Start a team on an issue.** Select an issue and press **Start**. By
+   default the team is a taskmaster that leads it and can bring in a planner,
+   a worker that makes the change and opens a pull request, a reviewer that
+   reviews it, and a librarian that writes what the issue taught in the
+   project's wiki. **Clarify** first starts a planner that asks you about the
+   issue. Each agent runs in a terminal in the window, and Hecaton tells you
+   when one needs you.
+4. **Merge.** Once the pull request is approved and its checks pass, press
+   **Merge**, or turn on auto-merge in the project's settings.
+
+One team runs at a time by default, and the rest wait in a queue: **Teams at
+once** in the project's settings allows up to 8. **Auto queue**, at the top
+of the issue list, queues every open issue a team can take, new ones too.
 
 ## Status
 
@@ -33,8 +61,8 @@ the issues.
 - Node 26, 26.15.1 or later, to build Hecaton (the version is in
   `.tool-versions`)
 
-Each project in Hecaton is a local clone of a GitHub repo that your `gh`
-account can push to.
+A project's repos must be on GitHub, and your `gh` account must be able to
+push to them ([How you use it](#how-you-use-it)).
 
 ## Install
 
@@ -87,8 +115,10 @@ as `! gh auth login`) and wait until they have.
    tell the person, since the `hecaton` command needs it. On Windows,
    `%LOCALAPPDATA%\Programs\hecaton\Hecaton.exe` must exist.
 10. **Hand over.** Open Hecaton (`open /Applications/Hecaton.app` on a Mac)
-    and tell the person to add a project: a local clone of a GitHub repo
-    they can push to. When a project is first selected, Hecaton checks
+    and tell the person to add a project with **+**: a clone of a GitHub
+    repo they can push to, or a folder whose direct subfolders are such
+    clones. Point them to "How you use it" above for what comes next. When a
+    project is first selected, Hecaton checks
     `claude`, `gh` and `git` itself and names anything missing at the top of
     the agents pane. To update Hecaton later, run the same script again.
 
