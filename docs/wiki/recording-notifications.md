@@ -102,5 +102,3 @@ again, once the app has started. Four specs call it, each right after
 - 2027-01-01 (#591): the test in `e2e/app.spec.ts` that a launched app is
   quiet waits a fixed 2 seconds on every run, to show that no `show` event
   comes.
-- 2027-01-01 (#591): the badge half of that test can fail only where Electron
-  supports a badge count ([[notifications]]).
