@@ -1,6 +1,6 @@
 ---
 title: End-to-end setup
-summary: How an end-to-end spec makes a project with `setup` and removes it with the one `cleanup()` it returns, and adds a folder to the app with `addProject`, which leaves the worker and the reviewer on, or every role with `fullSuite`, through the one stub of the folder dialog that picks a folder.
+summary: How an end-to-end spec makes a project with `setup` and removes it with the one `cleanup()` it returns, adds a folder to the app with `addProject`, which leaves the worker and the reviewer on, or every role with `fullSuite`, and answers the system file picker through `answerFilePicker`, the one stub of it.
 updated: 2027-01-01
 ---
 
@@ -9,8 +9,10 @@ updated: 2027-01-01
 Most end-to-end specs start the same way: a project with a repo and a few
 issues on the fake `gh`, added to the app through Add project, with the team
 the spec tests. `setup` makes the project and `addProject` adds it, so a
-change to Add project, to the folder dialog or to a new project's roles is
-one change. The other helpers of `e2e/` are on [[end-to-end-helpers]].
+change to Add project or to a new project's roles is one change. Every spec
+that clicks a button which opens the system file picker first makes it
+answer through `answerFilePicker`, so a change to how a spec answers it is
+one change too. The other helpers of `e2e/` are on [[end-to-end-helpers]].
 
 ## Where the code is
 
@@ -22,11 +24,11 @@ one change. The other helpers of `e2e/` are on [[end-to-end-helpers]].
     a local bare repository, through `useGitHubOrigin` ([[test-repos]]), so
     the app runs real git with no network. `cleanup()` removes `base` and then
     `scenario` (#371).
+  - `answerFilePicker(app, filePaths)`: makes the system file picker of the
+    app under test answer with `filePaths`, or as cancelled for `null`.
   - `addProject(app, page, folder, { fullSuite })`: adds a folder through
     Add project, and switches every built-in role but the worker and the
     reviewer off, unless `fullSuite` (below).
-- `e2e/projects.spec.ts`: `cancelFolderPicker`, the one other stub of the
-  folder dialog, for a cancelled picker.
 
 ## How it works
 
@@ -42,7 +44,8 @@ one change. The other helpers of `e2e/` are on [[end-to-end-helpers]].
   hand.
 - **A spec's project has the worker and the reviewer on (#326).** Most
   specs were written for that team, a new project's before #326. So
-  `addProject` stubs the folder dialog, clicks Add project, waits until the
+  `addProject` makes the system file picker answer with the folder through
+  `answerFilePicker`, clicks Add project, waits until the
   selected project tab is the new project (Gotchas), and switches the
   taskmaster, the planner and the librarian off with `switchRolesOff`
   ([[end-to-end-settings-helpers]]). A spec then switches on only the roles
@@ -54,11 +57,21 @@ one change. The other helpers of `e2e/` are on [[end-to-end-helpers]].
   the folders they make themselves (#352).
 - **A spec adds a project through `addProject`, whatever its folder.**
   `addProject` fits any folder a spec adds through Add project, not only one
-  made by `setup`, so no spec stubs the folder dialog to pick a folder
-  itself (#352). Two other stubs of the same dialog remain:
-  `cancelFolderPicker` in `e2e/projects.spec.ts`, for a cancelled picker,
-  which `addProject` does not do, and `loadRoles` in
-  `e2e/role-packs.spec.ts`, which picks role files for Load role… (#600).
+  made by `setup`, so no spec answers the picker for Add project itself
+  (#352).
+- **A spec answers the system file picker through `answerFilePicker`
+  (#608).** It replaces Electron's `dialog.showOpenDialog` in the app under
+  test, through `app.evaluate`, with a function that answers at once:
+  `canceled: false` with the paths it was given, or `canceled: true` with no
+  paths for `null`. It is the one place in `e2e/` that replaces it:
+  `addProject` calls it with `[folder]`, the cancelled picker of
+  `e2e/projects.spec.ts` with `null`, and `loadRoles` in
+  `e2e/role-packs.spec.ts` with the role files to load for Load role…
+  ([[role-packs]]). The answer has only `canceled` and `filePaths`, the two
+  fields that `pickFolder` and `pickRoleFiles` in `src/main/index.ts` read.
+  It ignores the options and the window it is called with, and answers the
+  same way until the next call replaces it, so a spec calls it before each
+  click that opens the picker.
 
 ## Decisions
 
@@ -78,6 +91,16 @@ one change. The other helpers of `e2e/` are on [[end-to-end-helpers]].
   `switchRolesOff` next to `switchRolesOn` once #323 came in from `main`.
   Ruled out: changing each spec by itself; and a test variable that sets a
   new project's role switches, as on [[project-settings]].
+- 2027-01-01 (#608): one helper, `answerFilePicker(app, filePaths | null)`
+  in `e2e/pair-setup.ts` next to `addProject`, its main caller, answers the
+  system file picker for every spec: #600 added a third copy of the same
+  six lines, in `loadRoles`, and the three had to change together with
+  Electron's `showOpenDialog`. `null` means cancelled, so the cancel case
+  needs no flag of its own. `cancelFolderPicker` of `e2e/projects.spec.ts`
+  went, its one caller calling the helper with `null`. Ruled out: a cancel
+  option on `addProject`, a mode for one caller (#352); keeping
+  `cancelFolderPicker` as a one-line wrapper; and a file of its own for the
+  helper.
 - 2026-12-17 (#352): a spec that picks a folder through Add project calls
   `addProject` with `fullSuite`, which takes the steps its copy took (stub
   the dialog, click, return) and leaves every role on. Ruled out: the four
@@ -108,11 +131,6 @@ one change. The other helpers of `e2e/` are on [[end-to-end-helpers]].
 
 ## Known debt
 
-- 2027-01-01 (#607): three stubs of `dialog.showOpenDialog` are in
-  `e2e/`: `addProject` in `e2e/pair-setup.ts` picks a folder,
-  `cancelFolderPicker` in `e2e/projects.spec.ts` cancels, and `loadRoles`
-  in `e2e/role-packs.spec.ts` picks role files. The third makes them one:
-  jacobfredsoee/hecaton#608 (first noted 2026-12-17, #416).
 - 2026-12-16 (#348): `addProject` now opens the settings once in every spec
   that adds a project without `fullSuite`: one more dialog round trip per
   spec.
