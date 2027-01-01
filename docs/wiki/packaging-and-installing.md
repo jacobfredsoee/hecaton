@@ -172,11 +172,11 @@ and no `hecaton` command (see Decisions).
   `origin`. The official `mcr.microsoft.com/powershell` image has no arm64
   variant: on Apple silicon it gave `exec format error`, and as amd64 under
   emulation it was killed (exit 137). Checked on 2026-12-28 (#462).
-- Not checked on a Windows PC yet: closing the app, the install, the app
-  itself, and whether an installer built on the same PC runs with no
-  "Windows protected your PC", as it has no download mark. The Windows hand
-  check (#464) checks them. The pre-PR checks on a PC are on
-  [[checks-on-windows]].
+- Checked on a Windows 11 PC on 2027-01-01 (#464): `install-windows.ps1`
+  closed the open Hecaton, installed 1.2.5 and opened it again. The installer,
+  built on the same PC, ran with no "Windows protected your PC". The window
+  did not come back in full screen, which is fine. The pre-PR checks on a PC
+  are on [[checks-on-windows]].
 
 ## Known debt
 

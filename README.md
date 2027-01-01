@@ -98,8 +98,8 @@ from the Dock too.
 ### On Windows
 
 Hecaton is built on your own PC, as an installer that installs it for you
-only, so it needs no admin rights. The installer is not signed yet. Running
-Hecaton on a Windows PC is new, and is still being checked (#464).
+only, so it needs no admin rights. The installer is not signed yet. Hecaton
+1.2.5 was checked by hand on a Windows 11 PC (#464).
 
 Install these first, in this order:
 

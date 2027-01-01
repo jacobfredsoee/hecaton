@@ -1,7 +1,7 @@
 ---
 title: Claude Code permissions
 summary: What was checked by hand about permission prompts: the report command in `auto` mode, `--allowed-tools` in `manual` mode, hand-offs typed by the app, chats naming themselves, a request on standard input, Read rules, and a PreToolUse hook that refuses an edit, as the edit guard does.
-updated: 2026-12-28
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -41,8 +41,9 @@ are listed there.
 ## How it works
 
 Each fact ends with the Claude Code version it was checked on, the date, and
-its issue. The checks ran on macOS with throwaway `hecaton-probe-*`
-background sessions, stopped and removed afterwards.
+its issue. The checks ran on macOS, except those under "On Windows", with
+throwaway `hecaton-probe-*` background sessions, stopped and removed
+afterwards.
 
 **The report command and `--allowed-tools`**
 
@@ -168,14 +169,31 @@ comes before `--allowed-tools` ([[sessions]]). A guarded team agent also has
 the edit guard's hook, whose refusal never stops it on a prompt
 ([[edit-guard]]).
 
-Not checked yet: whether a Read rule for a folder also lets a session list
-the folder with no prompt, not only read a file it is given by name. An
-explainer has to find the output files in its team's folder itself (#305).
+**On Windows**, with `hecaton-probe-464-*` sessions on Windows 11 (build
+26300), started with `--permission-mode manual` in a trusted folder and with
+the session markers removed. The rules and the command line were the ones
+`folderReadRule`, `reportAllowRule` and `reportCommandLine` build, for the
+installed app's `Hecaton.exe` and `report.cjs`, and a scratch folder with
+spaces in its path, removed afterwards:
 
-Not checked yet: whether a Read rule matches a Windows folder written in
-POSIX form, `C:\Users\alice` as `/c/Users/alice`. `folderReadRule` writes it
-so from Claude Code's permission docs (#460, [[full-paths]]). The Windows hand
-check of #306 records here what the real Claude Code does, with its version.
+- A Read rule in POSIX form matches the Windows folder. With
+  `Read(//c/Users/<you>/AppData/Local/Hecaton Probe 464/messages/**)`, a probe
+  read a file there by its `C:\...` path with no prompt. Without the rule, the
+  same read stopped on a permission prompt. (2.1.358, 2027-01-01, #464)
+- With that rule the probe also listed the folder with no prompt, with
+  `ls 'C:\...\messages'` in the Bash tool. An explainer has to find the output
+  files in its team's folder that way (#305). The probe without the rule
+  stopped at the read, so it does not show whether `ls` needs the rule.
+  (2.1.358, 2027-01-01, #464)
+- The allow rule of the report command matches with its backslashes:
+  `ELECTRON_RUN_AS_NODE=1 'C:\...\Hecaton.exe' 'C:\...\report.cjs' ...` ran in
+  Git Bash, the shell of the Bash tool, with no prompt. Without the rule it
+  stopped on a permission prompt. The command itself refused the probe's
+  made-up token (exit 2). (2.1.358, 2027-01-01, #464)
+- In `auto` mode, a chat that a build from the source folder started named
+  itself with the chat-name command, with no prompt. The teams of #572, #582,
+  #581 and #586 ran from start to merge on the PC, and Jacob saw no permission
+  prompts. (2.1.358 for the chat, 2027-01-01, #464)
 
 ## Decisions
 

@@ -36,8 +36,8 @@ are listed there.
 ## How it works
 
 Each fact ends with the Claude Code version it was checked on, the date, and
-its issue. The checks ran on macOS, except the typing delay, which was measured
-on Windows.
+its issue. The checks ran on macOS, except the typing delay and the chat under
+"On Windows".
 
 **The screen and typing**, with the interactive `claude` in the app's terminal
 pane (xterm.js 6, node-pty):
@@ -89,6 +89,16 @@ removed.
 - There is no command for sending text to a session from outside. Typing into
   its terminal is the only way, and the session sees that as the user typing.
   (2.1.332, 2026-12-11, #1)
+
+**On Windows**, with a chat started from the agent bar in a hidden window of a
+build of 1.2.5 from the source folder, on Windows 11 (build 26300):
+
+- `claude attach` opens in the app's terminal over ConPTY and draws correctly.
+  A line typed in the window, then Enter, was answered. (2.1.358, 2027-01-01,
+  #464)
+- When the window was made smaller, the screen reflowed to the new width and
+  height, with nothing left over from the old size. Jacob saw the same in the
+  installed app. (2.1.358, 2027-01-01, #464)
 
 **The typing delay and the cursor on Windows**, measured with throwaway
 `hecaton-probe-586-` sessions on Windows 11 (build 26300) with no tests
