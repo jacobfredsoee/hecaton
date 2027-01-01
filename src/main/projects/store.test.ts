@@ -97,7 +97,7 @@ describe('ProjectStore', () => {
       // Auto queue off, leaving ideas and issues that wait on a person alone (#430, #552).
       autoQueue: false,
       autoQueueLeaveAlone: ['idea', 'needs:human'],
-      // No role pack added from another project (#577).
+      // No role file loaded (#600).
       rolePacks: []
     })
     expect(onChange).toHaveBeenLastCalledWith(projects.state())
@@ -513,11 +513,14 @@ describe('ProjectStore', () => {
     expect(second.project('two').settings.roleSkills).toEqual({})
   })
 
-  it('keeps the role packs each project added across a restart, and loads a project saved before them with none, without changing its file (#577)', async () => {
+  it('keeps the role files each project loaded across a restart, and loads a project saved before them, or with an empty list, with none, without changing its file (#577, #600)', async () => {
     const text = JSON.stringify({
       version: 1,
       selectedProjectId: 'old',
-      projects: [{ id: 'old', name: 'old', baseFolder: '/code/old', settings: { maxRounds: 4 } }],
+      projects: [
+        { id: 'old', name: 'old', baseFolder: '/code/old', settings: { maxRounds: 4 } },
+        { id: 'none', name: 'none', baseFolder: '/code/none', settings: { rolePacks: [] } }
+      ],
       roleSwitchesSaved: true,
       needsJacobReplaced: true
     })
@@ -525,12 +528,13 @@ describe('ProjectStore', () => {
     const { projects: first } = store()
     await first.load()
     expect(first.project('old').settings.rolePacks).toEqual([])
+    expect(first.project('none').settings.rolePacks).toEqual([])
     expect(readFileSync(file, 'utf8')).toBe(text)
 
     await first.add('/code/game')
     const packs = [
-      { project: 'godot', role: 'game-tester' },
-      { project: 'godot', role: 'game-dev' }
+      { path: '/code/gamedev-notes/roles/game-tester.md' },
+      { path: '/code/gamedev-notes/roles/game-dev.md' }
     ]
     await first.updateSettings('game', { ...first.project('game').settings, rolePacks: packs })
 
@@ -538,6 +542,40 @@ describe('ProjectStore', () => {
     await second.load()
     expect(second.project('game').settings.rolePacks).toEqual(packs)
     expect(second.project('old').settings.rolePacks).toEqual([])
+  })
+
+  it("loads a project saved with #577's role packs, by project and name, with none of them, and keeps the rest of the file (#600)", async () => {
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        selectedProjectId: 'game',
+        projects: [
+          {
+            id: 'game',
+            name: 'game',
+            baseFolder: '/code/game',
+            settings: {
+              maxRounds: 4,
+              rolePacks: [
+                { project: 'godot', role: 'game-tester' },
+                { path: '/code/gamedev-notes/roles/game-dev.md' }
+              ]
+            }
+          },
+          { id: 'shop', name: 'shop', baseFolder: '/code/shop' }
+        ],
+        roleSwitchesSaved: true,
+        needsJacobReplaced: true
+      })
+    )
+    const { projects } = store()
+    await projects.load()
+    expect(projects.state().projects.map((project) => project.id)).toEqual(['game', 'shop'])
+    expect(projects.project('game').settings).toMatchObject({
+      maxRounds: 4,
+      rolePacks: [{ path: '/code/gamedev-notes/roles/game-dev.md' }]
+    })
   })
 
   it("keeps a project's label filter across a restart (#76)", async () => {
@@ -725,7 +763,7 @@ describe('ProjectStore', () => {
       wikiFolder: 'notes/wiki',
       autoQueue: true,
       autoQueueLeaveAlone: ['later'],
-      rolePacks: [{ project: 'godot', role: 'tester' }]
+      rolePacks: [{ path: '/code/gamedev-notes/roles/tester.md' }]
     }
     writeFileSync(
       file,

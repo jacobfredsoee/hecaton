@@ -2240,9 +2240,8 @@ body,
 }
 
 /*
- * Role packs (#577): Remove on the row of a pack the project added, Add on
- * each project role of another project listed under the rows, and the reason
- * on the row of a pack that cannot run.
+ * Role packs (#600): Remove on the row of a role file the project loaded, and
+ * the reason on the row of one that cannot run.
  */
 .settings-role-title {
   font-weight: 600;
@@ -2259,43 +2258,16 @@ body,
   cursor: pointer;
 }
 
-.settings-role-title + .settings-role-action {
-  margin-left: auto;
-}
-
 .settings-role-problem {
   margin: 4px 0 8px;
   color: var(--warning);
   font-size: 12px;
 }
 
-.settings-packs {
-  margin-top: 8px;
-  border-top: 1px solid var(--border-quiet);
-  padding-top: 8px;
-}
-
-.settings-packs > p {
-  margin: 0 0 4px;
-  font-size: 12px;
-}
-
-.settings-packs ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.settings-pack {
-  padding: 6px 0 0;
-}
-
-.settings-pack + .settings-pack {
-  border-top: 1px solid var(--border-quiet);
-}
-
+/* Load role… and Open roles folder side by side, with the note under them (#600). */
 .settings-roles-actions {
   display: flex;
+  gap: 8px;
   justify-content: flex-end;
   margin: 8px 0 4px;
 }

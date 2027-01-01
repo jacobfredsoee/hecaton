@@ -6,12 +6,14 @@ import { readDrawing, type DrawingRead } from './drawing'
 import { parseProjectRoleFile } from './format'
 import { loadRoles, type LoadedRole } from './loader'
 import {
+  homeShown,
   packRolesFrom,
   PROJECT_ROLES_FOLDER,
   ProjectRoleLibrary,
   projectRolesFrom,
   roleSkillsRepo,
-  type PackSource,
+  skillsFolderAbove,
+  type PackText,
   type ProjectRoleText
 } from './project-roles'
 
@@ -310,80 +312,149 @@ describe('projectRolesFrom', () => {
   })
 })
 
-describe('packRolesFrom (#577)', () => {
-  /** Another project's own roles, from its repo `notes`. */
-  function notes(...files: ProjectRoleText[]): PackSource {
-    const repos = [{ folder: 'notes', path: '/code/notes' }]
+describe('packRolesFrom (#600)', () => {
+  /** A role file a project loaded, read as the library reads it, with no drawing next to it. */
+  function pack(
+    path: string,
+    contents: string | null,
+    skillsFolder: string | null = null
+  ): PackText {
+    const name = path.slice(path.lastIndexOf('/') + 1)
     return {
-      name: 'gamedev',
-      repos,
-      roles: projectRolesFrom([{ folder: 'notes', files }], builtIn, null).roles
+      parsed: contents === null ? null : parseProjectRoleFile(contents, name),
+      drawing: readDrawing(null, name.replace(/\.md$/, '.svg')),
+      shown: path.replace('/Users/someone', '~'),
+      skillsFolder
     }
   }
-  const tester = text(
-    'tester.md',
-    projectRole({ name: 'tester', title: 'Tester', step: 'review' }),
-    'notes'
-  )
-  const gameDev = text('game-dev.md', projectRole(), 'notes')
+  const TESTER = '/Users/someone/notes/roles/tester.md'
+  const GAME_DEV = '/Users/someone/notes/roles/game-dev.md'
+  const tester = projectRole({ name: 'tester', title: 'Tester', step: 'review' })
 
-  it('gives each pack added as the project role of that name in the other project, with where it comes from, in the order added', () => {
-    const source = notes(gameDev, tester)
+  it('gives each file loaded as a variant of the built-in role at its step, with its icon, where it comes from and its skills, in the order loaded, and leaves out one not read yet', () => {
     const { roles, broken } = packRolesFrom(
-      [
-        { project: 'notes', role: 'tester' },
-        { project: 'notes', role: 'game-dev' }
-      ],
-      new Map([['notes', source]]),
-      []
+      [{ path: TESTER }, { path: '/code/later.md' }, { path: GAME_DEV }],
+      new Map([
+        [GAME_DEV, pack(GAME_DEV, projectRole())],
+        [TESTER, pack(TESTER, tester, '/Users/someone/notes')]
+      ]),
+      builtIn,
+      [],
+      null
     )
     expect(broken).toEqual([])
-    const addedFrom = { id: 'notes', name: 'gamedev', repos: source.repos }
-    expect(roles).toEqual([
-      { ...source.roles[1], addedFrom },
-      { ...source.roles[0], addedFrom }
-    ])
-    // A variant of the built-in role at its step, as in its own project.
+    expect(roles.map((role) => role.name)).toEqual(['tester', 'game-dev'])
+    expect(roles[0]).toEqual({
+      ...projectRolesFrom(
+        [{ folder: 'notes', files: [text('tester.md', tester, 'notes')] }],
+        builtIn,
+        null
+      ).roles[0],
+      file: TESTER,
+      repo: undefined,
+      icon: { ok: false, reason: 'There is no tester.svg, so the role shows its letter.' },
+      pack: { shown: '~/notes/roles/tester.md', skillsFolder: '/Users/someone/notes' }
+    })
+    expect(roles[0]).not.toHaveProperty('repo')
     expect(roles[0]).toMatchObject({
-      name: 'tester',
       source: 'project',
       step: 'review',
-      file: '.hecaton/roles/tester.md',
-      repo: 'notes',
       skills: ['hecaton:reviewing', 'game-dev']
     })
+    expect(roles[1]?.pack).toEqual({ shown: '~/notes/roles/game-dev.md', skillsFolder: null })
   })
 
-  it('cannot run a pack whose project or role is gone, or whose name the project has already, and says why', () => {
+  it('cannot run a file that is gone or not a valid project role, or whose name the project has, and says why', () => {
+    const files: [string, string | null][] = [
+      ['/code/gone.md', null],
+      ['/code/broken.md', '# Not a role'],
+      ['/code/briefed.md', projectRole({ name: 'briefed' }, 'Build it.')],
+      ['/code/worker.md', projectRole({ name: 'worker' })],
+      ['/code/researcher.md', projectRole({ name: 'researcher' })],
+      ['/code/skilled.md', projectRole({ name: 'skilled', skills: '[hecaton:nope]' })],
+      ['/code/game-dev.md', projectRole()],
+      ['/code/tester.md', tester],
+      ['/code/other/tester.md', tester]
+    ]
     const { roles, broken } = packRolesFrom(
-      [
-        { project: 'shop', role: 'tester' },
-        { project: 'notes', role: 'artist' },
-        { project: 'notes', role: 'game-dev' },
-        { project: 'notes', role: 'tester' },
-        { project: 'other', role: 'tester' }
-      ],
-      new Map([
-        ['notes', notes(gameDev, tester)],
-        ['other', { ...notes(tester), name: 'other' }]
-      ]),
-      [{ name: 'game-dev' }]
+      files.map(([path]) => ({ path })),
+      new Map(files.map(([path, contents]) => [path, pack(path, contents)])),
+      [...builtIn, researcher],
+      [{ name: 'game-dev' }],
+      new Set(['reviewing'])
     )
-    expect(roles.map((role) => [role.name, role.addedFrom?.id])).toEqual([['tester', 'notes']])
-    expect(broken).toEqual([
-      { project: 'shop', role: 'tester', reason: 'The project shop is no longer in the app.' },
-      { project: 'notes', role: 'artist', reason: 'artist is no longer in gamedev.' },
-      {
-        project: 'notes',
-        role: 'game-dev',
-        reason: 'This project has a project role of its own named "game-dev".'
-      },
-      {
-        project: 'other',
-        role: 'tester',
-        reason: 'Another role pack of this project is named "tester".'
-      }
+    expect(roles.map((role) => role.file)).toEqual(['/code/tester.md'])
+    expect(broken.map(({ path, reason }) => [path, reason])).toEqual([
+      ['/code/gone.md', 'The file is gone, or cannot be read.'],
+      ['/code/broken.md', expect.stringMatching(/^broken\.md: /)],
+      [
+        '/code/briefed.md',
+        "A project role has no brief of its own. It runs on the Worker's. Put what it knows in a skill."
+      ],
+      ['/code/worker.md', '"worker" is the name of a built-in role. Choose another name.'],
+      [
+        '/code/researcher.md',
+        '"researcher" is the name of a role in your roles folder. Choose another name.'
+      ],
+      ['/code/skilled.md', expect.stringContaining('hecaton:nope')],
+      ['/code/game-dev.md', 'This project has a project role of its own named "game-dev".'],
+      ['/code/other/tester.md', 'Another role this project loaded is named "tester".']
     ])
+    expect(broken[0]).toEqual({
+      path: '/code/gone.md',
+      shown: '/code/gone.md',
+      reason: 'The file is gone, or cannot be read.'
+    })
+  })
+})
+
+describe('skillsFolderAbove (#600)', () => {
+  let home: { path: string; cleanup(): void }
+  beforeEach(() => {
+    home = tempFolder('hecaton-pack-skills-')
+  })
+  afterEach(() => home.cleanup())
+
+  const skills = (folder: string) =>
+    mkdirSync(join(folder, '.claude', 'skills'), { recursive: true })
+
+  it('gives the nearest folder above the file with a .claude/skills, in a git repo or not', async () => {
+    const notes = join(home.path, 'workspace', 'gamedev-notes')
+    mkdirSync(join(notes, 'roles', 'testers'), { recursive: true })
+    skills(notes)
+    skills(join(home.path, 'workspace'))
+    expect(await skillsFolderAbove(join(notes, 'roles', 'tester.md'), home.path)).toBe(notes)
+    expect(await skillsFolderAbove(join(notes, 'roles', 'testers', 'a.md'), home.path)).toBe(notes)
+    skills(join(notes, 'roles'))
+    expect(await skillsFolderAbove(join(notes, 'roles', 'tester.md'), home.path)).toBe(
+      join(notes, 'roles')
+    )
+    // No repo here: the folder above is found all the same.
+    expect(await skillsFolderAbove(join(home.path, 'workspace', 'loose.md'), home.path)).toBe(
+      join(home.path, 'workspace')
+    )
+  })
+
+  it('stops before the home folder, whose skills reach every session already, and gives none with none', async () => {
+    skills(home.path)
+    mkdirSync(join(home.path, 'roles'))
+    expect(await skillsFolderAbove(join(home.path, 'roles', 'tester.md'), home.path)).toBeNull()
+    expect(await skillsFolderAbove(join(home.path, 'tester.md'), home.path)).toBeNull()
+    // Outside the home folder, up to the root.
+    expect(await skillsFolderAbove('/nonexistent/roles/tester.md', home.path)).toBeNull()
+  })
+})
+
+describe('homeShown (#600)', () => {
+  it('shows the home folder as ~, and any other path as it is', () => {
+    expect(homeShown('/Users/someone/notes/roles/tester.md', '/Users/someone')).toBe(
+      '~/notes/roles/tester.md'
+    )
+    expect(homeShown('/Users/someone', '/Users/someone')).toBe('~')
+    expect(homeShown('/Users/someone-else/tester.md', '/Users/someone')).toBe(
+      '/Users/someone-else/tester.md'
+    )
+    expect(homeShown('/code/tester.md', '/Users/someone')).toBe('/code/tester.md')
   })
 })
 
@@ -409,17 +480,16 @@ describe('roleSkillsRepo (#538)', () => {
     expect(roleSkillsRepo(gameDev('assets'), twoRepos)).toBe('/code/game/assets')
   })
 
-  it('gives a role pack the repo it comes from, among the repos of the project it was added from (#577)', () => {
-    const notes = [{ folder: 'godot', path: '/code/notes' }]
-    const pack = { ...gameDev('godot'), addedFrom: { id: 'notes', name: 'notes', repos: notes } }
-    // Not the project's own repo of the same folder name.
-    expect(roleSkillsRepo(pack, twoRepos)).toBe('/code/notes')
-    // Its repo is the base folder the session starts in: Claude Code finds its skills.
-    expect(roleSkillsRepo(pack, { baseFolder: '/code/notes' })).toBeNull()
-    // A repo the project it was added from no longer has.
-    expect(roleSkillsRepo({ ...pack, addedFrom: { ...pack.addedFrom, repos: [] } }, twoRepos)).toBe(
-      null
-    )
+  it('gives a role pack the folder found above its file, and none with none (#600)', () => {
+    const pack = (skillsFolder: string | null) => ({
+      ...gameDev('godot'),
+      repo: undefined,
+      pack: { shown: '~/notes/roles/game-dev.md', skillsFolder }
+    })
+    expect(roleSkillsRepo(pack('/code/notes'), twoRepos)).toBe('/code/notes')
+    expect(roleSkillsRepo(pack(null), twoRepos)).toBeNull()
+    // The base folder the session starts in: Claude Code finds its skills.
+    expect(roleSkillsRepo(pack('/code/game'), twoRepos)).toBeNull()
   })
 
   it('gives none where the repo is the base folder, whose skills Claude Code finds itself', () => {
@@ -463,13 +533,19 @@ describe('ProjectRoleLibrary', () => {
       library: () => ({ roles: [...builtIn, researcher], invalid: [] }),
       onChange,
       debounceMs: 20,
-      pollMs: 200
+      pollMs: 200,
+      homeDir: dir.path
     })
-    library.watch([
-      { id: 'godot', name: 'godot', repos: [{ folder: 'godot', path: godot }] },
-      { id: 'shop', name: 'shop', repos: [{ folder: 'shop', path: shop }] }
-    ])
+    library.watch(projects())
     return library
+  }
+
+  /** The two projects, with the role files each loaded (#600). */
+  function projects(packs: { godot?: string[]; shop?: string[] } = {}) {
+    return [
+      { id: 'godot', repos: [{ folder: 'godot', path: godot }], packs: packs.godot ?? [] },
+      { id: 'shop', repos: [{ folder: 'shop', path: shop }], packs: packs.shop ?? [] }
+    ]
   }
 
   const own = (roles: LoadedRole[]) =>
@@ -568,132 +644,130 @@ describe('ProjectRoleLibrary', () => {
     })
   })
 
-  describe('role packs (#577)', () => {
+  describe('role packs (#600)', () => {
     let notes: string
+    let tester: string
     beforeEach(() => {
-      notes = join(dir.path, 'notes')
-      mkdirSync(join(notes, '.hecaton', 'roles'), { recursive: true })
-      writeFileSync(
-        join(notes, '.hecaton', 'roles', 'tester.md'),
-        projectRole({ name: 'tester', title: 'Tester', step: 'review' })
-      )
-      writeFileSync(join(notes, '.hecaton', 'roles', 'game-dev.md'), projectRole())
+      // A repo of notes that keeps roles for other projects outside .hecaton/roles/.
+      notes = join(dir.path, 'gamedev-notes')
+      mkdirSync(join(notes, 'roles'), { recursive: true })
+      mkdirSync(join(notes, '.claude', 'skills', 'game-feel'), { recursive: true })
+      tester = join(notes, 'roles', 'tester.md')
+      writeFileSync(tester, projectRole({ name: 'tester', title: 'Tester', step: 'review' }))
+      writeFileSync(join(notes, 'roles', 'game-dev.md'), projectRole())
     })
 
-    const projects = () => [
-      { id: 'notes', name: 'gamedev', repos: [{ folder: 'notes', path: notes }] },
-      { id: 'godot', name: 'godot', repos: [{ folder: 'godot', path: godot }] },
-      { id: 'shop', name: 'shop', repos: [{ folder: 'shop', path: shop }] }
-    ]
-    const TESTER = [{ project: 'notes', role: 'tester' }]
-    const added = (roles: LoadedRole[]) =>
-      roles.filter((role) => role.addedFrom !== undefined).map((role) => role.title)
+    const loaded = (roles: LoadedRole[]) =>
+      roles.filter((role) => role.pack !== undefined).map((role) => role.title)
+    const TESTER = () => [{ path: tester }]
 
-    it('gives two projects that added a pack its role, and a change to it reaches both within a few seconds', async () => {
+    it('gives two projects that loaded a file its role, with its icon and its skills, a change to it reaches both within a few seconds, and no other project has it', async () => {
+      writeFileSync(join(notes, 'roles', 'tester.svg'), DRAWING)
       const roles = start()
-      roles.watch(projects())
+      roles.watch([
+        ...projects({ godot: [tester], shop: [tester] }),
+        { id: 'notes', repos: [{ folder: 'gamedev-notes', path: notes }] },
+        { id: 'web', repos: [] }
+      ])
       await vi.waitFor(() =>
-        expect(added(roles.rolesOf('godot', TESTER).roles)).toEqual(['Tester'])
+        expect(loaded(roles.rolesOf('godot', TESTER()).roles)).toEqual(['Tester'])
       )
-      expect(added(roles.rolesOf('shop', TESTER).roles)).toEqual(['Tester'])
-      // One pack of the repo, and not the other; a project that added none has none.
-      expect(roles.rolesOf('godot', TESTER).roles.map((role) => role.name)).not.toContain(
+      expect(loaded(roles.rolesOf('shop', TESTER()).roles)).toEqual(['Tester'])
+      expect(roles.rolesOf('godot', TESTER()).roles.at(-1)).toMatchObject({
+        name: 'tester',
+        file: tester,
+        icon: { ok: true, drawing: DRAWN },
+        pack: { shown: '~/gamedev-notes/roles/tester.md', skillsFolder: notes }
+      })
+      // The one file, not the other in its folder; a project that loaded none has none.
+      expect(roles.rolesOf('godot', TESTER()).roles.map((role) => role.name)).not.toContain(
         'game-dev'
       )
-      expect(added(roles.rolesOf('godot').roles)).toEqual([])
-      // The project it comes from has it as its own.
-      expect(own(roles.rolesOf('notes').roles)).toEqual(['Game dev', 'Tester'])
+      expect(loaded(roles.rolesOf('web').roles)).toEqual([])
+      // Outside .hecaton/roles/, the repo that holds them does not have them as its own.
+      expect(own(roles.rolesOf('notes').roles)).toEqual([])
 
-      writeFileSync(
-        join(notes, '.hecaton', 'roles', 'tester.md'),
-        projectRole({ name: 'tester', title: 'Game tester', step: 'review' })
-      )
+      writeFileSync(tester, projectRole({ name: 'tester', title: 'Game tester', step: 'review' }))
       await vi.waitFor(
         () => {
-          expect(added(roles.rolesOf('godot', TESTER).roles)).toEqual(['Game tester'])
-          expect(added(roles.rolesOf('shop', TESTER).roles)).toEqual(['Game tester'])
+          expect(loaded(roles.rolesOf('godot', TESTER()).roles)).toEqual(['Game tester'])
+          expect(loaded(roles.rolesOf('shop', TESTER()).roles)).toEqual(['Game tester'])
         },
         { timeout: 5_000 }
       )
     })
 
-    it('keeps a pack whose file is gone or whose project is removed as one that cannot run, with the reason, and gives it back with its file', async () => {
+    it('keeps a file that is gone or turns invalid as a pack that cannot run, with the reason, and gives it back with its file', async () => {
       const roles = start()
-      roles.watch(projects())
+      roles.watch(projects({ godot: [tester] }))
       await vi.waitFor(() =>
-        expect(added(roles.rolesOf('godot', TESTER).roles)).toEqual(['Tester'])
+        expect(loaded(roles.rolesOf('godot', TESTER()).roles)).toEqual(['Tester'])
       )
-      expect(roles.rolesOf('godot', TESTER).brokenPacks).toEqual([])
+      expect(roles.rolesOf('godot', TESTER()).brokenPacks).toEqual([])
 
-      const file = join(notes, '.hecaton', 'roles', 'tester.md')
-      rmSync(file)
+      rmSync(tester)
       await vi.waitFor(
         () =>
-          expect(roles.rolesOf('godot', TESTER).brokenPacks).toEqual([
-            { project: 'notes', role: 'tester', reason: 'tester is no longer in gamedev.' }
+          expect(roles.rolesOf('godot', TESTER()).brokenPacks).toEqual([
+            {
+              path: tester,
+              shown: '~/gamedev-notes/roles/tester.md',
+              reason: 'The file is gone, or cannot be read.'
+            }
           ]),
         { timeout: 5_000 }
       )
-      expect(added(roles.rolesOf('godot', TESTER).roles)).toEqual([])
+      expect(loaded(roles.rolesOf('godot', TESTER()).roles)).toEqual([])
 
-      // An invalid file is gone as a role too.
-      writeFileSync(file, projectRole({ name: 'tester', title: 'Tester', step: 'review' }, 'Play.'))
-      await vi.waitFor(() => expect(roles.rolesOf('notes').invalid).toHaveLength(1), {
-        timeout: 5_000
-      })
-      expect(roles.rolesOf('godot', TESTER).brokenPacks).toHaveLength(1)
-
-      writeFileSync(file, projectRole({ name: 'tester', title: 'Tester', step: 'review' }))
+      writeFileSync(
+        tester,
+        projectRole({ name: 'tester', title: 'Tester', step: 'review' }, 'Play.')
+      )
       await vi.waitFor(
-        () => expect(added(roles.rolesOf('godot', TESTER).roles)).toEqual(['Tester']),
+        () =>
+          expect(roles.rolesOf('godot', TESTER()).brokenPacks).toEqual([
+            expect.objectContaining({ reason: expect.stringContaining('has no brief of its own') })
+          ]),
         { timeout: 5_000 }
       )
 
-      roles.watch(projects().filter((project) => project.id !== 'notes'))
-      expect(roles.rolesOf('godot', TESTER).brokenPacks).toEqual([
-        { project: 'notes', role: 'tester', reason: 'The project notes is no longer in the app.' }
-      ])
-      expect(added(roles.rolesOf('godot', TESTER).roles)).toEqual([])
+      writeFileSync(tester, projectRole({ name: 'tester', title: 'Tester', step: 'review' }))
+      await vi.waitFor(
+        () => expect(loaded(roles.rolesOf('godot', TESTER()).roles)).toEqual(['Tester']),
+        { timeout: 5_000 }
+      )
     })
 
-    it("offers the other projects' project roles, each as it would be added, but none of its own repos and none it added", async () => {
-      const roles = start()
-      // The shop project's base folder holds the notes repo too.
-      roles.watch([
-        ...projects(),
-        {
-          id: 'both',
-          name: 'both',
-          repos: [
-            { folder: 'notes', path: notes },
-            { folder: 'shop', path: shop }
-          ]
-        }
-      ])
-      await vi.waitFor(() => expect(own(roles.rolesOf('notes').roles)).toHaveLength(2))
-      const offered = (projectId: string, packs = TESTER) =>
-        roles.offers(projectId, packs).map((role) => [role.addedFrom.id, role.name])
-
-      expect(offered('godot', [])).toEqual([
-        ['notes', 'game-dev'],
-        ['notes', 'tester'],
-        ['both', 'game-dev'],
-        ['both', 'tester']
-      ])
-      expect(offered('godot')).toEqual([
-        ['notes', 'game-dev'],
-        ['both', 'game-dev'],
-        ['both', 'tester']
-      ])
-      // Its own repo's roles are its own, also through another project.
-      expect(offered('notes', [])).toEqual([])
-      expect(offered('both', [])).toEqual([])
-      expect(roles.offers('godot', []).at(0)).toMatchObject({
-        title: 'Game dev',
-        file: '.hecaton/roles/game-dev.md',
-        repo: 'notes',
-        addedFrom: { id: 'notes', name: 'gamedev', repos: [{ folder: 'notes', path: notes }] }
+    it('reads a file picked in the settings and not saved yet, outside any repo too, and lets a file go when no project has it', async () => {
+      const loose = join(dir.path, 'loose', 'roles')
+      mkdirSync(loose, { recursive: true })
+      mkdirSync(join(dir.path, 'loose', '.claude', 'skills'), { recursive: true })
+      const artist = join(loose, 'artist.md')
+      writeFileSync(artist, projectRole({ name: 'artist', title: 'Artist' }))
+      const onChange = vi.fn()
+      const roles = start(onChange)
+      const picked = [{ path: artist }]
+      expect(loaded(roles.rolesOf('shop', picked).roles)).toEqual([])
+      await roles.load([artist])
+      expect(roles.rolesOf('shop', picked).roles.at(-1)).toMatchObject({
+        title: 'Artist',
+        pack: { shown: '~/loose/roles/artist.md', skillsFolder: join(dir.path, 'loose') }
       })
+
+      // Saved, it is followed; dropped, let go.
+      roles.watch(projects({ shop: [artist] }))
+      writeFileSync(artist, projectRole({ name: 'artist', title: 'Painter' }))
+      await vi.waitFor(
+        () => expect(loaded(roles.rolesOf('shop', picked).roles)).toEqual(['Painter']),
+        {
+          timeout: 5_000
+        }
+      )
+      onChange.mockClear()
+      roles.watch(projects())
+      writeFileSync(artist, projectRole({ name: 'artist', title: 'Sculptor' }))
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      expect(onChange).not.toHaveBeenCalled()
     })
   })
 
@@ -705,13 +779,10 @@ describe('ProjectRoleLibrary', () => {
     onChange.mockClear()
 
     // The same projects again: nothing changed.
-    roles.watch([
-      { id: 'godot', name: 'godot', repos: [{ folder: 'godot', path: godot }] },
-      { id: 'shop', name: 'shop', repos: [{ folder: 'shop', path: shop }] }
-    ])
+    roles.watch(projects())
     expect(onChange).not.toHaveBeenCalled()
 
-    roles.watch([{ id: 'shop', name: 'shop', repos: [{ folder: 'shop', path: shop }] }])
+    roles.watch([{ id: 'shop', repos: [{ folder: 'shop', path: shop }] }])
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(own(roles.rolesOf('godot').roles)).toEqual([])
   })

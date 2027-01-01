@@ -397,7 +397,7 @@ export class TeamAgentStarts {
     project: StartProject,
     record: Pick<PairRecord, 'id' | 'slot'>,
     agent: AgentRecord,
-    roleFile: Pick<LoadedRole, 'step' | 'placeholders' | 'repo'> | undefined,
+    roleFile: Pick<LoadedRole, 'step' | 'placeholders' | 'repo' | 'pack'> | undefined,
     start: { kickoff: string } | { resume?: string }
   ): Promise<string> {
     const pairId = record.id

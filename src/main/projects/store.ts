@@ -61,9 +61,21 @@ export const settingsSchema = z.object({
   // A project saved before #430 has auto queue off, and leaves the default labels alone.
   autoQueue: z.boolean().default(false),
   autoQueueLeaveAlone: z.array(z.string()).default(() => [...DEFAULT_LEAVE_ALONE]),
-  // A project saved before #577 added no role pack.
-  rolePacks: z.array(z.object({ project: z.string(), role: z.string() })).default([])
+  // A project saved before #577 loaded no role pack. One saved with #577's
+  // packs, another project's role by its name, keeps none of them (#600): no
+  // project had any, and one would otherwise set the whole file aside.
+  rolePacks: z
+    .array(z.unknown())
+    .default([])
+    .transform((packs) => packs.filter(isRolePack).map(({ path }) => ({ path })))
 })
+
+/** A role pack as #600 saves it: the path of a role file. */
+function isRolePack(value: unknown): value is { path: string } {
+  return (
+    typeof value === 'object' && value !== null && typeof Reflect.get(value, 'path') === 'string'
+  )
+}
 
 export type { ProjectSettings }
 

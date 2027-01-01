@@ -269,21 +269,16 @@ describe('checkSettings', () => {
   })
 })
 
-describe('checkSettings: role packs (#577)', () => {
-  it('keeps the packs added, each once, in the order added', () => {
-    const tester = { project: 'godot', role: 'tester' }
-    const gameDev = { project: 'godot', role: 'game-dev' }
+describe('checkSettings: role packs (#600)', () => {
+  it('keeps the role files loaded, each path once, in full, in the order loaded', () => {
+    const tester = { path: '/Users/someone/gamedev-notes/roles/tester.md' }
+    const gameDev = { path: '/Users/someone/gamedev-notes/roles/game-dev.md' }
+    const other = { path: '/Users/someone/shop/roles/tester.md' }
     const result = checkSettings(
-      {
-        ...DEFAULTS,
-        rolePacks: [tester, gameDev, { ...tester }, { project: 'shop', role: 'tester' }]
-      },
+      { ...DEFAULTS, rolePacks: [tester, gameDev, { ...tester }, other] },
       privateFile
     )
-    expect(result).toMatchObject({
-      ok: true,
-      settings: { rolePacks: [tester, gameDev, { project: 'shop', role: 'tester' }] }
-    })
+    expect(result).toMatchObject({ ok: true, settings: { rolePacks: [tester, gameDev, other] } })
   })
 })
 

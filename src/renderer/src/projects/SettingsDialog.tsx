@@ -10,7 +10,6 @@ import {
   type GateSwitches,
   type InvalidRoleFile,
   type MergeMethod,
-  type OfferedPack,
   type ProjectSettings,
   type RolePack,
   type RoleRow,
@@ -50,7 +49,7 @@ interface Form {
   /** Auto queue (#430), and the labels it leaves alone, comma-separated as typed. */
   autoQueue: boolean
   autoQueueLeaveAlone: string
-  /** The role packs the project adds from other projects (#577), with your changes. */
+  /** The role files the project loads as role packs (#600), with your changes. */
   rolePacks: RolePack[]
 }
 
@@ -95,6 +94,10 @@ const AUTO_QUEUE_HELP =
 /** Under the taskmaster's choice of models and effort (#432). */
 const LEAD_CHOOSES_HELP =
   'Only while the Taskmaster is on. A role with its model or effort set here keeps it.'
+
+/** Under Load role… and Open roles folder (#600), so the folder is not taken for the way to load a role. */
+const LOAD_ROLE_HELP =
+  'Load role… adds a role file to this project only. Your roles folder holds roles for every project, which start from the agent bar only.'
 
 /** Under Auto-merge by default when a new team's approval would be your click on Merge (#197). */
 const AUTO_MERGE_NOT_OFFERED =
@@ -193,14 +196,12 @@ function toSettings(form: Form, roles: readonly RoleRow[]): ProjectSettings {
   }
 }
 
-/** Whether two role packs are the same (#577): one project's role of one name. */
-function samePack(a: RolePack, b: RolePack): boolean {
-  return a.project === b.project && a.role === b.role
-}
-
-/** A row's key and the start of its ids: a role pack's by its project too, as its name can be taken (#577). */
+/**
+ * A row's key and the start of its ids: a role pack's by its file's path
+ * (#600), as its name can be taken, in a form an id can hold.
+ */
 function rowKey(role: RoleRow): string {
-  return role.pack ? `pack-${role.pack.project}-${role.name}` : role.name
+  return role.pack ? `pack-${encodeURIComponent(role.pack.path)}` : role.name
 }
 
 /** Whether a row's switch shows on: what the main process said, or your change to it. */
@@ -228,8 +229,6 @@ export function SettingsDialog({
   const [roles, setRoles] = useState<RoleRow[]>([])
   const [invalidRoles, setInvalidRoles] = useState<InvalidRoleFile[]>([])
   const [invalidProjectRoles, setInvalidProjectRoles] = useState<InvalidRoleFile[]>([])
-  /** The other projects' project roles this project can add as role packs (#577). */
-  const [offeredPacks, setOfferedPacks] = useState<OfferedPack[]>([])
   /** Counts each change to the packs, so only the latest one's rows are drawn. */
   const packsAsked = useRef(0)
   const [newTeamApprovers, setNewTeamApprovers] = useState(0)
@@ -244,7 +243,6 @@ export function SettingsDialog({
         setRoles(result.value.roles)
         setInvalidRoles(result.value.invalidRoles)
         setInvalidProjectRoles(result.value.invalidProjectRoles)
-        setOfferedPacks(result.value.offeredPacks)
         setNewTeamApprovers(result.value.newTeamApprovers)
       } else {
         setFailure(result.error.message)
@@ -282,8 +280,8 @@ export function SettingsDialog({
     }
   }
 
-  // Add and Remove (#577): the main process works out the rows with the
-  // packs as they are in the form. They are saved with Save.
+  // Load role… and Remove (#600): the main process works out the rows with
+  // the packs as they are in the form. They are saved with Save.
   const changePacks = async (rolePacks: RolePack[]): Promise<void> => {
     update('rolePacks', rolePacks)
     const asked = ++packsAsked.current
@@ -294,11 +292,22 @@ export function SettingsDialog({
       return
     }
     setRoles(result.value.roles)
-    setOfferedPacks(result.value.offeredPacks)
   }
 
   const removePack = (pack: RolePack): Promise<void> =>
-    changePacks((form?.rolePacks ?? []).filter((kept) => !samePack(kept, pack)))
+    changePacks((form?.rolePacks ?? []).filter((kept) => kept.path !== pack.path))
+
+  // Each file picked becomes a row of its own; one loaded already stays one (#600).
+  const loadRoles = async (): Promise<void> => {
+    const result = await window.hecaton.request('projects.pickRoleFiles')
+    if (!result.ok) {
+      setFailure(result.error.message)
+      return
+    }
+    const loaded = form?.rolePacks ?? []
+    const added = result.value.paths.filter((path) => !loaded.some((pack) => pack.path === path))
+    if (added.length > 0) await changePacks([...loaded, ...added.map((path) => ({ path }))])
+  }
 
   const openRolesFolder = async (): Promise<void> => {
     const result = await window.hecaton.request('agents.openRolesFolder')
@@ -558,7 +567,7 @@ export function SettingsDialog({
               )}
               {roles.map((role) => {
                 const { pack, problem } = role
-                // A role pack that cannot run keeps its row, with the reason and Remove (#577).
+                // A role pack that cannot run keeps its row, with the reason and Remove (#600).
                 if (pack !== null && problem !== null) {
                   const id = `setting-${rowKey(role)}`
                   return (
@@ -572,6 +581,7 @@ export function SettingsDialog({
                         <span className="settings-role-title" id={`${id}-label`}>
                           {role.title}
                         </span>
+                        <span className="settings-role-source">{role.from}</span>
                         <button
                           type="button"
                           className="settings-role-action"
@@ -709,41 +719,26 @@ export function SettingsDialog({
                 heading="These files in the project's repos are not roles:"
                 files={invalidProjectRoles}
               />
-              {/* The other projects' project roles, to add as role packs (#577). */}
-              {offeredPacks.length > 0 ? (
-                <div className="settings-packs">
-                  <p id="settings-packs-title">Roles from other projects:</p>
-                  <ul aria-labelledby="settings-packs-title">
-                    {offeredPacks.map((offer) => (
-                      <li key={`${offer.project}-${offer.role}`} className="settings-pack">
-                        <div className="settings-role-head">
-                          <span className="settings-role-title">{offer.title}</span>
-                          <span className="settings-role-source">{offer.from}</span>
-                          <button
-                            type="button"
-                            className="settings-role-action"
-                            aria-label={`Add ${offer.title}`}
-                            onClick={() =>
-                              void changePacks([
-                                ...form.rolePacks,
-                                { project: offer.project, role: offer.role }
-                              ])
-                            }
-                          >
-                            Add
-                          </button>
-                        </div>
-                        <p className="settings-role-description">{offer.description}</p>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
+              {/* Load role… adds role files to this project alone (#600). */}
               <div className="settings-roles-actions">
-                <button type="button" onClick={() => void openRolesFolder()}>
+                <button
+                  type="button"
+                  aria-describedby="settings-roles-note"
+                  onClick={() => void loadRoles()}
+                >
+                  Load role…
+                </button>
+                <button
+                  type="button"
+                  aria-describedby="settings-roles-note"
+                  onClick={() => void openRolesFolder()}
+                >
                   Open roles folder
                 </button>
               </div>
+              <p className="settings-field-note" id="settings-roles-note">
+                {LOAD_ROLE_HELP}
+              </p>
             </fieldset>
             <p className="settings-note">Changes apply to teams started afterwards.</p>
             {saved ? <p className="settings-note">Saved.</p> : null}

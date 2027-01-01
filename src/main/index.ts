@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { issueRows } from '../shared/issues'
 import { isActive, type PairView } from '../shared/pairs'
-import type { RolePack } from '../shared/projects'
+import type { ProjectView, RolePack } from '../shared/projects'
 import { SlotManager } from './checkouts/slots'
 import { trialMerge } from './checkouts/trial-merge'
 import {
@@ -150,6 +150,21 @@ async function pickFolder(): Promise<string | null> {
   return result.canceled ? null : (result.filePaths[0] ?? null)
 }
 
+/** Shows the system file picker for Load role… (#600): one or several role files. */
+async function pickRoleFiles(): Promise<string[]> {
+  const options: Electron.OpenDialogOptions = {
+    title: 'Load role',
+    buttonLabel: 'Load role',
+    properties: ['openFile', 'multiSelections'],
+    filters: [{ name: 'Role files', extensions: ['md'] }]
+  }
+  const window = BrowserWindow.getFocusedWindow()
+  const result = window
+    ? await dialog.showOpenDialog(window, options)
+    : await dialog.showOpenDialog(options)
+  return result.canceled ? [] : result.filePaths
+}
+
 void app.whenReady().then(async () => {
   if (!primary) return
   // The services look projects up by id, through this function, so they can be
@@ -201,18 +216,27 @@ void app.whenReady().then(async () => {
   })
   await ensurePrivateDir(paths.rolesDir)
   await roleLibrary.start().catch((error: unknown) => console.error('Loading roles failed:', error))
-  // Each project's own roles, from its repos (#533), read as your roles
-  // folder is. The projects are handed to it once they are loaded.
+  // Each project's own roles, from its repos (#533), and the role files it
+  // loaded (#600), read as your roles folder is. The projects are handed to
+  // it once they are loaded.
   const projectRoleLibrary = new ProjectRoleLibrary({
     library: () => roleLibrary.roles,
     skillsDir,
     onChange: rolesChanged
   })
   app.on('will-quit', () => projectRoleLibrary.stop())
+  /** Follows the projects' repos and the role files each saved as loaded (#600). */
+  const followRoles = (projects: readonly ProjectView[]): void =>
+    projectRoleLibrary.watch(
+      projects.map((project) => ({
+        ...project,
+        packs: (findProject(project.id)?.settings.rolePacks ?? []).map(({ path }) => path)
+      }))
+    )
   /**
    * The roles a project has: the library's, then its own project roles
-   * (#533), then the role packs it added from other projects (#577), or
-   * these packs in their place.
+   * (#533), then the role files it loaded (#600), or these packs in their
+   * place.
    */
   const rolesOf = (
     projectId: string,
@@ -597,14 +621,15 @@ void app.whenReady().then(async () => {
         })
       }
       void agentService.selectProject(state.selectedProjectId)
-      // A project added, removed or rescanned has its repos' roles read (#533).
-      projectRoleLibrary.watch(state.projects)
+      // A project added, removed or rescanned has its repos' roles read
+      // (#533), and one saved with other role files loaded has them (#600).
+      followRoles(state.projects)
     },
     log: (message) => console.warn(message)
   })
   registry.projects = store
   await store.load().catch((error: unknown) => console.error('Loading projects failed:', error))
-  projectRoleLibrary.watch(store.state().projects)
+  followRoles(store.state().projects)
   // Every project's role agents, so their permission prompts reach notifications too.
   await Promise.all(
     store.state().projects.map((project) => roleAgentStore.load(project.id).catch(() => []))
@@ -654,6 +679,7 @@ void app.whenReady().then(async () => {
       homeDir: homedir(),
       projects: store,
       pickFolder,
+      pickRoleFiles,
       issues,
       agents: agentService,
       pairs: pairService,
@@ -663,7 +689,9 @@ void app.whenReady().then(async () => {
       layout,
       keepAwake,
       appearance,
-      roleLibrary: (projectId, packs) => {
+      roleLibrary: async (projectId, packs) => {
+        // A file loaded in the settings and not saved yet is read first (#600).
+        await projectRoleLibrary.load(packs.map(({ path }) => path))
         const { roles, invalid, brokenPacks } = rolesOf(projectId, packs)
         const from = (source: RoleSource) =>
           invalid
@@ -674,9 +702,7 @@ void app.whenReady().then(async () => {
           // A built-in role that fails to load is the app's own bug, not yours to fix.
           invalid: from('yours'),
           invalidProjectRoles: from('project'),
-          brokenPacks,
-          // The other projects' project roles it can add (#577).
-          offers: projectRoleLibrary.offers(projectId, packs)
+          brokenPacks
         }
       },
       openRolesFolder: async () => {

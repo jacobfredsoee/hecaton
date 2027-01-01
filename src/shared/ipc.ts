@@ -23,7 +23,6 @@ import type {
 } from './pairs'
 import type {
   InvalidRoleFile,
-  OfferedPack,
   ProjectSettings,
   ProjectsState,
   ProjectView,
@@ -92,14 +91,12 @@ export interface Requests {
       warnings: Partial<Record<SettingsField, string>>
       /**
        * A row per role the project has (#195), in the library, a project
-       * role of its own (#533) or a role pack it added (#577): whether it is
-       * on in this project, whether its switch is locked and why, and the
-       * model and effort its role file gives (#39, #103). Then a row per
-       * role pack it added that cannot run, with the reason.
+       * role of its own (#533) or a role file it loaded, a role pack (#600):
+       * whether it is on in this project, whether its switch is locked and
+       * why, and the model and effort its role file gives (#39, #103). Then a
+       * row per role pack it loaded that cannot run, with the reason.
        */
       roles: RoleRow[]
-      /** The project roles of the other projects of the app it can add as role packs (#577). */
-      offeredPacks: OfferedPack[]
       /** The files in your roles folder that are not valid roles, each with the reason. */
       invalidRoles: InvalidRoleFile[]
       /** The project role files in the project's repos that are not valid roles (#533), each with the reason. */
@@ -113,14 +110,20 @@ export interface Requests {
     }
   }
   /**
-   * The rows of a project's Roles part and the role packs it can add (#577),
-   * as they would be with these packs added, for the settings dialog while
-   * you add and remove them. Nothing is saved.
+   * The rows of a project's Roles part as they would be with these role packs
+   * loaded (#600), for the settings dialog while you load and remove them.
+   * Nothing is saved.
    */
   'projects.roleRows': {
     arg: { id: string; rolePacks: RolePack[] }
-    result: { roles: RoleRow[]; offeredPacks: OfferedPack[] }
+    result: { roles: RoleRow[] }
   }
+  /**
+   * Asks for role files with the system file picker, for Load role… (#600):
+   * one or several `.md` files, by their paths in full. None when cancelled.
+   * Nothing is loaded or saved.
+   */
+  'projects.pickRoleFiles': { arg: undefined; result: { paths: string[] } }
   /** Checks and saves a project's settings. Nothing is saved when a field is wrong. */
   'projects.updateSettings': {
     arg: { id: string; settings: ProjectSettings }
