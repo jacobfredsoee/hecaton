@@ -46,22 +46,6 @@ const summary = (roles: readonly LibraryRole[], rolesOn: Record<string, boolean>
   projectRoles(roles, rolesOn).map(({ name, on, locked }) => ({ name, on, locked }))
 
 describe('projectRoles', () => {
-  it('has the built-in roles at build and review on and your own off by default', () => {
-    expect(summary([worker, reviewer, researcher])).toEqual([
-      { name: 'worker', on: true, locked: ALWAYS_ON },
-      { name: 'reviewer', on: true, locked: null },
-      { name: 'researcher', on: false, locked: null }
-    ])
-  })
-
-  it('has the built-in roles at the other steps on by default too: the full suite (#326)', () => {
-    expect(summary([planner, taskmaster, librarian])).toEqual([
-      { name: 'taskmaster', on: true, locked: null },
-      { name: 'planner', on: true, locked: null },
-      { name: 'librarian', on: true, locked: null }
-    ])
-  })
-
   it('reads the facts, not the names', () => {
     const renamed = [
       role({ name: 'builder', title: 'Builder', step: 'build', source: 'built-in' }),

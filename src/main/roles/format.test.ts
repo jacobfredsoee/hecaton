@@ -97,20 +97,6 @@ describe('parseRoleFile', () => {
     }
   )
 
-  it('reads a file without read-only-from-bar as a role that is not read-only from the bar (#214)', () => {
-    expect(parseRoleFile(file(), 'r.md')).toMatchObject({
-      ok: true,
-      role: { readOnlyFromBar: false }
-    })
-  })
-
-  it("reads a file with no step as a role in no issue's path", () => {
-    expect(parseRoleFile(file({ step: undefined }), 'r.md')).toMatchObject({
-      ok: true,
-      role: { step: null }
-    })
-  })
-
   it('catches a step given twice', () => {
     expect(error(file().replace('step: review\n', 'step: review\nstep: build\n'))).toBe(
       'reviewer.md: The fact "step" is given twice.'

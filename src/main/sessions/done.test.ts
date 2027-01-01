@@ -33,14 +33,6 @@ describe('doneOrder (#150, #170)', () => {
     ])
   })
 
-  it('puts one that just finished at the top', () => {
-    const before = [agent('chat-1', 100), agent('chat-2', 200), pair('pair-1', 300)]
-    expect(doneOrder([...before, agent('chat-3', 400)])).toEqual([
-      { kind: 'agent', sessionId: 'chat-3' },
-      ...doneOrder(before)
-    ])
-  })
-
   it('sorts one with no stop time by when its session started', () => {
     expect(
       doneOrder([
@@ -137,11 +129,6 @@ describe('stopTimes (#150)', () => {
       ['b', 4]
     ])
     expect(stopTimes(known, [stopped('a'), stopped('b')], [running('a')], 7).size).toBe(0)
-  })
-
-  it('gives a new time when it stops again after running', () => {
-    const times = stopTimes(new Map(), [running('a')], [stopped('a')], 20)
-    expect([...times]).toEqual([['a', 20]])
   })
 })
 

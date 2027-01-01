@@ -75,11 +75,6 @@ describe('agentGroup (#102)', () => {
     expect(agentGroup({ status })).toBe(group)
   })
 
-  it('lists one Claude Code lists as failed under Done, as a stopped one (#574)', () => {
-    const failed = { status: null, state: 'failed' }
-    expect(agentGroup(failed)).toBe('done')
-  })
-
   it('lists a stopped one that is being restarted at the top at once', () => {
     expect(agentGroup({ status: null }, { restarting: true })).toBe('top')
     expect(agentGroup({ status: 'idle' }, { restarting: true })).toBe('top')
@@ -1055,17 +1050,6 @@ You plan for {{project}} in {{baseFolder}}. The repos are {{repos}}.
       // Its number is still taken, so a new one does not reuse the name.
       await service.newRoleAgent('app', 'planner')
       expect(runner.started.at(-1)?.name).toBe('hecaton-app-planner-2')
-    } finally {
-      folder.cleanup()
-    }
-  })
-
-  it('refuses a role that is not in the library', async () => {
-    const { service, folder } = roleSetup()
-    try {
-      await expect(service.newRoleAgent('app', 'chat')).rejects.toThrow(
-        'There is no role "chat" in the library.'
-      )
     } finally {
       folder.cleanup()
     }

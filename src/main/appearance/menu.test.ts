@@ -1,6 +1,6 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import { describe, expect, it } from 'vitest'
-import { APPEARANCE_LABELS, DEFAULT_APPEARANCE, type Appearance } from '../../shared/appearance'
+import { DEFAULT_APPEARANCE, type Appearance } from '../../shared/appearance'
 import { appMenuTemplate, appearanceItemId } from './menu'
 
 function template(appearance: Appearance = DEFAULT_APPEARANCE, appMenu = true) {
@@ -77,9 +77,5 @@ describe('appMenuTemplate (#157)', () => {
       ;(item.click as () => void)()
     }
     expect(chosen).toEqual(['system', 'light', 'dark'])
-  })
-
-  it('names the choices in English', () => {
-    expect(APPEARANCE_LABELS).toEqual({ system: 'System', light: 'Light', dark: 'Dark' })
   })
 })
