@@ -1,7 +1,7 @@
 ---
 title: Stuck, and Restart
 summary: When a running team counts as stuck, why a team with a busy agent never is, Explain, which has a running team explained, and how Restart brings back an agent whose session stopped or is gone.
-updated: 2026-12-22
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -149,6 +149,13 @@ session missing from the list counts as gone after 45 seconds on
 
 ## Decisions
 
+- 2027-01-01 (#595): `StuckInput.hold` is required, the after step's hold
+  with when it was first seen, or null, since its one caller, `updateStuck`
+  in `PairService`, always passes it. So one test, "is not stuck with
+  nothing closed and no hold" in `stuck.test.ts`, checks a team with no
+  hold. Ruled out: keeping the field optional, which left a second way to
+  say "no hold" that no caller takes, with a test of its own that repeated
+  the first.
 - 2026-12-21 (#305): **Explain** is on every running team, not only on a
   stuck one, as Jacob asked: a team counts as stuck only once its pull
   request is open, and a team can stall before that (#299). Ruled out: the
@@ -176,6 +183,10 @@ session missing from the list counts as gone after 45 seconds on
 
 ## Known debt
 
+- 2027-01-01 (#602): "is not stuck with nothing closed and no hold" in
+  `src/main/pairs/stuck.test.ts` still passes `hold: null`, which the test's
+  `input()` now sets by default. It names what the test is about, so it can
+  stay.
 - 2026-12-17 (#448): `restartAgent` in `src/main/pairs/service.ts` reads a
   question librarian's events with `record.id` and passes `pairId` to
   `restarted`; both are the same id, but one name would read better.
