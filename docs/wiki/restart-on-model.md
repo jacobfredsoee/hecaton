@@ -1,7 +1,7 @@
 ---
 title: Restarting on another model or effort
 summary: How Model and effort restarts an agent on another model or effort, when it does, which conversation it resumes, its own, the one it was copied from or none, and when it refuses.
-updated: 2026-12-29
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -153,9 +153,9 @@ fields you choose them with, are on [[models-and-effort]].
   `test/fakes/fake-claude.cjs`, which plays Claude Code and cannot import
   TypeScript. Two copies are fine.
 - 2026-12-29 (#575): how Claude Code names the transcript folder of a very
-  long `cwd` or a Windows path is not checked. A folder named another way
-  than `transcriptFile` names it reads as no transcript, so a session that is
-  not a copy starts fresh and loses its conversation without an error. Base
+  long `cwd` is not checked. A folder named another way than
+  `transcriptFile` names it reads as no transcript, so a session that is not
+  a copy starts fresh and loses its conversation without an error. Base
   folders are short in practice.
 - 2026-12-29 (#575): `conversationToResume` reads `~/.claude` and not
   `CLAUDE_CONFIG_DIR`, which fits the decision of #300 for the guard. With

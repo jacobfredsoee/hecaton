@@ -1,7 +1,7 @@
 ---
 title: Claude Code sessions
 summary: What was checked by hand about Claude Code background sessions: starting, listing, attaching, stopping, resuming, a session's transcript and job state, names, the trust prompt and the environment.
-updated: 2026-12-29
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -128,8 +128,9 @@ So the app lists with `--all` ([[sessions]]).
 - `<folder>` is the session's `cwd` with every character that is not a
   letter or a digit as `-`, not only `/` and `.`: a session in
   `…/test-results/probe_573 a.b` wrote to `…-test-results-probe-573-a-b`.
-  (2.1.352, 2026-12-29, #573) Not checked: the folder of a very long `cwd`,
-  or of a path on Windows.
+  (2.1.352, 2026-12-29, #573) A path on Windows follows the same rule:
+  `C:\Users\...` becomes `C--Users-...`. (2.1.358, 2027-01-01, #586) Not
+  checked: the folder of a very long `cwd`.
 - The transcript is written with the session's first message. A session
   started with no prompt, idle, has none until you write to it, and a copy
   started with `--resume` has none of its own until its own first message

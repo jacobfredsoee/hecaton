@@ -1,7 +1,7 @@
 ---
 title: Claude Code in a terminal
-summary: What was checked by hand about Claude Code in the app's terminals: the screen, typing, resizing, scrolling, the alternate screen of `claude attach`, its OSC 8 links and a click on one, Shift+Enter, `/theme` and the colour queries.
-updated: 2026-12-21
+summary: What was checked by hand about Claude Code in the app's terminals: the screen, typing, its delay on Windows and the cursor that flashes there, resizing, scrolling, the alternate screen of `claude attach`, its OSC 8 links and a click on one, Shift+Enter, `/theme` and the colour queries.
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -36,7 +36,8 @@ are listed there.
 ## How it works
 
 Each fact ends with the Claude Code version it was checked on, the date, and
-its issue. The checks ran on macOS.
+its issue. The checks ran on macOS, except the typing delay, which was measured
+on Windows.
 
 **The screen and typing**, with the interactive `claude` in the app's terminal
 pane (xterm.js 6, node-pty):
@@ -89,6 +90,53 @@ removed.
   its terminal is the only way, and the session sees that as the user typing.
   (2.1.332, 2026-12-11, #1)
 
+**The typing delay and the cursor on Windows**, measured with throwaway
+`hecaton-probe-586-` sessions on Windows 11 (build 26300) with no tests
+running, 30 keys a row, 230 ms apart. "PowerShell" is Windows PowerShell in a
+console of 120 x 40 through node-pty, timed from the key until its output
+arrives, without a terminal window's own drawing. "Hecaton" is a hidden
+window of a build from the source folder, timed from the key until the
+character is in xterm's rows, so with drawing. (2.1.358, 2027-01-01, #586)
+
+| Where | Median | 90% within | Slowest |
+| --- | --- | --- | --- |
+| A program that echoes, in a console | 1 ms | 4 ms | 6 ms |
+| Plain `claude` in PowerShell | 2 ms | 6 ms | 7 ms |
+| `claude attach`, short session, PowerShell | 4 ms | 10 ms | 34 ms |
+| `claude attach`, long session, PowerShell | 4 ms | 7 ms | 17 ms |
+| A program that echoes, in Hecaton | 29 ms | 35 ms | 44 ms |
+| `claude attach`, short session, Hecaton | 31 ms | 36 ms | 53 ms |
+| `claude attach`, long session, Hecaton | 32 ms | 46 ms | 51 ms |
+
+The long session was a copy of a worker's, with a 5 MB transcript.
+
+- **The character itself is quick.** Hecaton adds about 27 ms: output is in
+  the window about 17 ms after the key, `FLUSH_DELAY_MS` in
+  `src/main/sessions/terminals.ts` included, and the rest is drawing. The
+  300 ms in the report was an estimate, and was not seen.
+- **The cursor is late, and that is `claude attach`.** On each key it repaints
+  the whole screen with the cursor hidden (`ESC [?25l`), and shows the cursor
+  again (`ESC [?25h`) 106 to 123 ms after the key, and about 335 ms after the
+  last key of a row. Plain `claude` prints only the character, and hid the
+  cursor only on the first key, for under 1 ms. This is most likely the delay
+  you feel, in PowerShell too, but nobody has confirmed that by feel.
+- **The uneven flashing has the same cause.** In Hecaton an idle session's
+  cursor blinked about every 500 ms. While keys were typed, or while the agent
+  printed, it kept going away for about 110 to 150 ms. This was seen with
+  another checkout's end-to-end tests running. The late "show cursor" above
+  was there without them too, but Jacob saw the cursor blink normally once the
+  tests had stopped.
+- **Nothing tried in the app changes it.** The newer ConPTY that node-pty
+  ships (`useConptyDll`) gives the same gap, and so does
+  `CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT=0`, for the attach or for the session.
+- **Load makes typing slower.** With those tests running (27 to 44% CPU), the
+  medians of `claude attach` were 10 to 22 ms in PowerShell and 31 to 43 ms in
+  Hecaton, with one key at 145 ms. Two runs in a shown window under that load
+  were no slower than the hidden one.
+- **The app's own work does not delay keys.** Starting `claude agents --json
+  --all` held the main process for 3 to 5 ms each time, and it was rarely held
+  for more than 30 ms.
+
 **Shift+Enter**, with a `hecaton-probe-147` session started with no prompt and
 attached in a development terminal of the app run from the source folder:
 
@@ -137,7 +185,11 @@ and the dialog was left with Escape, so your own theme setting did not change.
 
 ## Decisions
 
-Nothing yet.
+- 2027-01-01 (#586): the app leaves the late cursor of `claude attach` on
+  Windows as it is, since the cause is in Claude Code and nothing small in the
+  app avoids it. Ruled out: replacing or wrapping `claude attach`, and ignoring
+  its "hide cursor", which would show the cursor where each repaint ends, at the
+  bottom of the screen, until it moves back.
 
 ## Gotchas
 
@@ -152,6 +204,14 @@ Nothing yet.
 
 ## Known debt
 
+- 2027-01-01 (#592): how visible the flashing cursor is on a quiet Windows PC
+  is open: it was measured only under load. Typing in a shown window was not
+  timed on a quiet PC either.
+- 2027-01-01 (#592): in one early console run on Windows, the first keys typed
+  about 4 seconds after attaching took up to 808 ms. Seven more runs did not
+  show it again (slowest key 149 ms), and it is not explained.
+- 2027-01-01 (#586): not checked whether `claude attach` also shows the cursor
+  late on macOS, or in a Claude Code newer than 2.1.358.
 - 2026-12-16 (#329): no one has checked whether the interactive `claude`, which
   the app runs to ask you to trust a folder, also draws on the alternate
   screen on 2.1.345. If it does, "The mouse wheel scrolls back through earlier
