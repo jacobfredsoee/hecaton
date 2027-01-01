@@ -1,6 +1,6 @@
 ---
 title: Testing
-summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, how the fakes run and which tests skip on a Windows PC, that the window's tests have no DOM, the fake programs and how they pick a rule, that the code under test runs commands with the run's environment, that `electron` in a unit test gives no Electron API, that test data names no private host, what keeps a test run started by git off the repository it was started in, and where the tests are.
+summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, the last full run on the Mac and its counts, how the fakes run and which tests skip on a Windows PC, that the window's tests have no DOM, the fake programs and how they pick a rule, that the code under test runs commands with the run's environment, that `electron` in a unit test gives no Electron API, that test data names no private host, what keeps a test run started by git off the repository it was started in, and where the tests are.
 updated: 2027-01-01
 ---
 
@@ -75,6 +75,15 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   login shell, `caffeinate`, `/bin/sh`, links and `chmod`, skip there with
   their reason. What is different there is on [[checks-on-windows]], and
   which tests skip and how a new test runs there on [[tests-on-windows]].
+- **The last full run on the Mac (#588)**, after #587 made the checks pass
+  on a PC, was on 2027-01-01 on `main` at `ecb7f4a`: macOS 26.6.2 on an
+  Apple M3 Pro with 12 cores, Node 26.15.1 from `.tool-versions`, one suite
+  at a time. The whole line passed: 3353 unit tests in 141 files and 151
+  end-to-end tests, none skipped. The PC has the same totals with 43 unit
+  tests and 5 specs skipped ([[checks-on-windows]]), so on the Mac every
+  test runs. Compare a later run with these counts: fewer tests, with none
+  failed or skipped and none taken out since `ecb7f4a`, means a test
+  stopped running. The next full run on the Mac replaces this one.
 - **What the checks read.** A push that changes only files in `docs/`,
   `README.md` or `CLAUDE.md` needs no checks, because none of them reads those
   files. Prettier skips every Markdown file (`*.md` in `.prettierignore`),
