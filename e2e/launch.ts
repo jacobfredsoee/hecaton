@@ -72,7 +72,8 @@ function appEnvironment(
     ...scenario.env,
     SHELL: FAKE_LOGIN_SHELL,
     // The window is never shown, so it does not take the keyboard from you,
-    // and keys you press cannot reach the app under test (#66).
+    // and keys you press cannot reach the app under test (#66). The app also
+    // shows no system notification and sets no Dock badge (#581).
     HECATON_E2E: '1'
   }
 }
@@ -174,10 +175,11 @@ export interface Recorded {
 }
 
 /**
- * Replaces the system notifications and the Dock badge with a recorder, inside
- * the app, so none reaches your screen. The notifications shown are kept in the
- * app as `globalThis.shown`, so a test can click one. Returns a function that
- * reads what has been recorded so far (#322).
+ * Records the system notifications and the Dock badge inside the app, for a
+ * test that reads or clicks them. None reaches your screen, with or without
+ * this: the app silences both itself when a test launched it (#581). The
+ * notifications shown are kept in the app as `globalThis.shown`, so a test can
+ * click one. Returns a function that reads what has been recorded so far (#322).
  */
 export async function recordNotifications(
   app: ElectronApplication

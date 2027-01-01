@@ -17,7 +17,8 @@ export function appPage(): AppPage {
  * Whether an end-to-end test launched the app: `HECATON_E2E=1`, which only
  * e2e/launch.ts sets, and never in the packaged app. Its window is then never
  * shown or brought forward, so it does not take the keyboard from the app you
- * are using, and no key you press can reach it (#66).
+ * are using, and no key you press can reach it (#66). It shows no system
+ * notification and sets no Dock badge either (#581).
  */
 export function launchedByTest(): boolean {
   return !app.isPackaged && process.env['HECATON_E2E'] === '1'

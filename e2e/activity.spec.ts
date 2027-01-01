@@ -8,7 +8,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRepo, tempFolder } from '../test/helpers/git'
 import { firstTeam, mergeableRules } from './fix-setup'
-import { launchApp, recordNotifications } from './launch'
+import { launchApp } from './launch'
 import {
   addProject,
   agentsPane,
@@ -38,8 +38,6 @@ test("shows a running team's open agents on its tab while another project is sel
       commit: true
     })
     const { app, page, userDataDir } = await launchApp({ scenario })
-    // No system notification reaches your screen from this test.
-    await recordNotifications(app)
     await addProject(app, page, work)
 
     // Auto-merge, so the pair finishes while the other project is selected.
@@ -133,8 +131,6 @@ test('shows an idle chat as a still dot on its tab, until it is stopped (#495, #
     mkdirSync(work)
     mkdirSync(shop)
     const { app, page } = await launchApp()
-    // No system notification reaches your screen from this test.
-    await recordNotifications(app)
     await addProject(app, page, work)
 
     // A chat from the agent bar, which the fake `claude` leaves idle: it waits for you.

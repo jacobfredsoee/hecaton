@@ -64,6 +64,25 @@ test('never shows its window or takes the keyboard when a test launches it (#66)
   }
 })
 
+test('shows no system notification and sets no Dock badge when a test launches it (#581)', async () => {
+  // Nothing here calls `recordNotifications`: an app is quiet without it.
+  const reached = await app.evaluate(async ({ app: electronApp, Notification }) => {
+    const notification = new Notification({ title: 'Hecaton test', body: 'Not for your screen' })
+    // Electron emits `show` once the system shows it, and `failed` when it could not.
+    const handedOver = new Promise<boolean>((resolve) => {
+      notification.on('show', () => resolve(true))
+      notification.on('failed', () => resolve(true))
+      setTimeout(() => resolve(false), 2000)
+    })
+    notification.show()
+    electronApp.setBadgeCount(3)
+    const badge = electronApp.getBadgeCount()
+    electronApp.setBadgeCount(0)
+    return { notification: await handedOver, badge }
+  })
+  expect(reached).toEqual({ notification: false, badge: 0 })
+})
+
 test('keeps the data folder it is given, not the one for runs from the source folder (#71)', async () => {
   const folder = await app.evaluate(({ app: electronApp }) => electronApp.getPath('userData'))
   expect(realpathSync(folder)).toBe(realpathSync(userDataDir))
