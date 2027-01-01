@@ -46,7 +46,7 @@ Windows. #463 took three things out of the way:
 ## How it works
 
 **The first run on a PC** was on 2027-01-01, on Windows 11 in Git Bash, with
-Node 26.13.0, not the 24.24.0 of `.tool-versions`. `npm ci`, `typecheck`,
+Node 26.13.0, not the 24.24.0 then in `.tool-versions`. `npm ci`, `typecheck`,
 `lint` and `format:check` passed. `npm run test` on `main` had 80 failures of
 3346 tests, a few of them flaky. `npm run e2e` had 28 of 151, in 22.6 minutes,
 on #572's branch, which changed only version strings; it was not run on
@@ -196,8 +196,10 @@ and `\/` in a regex.
 - **A red test on a PC may not be yours.** Until #582 is done, run the unit
   tests on `main`'s files as well and compare the lists of failed tests, not
   only the counts, since some are flaky ([[failing-checks]]).
-- **Use the pinned Node**, 24.24.0 in `.tool-versions`. The first run was on
-  another one, so its odd failures prove little.
+- **Use the pinned Node**, the one in `.tool-versions` ([[node-versions]]).
+  The first run was on 26.13.0, neither the pin then nor now, so its odd
+  failures prove little. On a Node below the pin, `npm ci` only warns
+  (`EBADENGINE`) and the checks still run, so look for that warning.
 - **A script on the `PATH` is not found on Windows.** Node, through libuv,
   tries a bare name with `.com` and `.exe` only ([[finding-programs]]), and
   the fakes are Node scripts. So a new test that puts a script on the `PATH`
