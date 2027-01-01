@@ -130,7 +130,8 @@ and that changes what a test sees:
 `TMPDIR`, so the run's own folder ([[test-folders]]) is set in all three.
 
 **Time.** Programs start much slower: `git` in up to 100 ms, Node in up to
-160 ms. A unit test and a hook get 30 s there, and an end-to-end test 60 s.
+160 ms. A unit test and a hook get 30 s there, an end-to-end test 60 s, and
+an `expect` in one 15 s: starting an agent took over 5 s on a busy PC.
 
 **Tests that skip on Windows.** Each skips with its reason next to it:
 `it.skipIf(process.platform === 'win32')` or `describe.skipIf` in Vitest,
