@@ -1,7 +1,7 @@
 ---
 title: Notifications
 summary: What needs you, across all projects, and how it reaches you: every kind of item with its agent and title, a led team's questions, one notification per item, the Dock badge, the count on a project's tab and the mark on an agent, and what a click opens.
-updated: 2026-12-23
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -36,8 +36,9 @@ are not looking at still tells you. Most items come from where a team stands
 - IPC: `needs.list`, and the events `needs.changed` and `needs.open`.
 - Tests: `needs.test.ts` and `service.test.ts` in `src/main/notifications/`;
   end to end, `needs.spec.ts`, `questions.spec.ts`, `approved.spec.ts`,
-  `stuck.spec.ts`, `taskmaster.spec.ts` and `clarify.spec.ts`, which keep the
-  notifications off your screen ([[recording-notifications]]).
+  `stuck.spec.ts`, `taskmaster.spec.ts` and `clarify.spec.ts`. An app
+  a test launched shows none of it on your screen
+  ([[recording-notifications]]).
 
 ## How it works
 

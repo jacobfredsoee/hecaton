@@ -167,6 +167,9 @@ on npm.
     is a `setState` in an observer's callback, such as a `ResizeObserver`'s.
   - A `setState` in an effect with no dependencies gets the
     `react-hooks/exhaustive-deps` warning, which does not fail the lint.
+- **Do not run `npm run lint` while `npm run build` runs.** The build writes a
+  temporary `electron.vite.config.ts.*.mjs` in the repo's top folder, and
+  ESLint crashed with `ENOENT` when it vanished (#581).
 - A shallow checkout, as CI makes, has no history to count, so its build is
   the base with `-dev`, such as `1.2.0-dev`, whatever `main` is.
 - The comments in `scripts/version.mjs` keep `1.0.0` as their worked

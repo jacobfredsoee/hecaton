@@ -21,7 +21,7 @@ import { listNeeds } from './notifications/needs'
 import { NeedsService } from './notifications/service'
 import { ActivityService } from './projects/activity'
 import { PairEventFollower } from './pairs/events'
-import { electronNotifier } from './platform/notifier'
+import { electronNotifier, silenceNotifications } from './platform/notifier'
 import { PairService, type PairIssue } from './pairs/service'
 import { AutoQueue } from './pairs/auto-queue'
 import { TeamStatusWriter } from './pairs/team-status'
@@ -75,6 +75,9 @@ import {
 
 // Sandbox every renderer, whatever its own settings say.
 app.enableSandbox()
+
+// Before anything can notify, so no test has to ask for it (#581).
+if (launchedByTest()) silenceNotifications()
 
 // A run from the source folder has its own data folder, so it never acts on
 // the installed app's projects or takes its lock (#71). Set before anything

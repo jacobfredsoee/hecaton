@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { createFakeScenario } from '../test/helpers/fakes'
 import { createRepo, createRepoWithOrigin, tempFolder, useGitHubOrigin } from '../test/helpers/git'
 import { ghIssue, ghLabels, script } from './fix-setup'
-import { launchApp, PROJECT_ROOT, recordNotifications } from './launch'
+import { launchApp, PROJECT_ROOT } from './launch'
 import { addProject, item, teamBlock, teamStrip, terminalText } from './pair-setup'
 
 const PICTURE = join(PROJECT_ROOT, 'docs', 'images', 'window.png')
@@ -122,8 +122,6 @@ test('the window, for the README', async () => {
     ])
 
     const { app, page } = await launchApp({ scenario })
-    // No system notification reaches your screen.
-    await recordNotifications(app)
     // The appearance stays at System, the default, and the window is drawn
     // dark, whatever the Mac making the picture is set to.
     await page.emulateMedia({ colorScheme: 'dark' })
