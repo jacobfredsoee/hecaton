@@ -1,7 +1,7 @@
 ---
 title: The window
 summary: The window's layout from top to bottom, the drawing and the page of each part, the agent bar's height and what it leaves the middle in the shortest window, why a bar must set `min-width: 0` in the window's grid, the status bar with the app's version, `ConfirmInline`, the one "are you sure?" the window asks, and `useOneAtATime`, the one guard against a double click.
-updated: 2026-12-27
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -43,7 +43,7 @@ Hecaton has one window. From top to bottom it holds:
            |                                    | BLOCKED
            |                                    |  #547 (by #540)
 -----------+------------------------------------+------------------------------
- Hecaton 1.1.12
+ Hecaton 1.2.12
 ```
 
 The strip with the project tabs, `+`, the usage bars and **Settings** is on
@@ -114,9 +114,9 @@ Clarify on an issue ([[issue-list]], [[issue-view]]). Start on an issue,
 asks twice; whether it should be is left to Jacob.
 
 **The status bar (#142).** Along the bottom, the app's name and version,
-"Hecaton 1.1.12", so you can tell which build you are running. A build of
+"Hecaton 1.2.12", so you can tell which build you are running. A build of
 anything but a commit on `main`, such as a branch or a run from source with
-changes, shows `-dev` after it: "Hecaton 1.1.12-dev". How the version is
+changes, shows `-dev` after it: "Hecaton 1.2.12-dev". How the version is
 worked out is on [[stack-and-tooling]].
 
 ## Decisions

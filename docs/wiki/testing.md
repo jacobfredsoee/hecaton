@@ -1,7 +1,7 @@
 ---
 title: Testing
 summary: The three kinds of tests and what each covers, that every temporary folder a test makes is removed, who runs the pre-PR checks and which files they read, how the fakes run and which tests skip on a Windows PC, that the window's tests have no DOM, the fake programs and how they pick a rule, that the code under test runs commands with the run's environment, that `electron` in a unit test gives no Electron API, that test data names no private host, what keeps a test run started by git off the repository it was started in, and where the tests are.
-updated: 2026-12-29
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -72,7 +72,8 @@ on the `claude-code-*` page it belongs to: [[claude-code-sessions]],
   Node with their script, named in `HECATON_E2E_PROGRAMS`, since Windows
   finds no script on the `PATH`. Tests about macOS or POSIX, such as the
   login shell, `caffeinate`, `/bin/sh`, links and `chmod`, skip there with
-  their reason. Which ones, and how a new test runs there:
+  their reason. The unit and end-to-end tests do not pass there yet (#582).
+  What fails, which tests skip, and how a new test runs there:
   [[checks-on-windows]].
 - **What the checks read.** A push that changes only files in `docs/`,
   `README.md` or `CLAUDE.md` needs no checks, because none of them reads those

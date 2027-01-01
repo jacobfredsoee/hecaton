@@ -47,8 +47,9 @@ It fetches the latest `main` from GitHub, builds it, and replaces
 `/Applications/Hecaton.app`. Run it again whenever `main` has moved. It does
 nothing when the latest commit is already installed.
 The status bar at the bottom of the window shows the version you are running,
-such as `Hecaton 1.1.12`: the base `1.1.0` from `package.json`, with the last
-number going up by one on every merge to `main` since the base was set.
+such as `Hecaton 1.2.12`: the base `1.2.0` from `package.json`, with the last
+number going up by one on every merge to `main` since the base was set. The
+base is 1.2 since Hecaton also builds and runs on Windows.
 
 - The build happens in a copy of the repo that belongs to the script
   (`~/Library/Caches/hecaton-build`), so it never touches a checkout that you
@@ -103,7 +104,8 @@ Hecaton on a Windows PC is new, and is still being checked (#464).
 Install these first, in this order:
 
 1. Git for Windows. Claude Code on Windows needs its Git Bash.
-2. The GitHub CLI `gh`, and sign in.
+2. The GitHub CLI `gh`, and sign in. Then run `gh auth setup-git`, so that
+   `git push` uses the same sign-in.
 3. Claude Code, from its native installer, and sign in. Not from npm: that
    gives a `claude.cmd`, which Hecaton cannot run.
 4. Node 24 (the version is in `.tool-versions`).

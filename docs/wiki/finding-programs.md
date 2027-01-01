@@ -1,7 +1,7 @@
 ---
 title: Finding programs
 summary: The command environment every command runs with, who finds a program on its path, Node for `run` and the app itself for terminals, `caffeinate` and the environment check, how on macOS and on Windows, and the test programs that start without a lookup.
-updated: 2026-12-28
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -158,9 +158,9 @@ each tool is on [[environment-check]].
 - A platform's path rules, its delimiter and which folder is full, are
   picked only in `full-paths.ts` ([[full-paths]], #565). A test of `'win32'`
   here decides how Windows finds and runs a program, never how it writes a path.
-- The agents run on a Mac. Only the unit tests check the Windows rules, with
-  `platform: 'win32'`. Nothing has run them on a real Windows PC yet: that is
-  the hand check of #464.
+- Only the unit tests check the Windows rules, with `platform: 'win32'`. How
+  the app finds your own programs on a real Windows PC is still to be
+  checked, in the hand check of #464.
 
 ## Known debt
 

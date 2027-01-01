@@ -1,7 +1,7 @@
 ---
 title: Packaging and installing
 summary: How `npm run package` builds the app for the system it runs on, `Hecaton.app` on a Mac and an NSIS installer on Windows, the four things unpacked next to the app archive, and how `install-mac.sh` and `install-windows.ps1` build the latest `main` and install it.
-updated: 2026-12-28
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -175,7 +175,8 @@ and no `hecaton` command (see Decisions).
 - Not checked on a Windows PC yet: closing the app, the install, the app
   itself, and whether an installer built on the same PC runs with no
   "Windows protected your PC", as it has no download mark. The Windows hand
-  check (#464) checks them. The pre-PR checks on Windows are #463.
+  check (#464) checks them. The pre-PR checks on a PC are on
+  [[checks-on-windows]].
 
 ## Known debt
 

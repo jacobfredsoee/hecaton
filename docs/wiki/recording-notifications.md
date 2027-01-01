@@ -1,7 +1,7 @@
 ---
 title: Recording notifications
 summary: How an end-to-end spec keeps the system notifications and the Dock badge off your screen with `recordNotifications`, reads what the app showed and clicks a notification, and the specs that do not call it yet.
-updated: 2026-12-16
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -69,6 +69,12 @@ notifications (Gotchas, Known debt).
   nothing in `launchApp` replaces it. Most specs in which something needs
   you do not call the recorder yet (Known debt). `e2e/activity.spec.ts` used
   to replace only `show`, so it set the real Dock badge (#322).
+- **On a Windows PC these notifications are toasts headed "Electron"**, with
+  test data in them, as seen during `npm run e2e` on 2027-01-01 (#572).
+  Clicking one opened Electron's default welcome page, probably because
+  Windows starts the bare `electron.exe` (inferred, not checked). On the Mac
+  Jacob has seen none, only the test app listed as open for a second, without
+  taking focus.
 
 ## Known debt
 
@@ -84,7 +90,8 @@ notifications (Gotchas, Known debt).
   report `needs-you` or leave a taskmaster that needs you,
   `e2e/approved.spec.ts` has a pair ready to merge, and `e2e/stuck.spec.ts`
   a stuck pair. The list may not be whole: a pair ready to merge with
-  auto-merge off needs you in other specs too. Not filed yet.
+  auto-merge off needs you in other specs too. Filed as #581, which asks
+  for one place that silences every app the tests start.
 - 2026-12-16 (#342): `e2e/activity.spec.ts` builds notifications that it
   never reads, and the recorder's `shown` and the notifier's own `shown` set
   both keep them until the app closes. Harmless in a test.

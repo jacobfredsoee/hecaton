@@ -1,7 +1,7 @@
 ---
 title: Stack and tooling
 summary: The tools the app is built with, the React Compiler lint rules in the window and the way through them, one Hecaton at a time and what a second start hands the open one, how its version, the base in `package.json` plus a count of merges, is worked out from git, and its MIT licence, with `"private": true` kept.
-updated: 2026-12-28
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -28,7 +28,7 @@ running. It is MIT licensed.
   `eslint-plugin-react-hooks` 7 with its recommended rules, which include
   the React Compiler's (see Gotchas).
 - `.gitattributes`: every text file LF on every system, images binary, so
-  the checks pass on a Windows PC too ([[checks-on-windows]]).
+  `format:check` passes on a Windows PC too ([[checks-on-windows]]).
 - `electron.vite.config.ts`: the build of the main process, the preload
   script and the window, with the Content Security Policy ([[security]]) and
   the version.
@@ -74,13 +74,13 @@ or a window, so it touches no project. The open app gets the data in
 opens the folder ([[hecaton-command]]).
 
 **The version (#142)** is the base in `package.json` with a count added to
-its last number. The base is `1.1.0` since #336, so `main` builds as
-`1.1.<n>`. `<n>` counts the commits on `main`'s first-parent history since
+its last number. The base is `1.2.0` since #572, so `main` builds as
+`1.2.<n>`. `<n>` counts the commits on `main`'s first-parent history since
 the commit that last changed the version in `package.json`. `main` takes only
-squash merges, so each merge is one commit: the merge that set `1.1.0` is
-`1.1.0`, the next merge `1.1.1`.
+squash merges, so each merge is one commit: the merge that set `1.2.0` is
+`1.2.0`, the next merge `1.2.1`.
 
-- **To change the base**, to `1.2.0` or `2.0.0`, change the version in
+- **To change the base**, to `1.3.0` or `2.0.0`, change the version in
   `package.json`, and the two root `"version"` fields of `package-lock.json`
   with it (the top one and the one under `packages[""]`), as `npm version`
   keeps them in step. The count starts again from the merge that lands it.
@@ -88,15 +88,15 @@ squash merges, so each merge is one commit: the merge that set `1.1.0` is
   two spaces as Prettier writes it, so a `"version"` key nested deeper never
   resets the count, and the lockfile's fields never touch it.
 - **A commit on `main`**, with no changes to the files git tracks, gets the
-  base plus `<n>`, such as `1.1.12`. `main` is `origin/main`, or the local
+  base plus `<n>`, such as `1.2.12`. `main` is `origin/main`, or the local
   `main` in a repo without an origin.
 - **A build off `main`**, such as a branch, a worktree or a run from source
   with changes to tracked files, gets the version of the newest commit on
-  `main` in its history, then `-dev`: `1.1.12-dev`. The base is read at that
+  `main` in its history, then `-dev`: `1.2.12-dev`. The base is read at that
   commit too, so a branch that changes the base still shows `main`'s version
   until it is merged.
 - **No history**, such as a shallow checkout, a folder that is not a repo or
-  no `main`: the base from `package.json` with `-dev`, such as `1.1.0-dev`.
+  no `main`: the base from `package.json` with `-dev`, such as `1.2.0-dev`.
   The build does not fail.
 
 `scripts/version.mjs` prints the version and nothing else. It runs in the
@@ -129,13 +129,17 @@ on npm.
 - 2026-12-13 (#158): no CI on GitHub. The pre-PR checks run before every
   push, and running them again on GitHub only used up Actions minutes. The
   workflow stays, started by hand, and runs on Linux.
-- 2026-12-16 (#336): the base is `1.1.0`, for the roles round: teams with
+- 2026-12-16 (#336): the base became `1.1.0`, for the roles round: teams with
   a taskmaster, a planner and a librarian, the wiki, and the skills that ship
   with the app (#211, #212, #213, #219, #220). The two root `"version"`
   fields of `package-lock.json` move with the base, as `npm version` would
   move them. Ruled out: leaving the lockfile at the old base. The count would
   not change, but the lockfile would be the one file that disagrees with
   `package.json`.
+- 2027-01-01 (#572): the base is `1.2.0`, because Hecaton now also builds and
+  installs on Windows (#459 to #463, #563). Ruled out: waiting for the
+  Windows hand check (#464). With the bump first, the build checked there is
+  a 1.2.x, and what the check finds is fixed in 1.2.x.
 - 2026-12-27 (#549): Hecaton is MIT licensed, so its code is not all rights
   reserved once the repo is made public. The switch itself is Jacob's. The
   copyright line is the one of the MIT licences of fredsoe-io/memini and
@@ -164,7 +168,7 @@ on npm.
   - A `setState` in an effect with no dependencies gets the
     `react-hooks/exhaustive-deps` warning, which does not fail the lint.
 - A shallow checkout, as CI makes, has no history to count, so its build is
-  the base with `-dev`, such as `1.1.0-dev`, whatever `main` is.
+  the base with `-dev`, such as `1.2.0-dev`, whatever `main` is.
 - The comments in `scripts/version.mjs` keep `1.0.0` as their worked
   example (#336). It still describes the rule, and is not the base: the base
   is only in `package.json`.

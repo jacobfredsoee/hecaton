@@ -1,7 +1,7 @@
 ---
 title: Failing checks
 summary: How to tell a test that fails on `main`, on a Mac under load or on one that slept from a failure of your own change, when to wait for the load to fall, how to run it on `main` when your brief makes other folders read-only, how to bisect over a fix that is not merged yet, which changes can fail an end-to-end test, the git error a passing unit run prints, and the specs that failed under load.
-updated: 2026-12-23
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -119,6 +119,9 @@ Nothing yet.
 
 ## Known debt
 
+- 2027-01-01 (#583): on a Windows PC, many unit and end-to-end tests fail,
+  the unit tests on `main` too. #582 is the issue, and [[checks-on-windows]]
+  says what is known.
 - 2026-12-18 (#471): under load, a full `npm run e2e` run times out
   launching the app in specs the change does not touch, which pass when run
   again (How it works): `round-limit`, `scrollbar` and `settings` in #471's
