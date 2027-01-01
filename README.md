@@ -34,7 +34,7 @@ the issues.
 ### On a Mac
 
 Hecaton is built on your own Mac, for its own processor. It is not signed
-with a developer identity yet. Install Node 24 first (the version is in
+with a developer identity yet. Install Node 26 first (the version is in
 `.tool-versions`).
 
 **The short way.** In a checkout:
@@ -108,7 +108,7 @@ Install these first, in this order:
    `git push` uses the same sign-in.
 3. Claude Code, from its native installer, and sign in. Not from npm: that
    gives a `claude.cmd`, which Hecaton cannot run.
-4. Node 24 (the version is in `.tool-versions`).
+4. Node 26 (the version is in `.tool-versions`).
 
 Hecaton runs `claude`, `gh` and `git` from the PATH Windows gives it, so they
 must be on it.

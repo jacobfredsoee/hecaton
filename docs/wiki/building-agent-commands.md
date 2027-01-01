@@ -1,7 +1,7 @@
 ---
 title: Building and running the agent commands
 summary: How the agent commands and the status line command are built from src/cli/ into entry files and shared chunks, shipped in the packaged app, run from the command lines the app writes with their allow rules, and tested as built.
-updated: 2026-12-23
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -37,9 +37,12 @@ them.
 ## How it works
 
 - **The build.** Vite builds each command to an entry file,
-  `out/cli/<name>.cjs`, as CommonJS for Node 22, with every dependency bundled
-  in. Code that two or more commands import goes to a shared chunk in
-  `out/cli/assets/`, which the entry files `require`:
+  `out/cli/<name>.cjs`, as CommonJS for Node 22 (`target: 'node22'`), with
+  every dependency bundled in. The target follows the Node of the Electron
+  the app ships, not the pin in `.tool-versions`, since a packaged app runs
+  the commands on Electron's Node ([[node-versions]]). Code that two or
+  more commands import goes to a shared chunk in `out/cli/assets/`, which the
+  entry files `require`:
 
   | Chunk | Holds | Loaded by |
   | --- | --- | --- |
@@ -53,7 +56,7 @@ them.
   The status line command loads no chunk.
 - **The command lines the app gives.** Each is a program and its flags. The
   program runs a script in `out/cli/` the way `ReportRuntime` says:
-  `node <script>` in development,
+  `node <script>` in development, with the `node` on the `PATH`, and
   `ELECTRON_RUN_AS_NODE=1 <app binary> <script>` when packaged. The report
   command's program is `reportProgram`, since `report.cjs` is
   `runtime.script` itself. Every other script, the status line command's too,

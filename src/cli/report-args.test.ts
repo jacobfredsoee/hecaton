@@ -1,4 +1,4 @@
-import { posix, win32, type PlatformPath } from 'node:path'
+import { posix, win32 } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parsed, parseError } from '../../test/helpers/cli'
 import { checkIdentity, parseReportArgs } from './report-args'
@@ -216,7 +216,7 @@ describe('parseReportArgs: the command line itself', () => {
 describe('checkIdentity: a full --log on each system (#563)', () => {
   // The report and request commands both read their four flags with it.
   const WINDOWS_LOG = 'C:\\Users\\you\\AppData\\Roaming\\Hecaton\\events\\app\\pair-1.jsonl'
-  const identity = (log: string, paths: PlatformPath) =>
+  const identity = (log: string, paths: typeof posix | typeof win32) =>
     checkIdentity(
       new Map([
         ['log', log],

@@ -1,7 +1,7 @@
 ---
 title: Full paths
 summary: What a full path is on macOS, Linux and Windows, the one place in `platform` that maps a platform to its path rules, for the check of a full path and the path delimiter, the POSIX form in which a Read rule writes a folder, where the main process asks, and how the agent commands are given the path rules without `platform`.
-updated: 2026-12-28
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -81,11 +81,14 @@ token file's message from `FULL_TOKEN_FILE`, a record keyed by `PathStyle`.
 
 **In the agent commands, the path rules are passed in.** A function in
 `src/cli/` that reads a path by its system's rules takes them as its last
-parameter, `paths: PlatformPath = nodePath`, and calls `paths.isAbsolute`,
-`paths.parse` and the rest on it. `PlatformPath` is Node's own type, and
-`nodePath` the default export of `node:path`, the rules of the system it runs
-on. The app passes nothing; a test passes `win32` or `posix` from
-`node:path` and checks either system's rules on any system, with no skip.
+parameter, `paths: typeof nodePath = nodePath`, and calls `paths.isAbsolute`,
+`paths.parse` and the rest on it. `nodePath` is the default export of
+`node:path`, the rules of the system it runs on, and its type is the type of
+any path rules: in @types/node 26, `node:path` is a namespace
+(`export = path`), `posix` and `win32` are aliases of it, and there is no
+`PlatformPath` (Decisions). The app passes nothing; a test passes `win32` or
+`posix` from `node:path` and checks either system's rules on any system, with
+no skip.
 `checkIdentity` asks `paths.isAbsolute(log)`, so a `--log` from a drive,
 `C:\...`, `C:/...` or `d:\...`, is full on Windows, and `C:pair-1.jsonl` is
 not. This is not `platform/`'s way, the platform passed in and the rules
@@ -140,16 +143,22 @@ an absolute folder".
   folders, no login shell), since they decide how Windows finds and runs a
   program, not how it writes a path ([[finding-programs]]).
 - 2026-12-28 (#563): the agent commands are given the path rules as a last
-  parameter, `paths: PlatformPath = nodePath`, so a test checks the Windows
-  rules on the Mac. Ruled out: `platform: NodeJS.Platform`, as `platform/`
-  takes it, since the agent commands do not import `platform/` and a test of
-  `'win32'` in `src/cli` would break the rule that only `platform/` tests for
-  an OS ([[architecture]]). Also ruled out: the plain `isAbsolute` with
+  parameter, `paths`, so a test checks the Windows rules on the Mac. Ruled
+  out: `platform: NodeJS.Platform`, as `platform/` takes it, since the agent
+  commands do not import `platform/` and a test of `'win32'` in `src/cli`
+  would break the rule that only `platform/` tests for an OS
+  ([[architecture]]). Also ruled out: the plain `isAbsolute` with
   Windows-only tests (`it.runIf`), which would never run, or fail, on the
   Mac where the checks run.
 - 2026-12-28 (#563): `paths` is a parameter of `checkIdentity`, not of
   `parseReportArgs` and `parseRequestArgs`, which both read their four flags
   through it. So the rule is tested once, and the parsers keep their shape.
+- 2027-01-01 (#584): the type of `paths` is written `typeof nodePath`, since
+  @types/node 26 has no `PlatformPath`, the type #563 wrote. Each file
+  already imports `node:path` as `nodePath`, so it needs no new name, and it
+  type-checks on @types/node 24 and 26 alike. A test that imports `posix` and
+  `win32` writes `typeof posix | typeof win32`, as `pathRules` does. Ruled
+  out: a shared type alias, since it is a type name, not logic.
 
 ## Gotchas
 
@@ -190,6 +199,13 @@ an absolute folder".
   `src/main/platform/full-paths.ts` still speaks only of full paths. The
   module now also gives the path delimiter, and is the one place for a
   platform's path rules.
-- 2026-12-28 (#569): `pathRules` in `src/main/platform/full-paths.ts`
-  returns `typeof posix | typeof win32`, which is the one type
-  `PlatformPath` from `node:path`. Either reads fine.
+- 2026-12-28 (#569), 2027-01-01 (#585): `pathRules` in
+  `src/main/platform/full-paths.ts`, and `identity` in the #563 test of
+  `src/cli/report-args.test.ts`, write `typeof posix | typeof win32`, one
+  type written twice, since in @types/node 26 both are aliases of the
+  `node:path` namespace. Either reads fine.
+- 2027-01-01 (#585): the path rules' type is written `typeof nodePath` in
+  four places in `src/cli/`: `resolvedPath`, `isInside` and `guardDecision`
+  in `guard-decision.ts`, and `checkIdentity` in `report-args.ts`, as
+  `PlatformPath` was before. A type name, not logic, so not copies under the
+  rule of three ([[glossary]]).

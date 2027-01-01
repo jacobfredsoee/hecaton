@@ -1,7 +1,7 @@
 ---
 title: Glossary
 summary: The project's words, one term for one thing.
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 The project's words. Use these terms in the pages, and add a term here when a
@@ -102,6 +102,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Request record | What the fake `claude` keeps of each request its agents ran, one line in `claude-requests.jsonl`: the session's `id`, `args`, `status`, `stdout` and `stderr`. A spec reads them with `requests`. See [[fake-agents]]. |
 | Demo data | The made-up projects, issues, agents and terminal text a picture of the window is made from, all from the fakes the end-to-end tests use, such as `example/bookshelf` and its issue #42 in the README's picture (#554). Never a real repo, issue, folder or account. See [[screenshots]]. |
 | Pre-PR checks | The checks in `CLAUDE.md`, which the worker runs before every push (#311). With no CI on GitHub (#158), they are the only gate. See [[testing]]. |
+| Pinned Node | The Node in `.tool-versions`, also called the pin, which runs the pre-PR checks and the build, on the Mac and on a PC. Not the Node built into Electron, which runs the app. See [[node-versions]]. |
 | Test program | The program and first arguments a test names in `HECATON_E2E_PROGRAMS` for `claude` or `gh`, such as Node with a fake's script, which the app starts in their place without looking them up, and only with `HECATON_E2E=1` (#463). The tests name them on Windows, where no script on the `PATH` is found. `testProgram` in `src/main/platform/test-programs.ts` reads them. See [[checks-on-windows]]. |
 | Rule of three | Two copies of the same logic are fine; a third is filed as an issue labelled `tech-debt`, and the pull request that finds it does not share them (#236). See [[worker]]. |
 | Brief | The instructions in a role file, filled in for one session. The successor of the `duo` skill. What it holds is on [[briefs]]. A team's agent gets its brief as a file: see [[agent-start]]. |

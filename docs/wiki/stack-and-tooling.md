@@ -10,7 +10,7 @@ Hecaton is an Electron app in TypeScript (decision 16, see [[decisions]]),
 built with electron-vite and packaged with electron-builder for the system
 that builds it, a Mac or Windows ([[packaging-and-installing]]). Its version
 goes up by one on every merge to `main`, so you can tell which build you are
-running. It is MIT licensed.
+running. It is MIT licensed. Which Node runs what is on [[node-versions]].
 
 ## Where the code is
 
@@ -19,8 +19,8 @@ running. It is MIT licensed.
   `"private": true`. `package-lock.json` is committed.
 - `LICENSE`: the MIT licence. `README.md` ends with a Licence section that
   links it.
-- `.tool-versions`: the Node version. `.npmrc`: peer dependencies are
-  installed and locked.
+- `.tool-versions`: the pinned Node ([[node-versions]]). `.npmrc`: peer
+  dependencies are installed and locked.
 - `tsconfig.base.json`, `tsconfig.node.json`, `tsconfig.web.json`:
   TypeScript, strict.
 - `eslint.config.mjs`, `.prettierrc.yaml`, `.prettierignore`,
@@ -56,7 +56,7 @@ running. It is MIT licensed.
 | Validation | zod, for what the app reads: requests from the window, its own files, the event log and `gh`'s output |
 | Tests | Vitest for unit and integration, Playwright for end-to-end ([[testing]]) |
 | Lint and format | ESLint, Prettier |
-| Packages | npm with a committed lockfile, Node pinned in `.tool-versions` |
+| Packages | npm with a committed lockfile, Node pinned in `.tool-versions` ([[node-versions]]) |
 | Packaging | electron-builder: an app for a Mac, ad hoc signed, or an installer for Windows, not signed ([[packaging-and-installing]]) |
 | Licence | MIT, never published to npm (`"private": true`) |
 | CI | None on GitHub (#158): the worker runs the pre-PR checks in `CLAUDE.md` before every push ([[testing]]) |
