@@ -5,7 +5,6 @@ import {
   barStartRefusal,
   brokenPackRow,
   lockedRoles,
-  offeredPack,
   ownSkills,
   projectRoles,
   roleIsOn,
@@ -286,22 +285,19 @@ describe('a project role (#533)', () => {
   })
 })
 
-describe('a role pack (#577)', () => {
-  const tester = {
-    ...role({
-      name: 'tester',
-      title: 'Game tester',
-      description: 'Plays the game',
-      step: 'review',
-      source: 'project',
-      file: '.hecaton/roles/tester.md',
-      repo: 'gamedev-notes',
-      skills: ['hecaton:reviewing', 'game-feel']
-    }),
-    addedFrom: { id: 'godot', name: 'godot' }
-  }
+describe('a role pack (#600)', () => {
+  const tester = role({
+    name: 'tester',
+    title: 'Game tester',
+    description: 'Plays the game',
+    step: 'review',
+    source: 'project',
+    file: '/Users/someone/gamedev-notes/roles/tester.md',
+    skills: ['hecaton:reviewing', 'game-feel'],
+    pack: { shown: '~/gamedev-notes/roles/tester.md' }
+  })
 
-  it('has a row like a project role, on, with the project and file it comes from and the pack to remove', () => {
+  it('has a row like a project role, on, with the file it comes from and the pack to remove', () => {
     expect(projectRoles([reviewer, tester, researcher], {})).toEqual([
       expect.objectContaining({ name: 'reviewer', pack: null, problem: null }),
       {
@@ -309,14 +305,14 @@ describe('a role pack (#577)', () => {
         title: 'Game tester',
         description: 'Plays the game',
         source: 'project',
-        from: 'From the project godot: .hecaton/roles/tester.md in gamedev-notes',
+        from: 'From ~/gamedev-notes/roles/tester.md',
         iconFallback: null,
         on: true,
         locked: null,
         model: null,
         effort: null,
         skills: ['hecaton:reviewing', 'game-feel'],
-        pack: { project: 'godot', role: 'tester' },
+        pack: { path: '/Users/someone/gamedev-notes/roles/tester.md' },
         problem: null
       },
       expect.objectContaining({ name: 'researcher', pack: null })
@@ -325,33 +321,27 @@ describe('a role pack (#577)', () => {
     expect(barRoles([tester], { tester: false })).toEqual([])
   })
 
-  it('keeps a row by its name, with the reason and nothing to switch, when it cannot run', () => {
+  it("keeps a row by its file's name, with where it comes from, the reason and nothing to switch, when it cannot run", () => {
     expect(
-      brokenPackRow({ project: 'godot', role: 'tester', reason: 'tester is no longer in godot.' })
+      brokenPackRow({
+        path: '/code/notes/roles/game-tester.md',
+        shown: '/code/notes/roles/game-tester.md',
+        reason: 'The file is gone, or cannot be read.'
+      })
     ).toEqual({
-      name: 'tester',
-      title: 'tester',
+      name: 'game-tester',
+      title: 'game-tester',
       description: '',
       source: 'project',
-      from: null,
+      from: 'From /code/notes/roles/game-tester.md',
       iconFallback: null,
       on: false,
       locked: null,
       model: null,
       effort: null,
       skills: [],
-      pack: { project: 'godot', role: 'tester' },
-      problem: 'tester is no longer in godot.'
-    })
-  })
-
-  it('is offered with its title, its description and where it comes from', () => {
-    expect(offeredPack(tester)).toEqual({
-      project: 'godot',
-      role: 'tester',
-      title: 'Game tester',
-      description: 'Plays the game',
-      from: 'From the project godot: .hecaton/roles/tester.md in gamedev-notes'
+      pack: { path: '/code/notes/roles/game-tester.md' },
+      problem: 'The file is gone, or cannot be read.'
     })
   })
 })

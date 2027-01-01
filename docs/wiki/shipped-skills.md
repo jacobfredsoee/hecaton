@@ -1,7 +1,7 @@
 ---
 title: Shipped skills
 summary: What each skill that ships with the app holds and whose it is, what its test refuses, and why each holds what it holds.
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -80,11 +80,14 @@ whoever builds the issue it writes.
     recommend one and say why, a role when only some issues need it, more
     skills when every issue does. With more skills the issue adds the skill
     alone.
-  - A role several projects need (#577): made once, as a project role in
-    the repo whose knowledge it is, never copied into each project, since
-    copies drift apart; the other projects add it from Settings > Roles, each
-    only the roles it wants ([[role-packs]]). Its issue goes to that repo,
-    which must be in a project of the app.
+  - A role several projects need (#577, #600): kept once, in the repo
+    whose knowledge it is, never copied into each project, since copies
+    drift apart. Its file is outside `.hecaton/roles/`, in a folder of its
+    own such as `roles/`, with its icon next to it, so that repo does not
+    have it; each project that needs it loads it with Load role…, only the
+    roles it wants; a skill two such roles share is kept once in that
+    repo's `.claude/skills/` ([[role-packs]]). Its issue goes to that repo,
+    never to the projects that will load it.
   - The role file, `.hecaton/roles/<name>.md`, with an example: its facts and
     nothing after them, never `lead`, and none of the facts the role takes
     from the built-in role. Its description says what the role does and

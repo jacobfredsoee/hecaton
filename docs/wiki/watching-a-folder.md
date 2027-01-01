@@ -1,7 +1,7 @@
 ---
 title: Watching a folder
 summary: How the app reads a folder again after a change and on a poll, the one helper for it in the platform module, the two safeguards it always has, and who uses it.
-updated: 2026-12-23
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -9,7 +9,8 @@ updated: 2026-12-23
 Four services read a folder of files that someone else writes: the names
 sessions give themselves ([[chat-names]]), the usage snapshots ([[usage-bar]]),
 your own role files ([[roles]]) and the project role files in each repo of
-a project ([[project-roles]]). Each reads the folder again a moment after a
+a project with the role files projects loaded ([[project-roles]],
+[[reading-role-packs]]). Each reads the folder again a moment after a
 change, so a new file shows at once, and again on a poll, because the file
 system does not always give notice. One helper, `watchFolder`, does both
 for all four, so they cannot drift apart again (#375).
@@ -24,7 +25,9 @@ for all four, so they cannot drift apart again (#375).
 - Its callers: `ChatNameWatcher` in `src/main/sessions/chat-names.ts`,
   `UsageService` in `src/main/usage/service.ts`, `RoleLibrary` in
   `src/main/roles/loader.ts`, and `ProjectRoleLibrary` in
-  `src/main/roles/project-roles.ts`, once per repo (#533).
+  `src/main/roles/project-roles.ts`, once per repo (#533) and once per
+  role file a project loaded, on that file's folder, so two loaded files
+  in one folder watch it twice (#600, [[reading-role-packs]]).
 - Tests: `src/main/platform/watch.test.ts`. The services' own tests, such as
   `chat-names.test.ts`, `service.test.ts` and `loader.test.ts`, run through
   the helper unchanged.
@@ -44,7 +47,8 @@ for all four, so they cannot drift apart again (#375).
   main process, and the role library did not survive a `watch()` that threw.
 - **The caller says how long and how often, and what to read.** The timings
   are `100 ms` and `10 s` for chat names, `200 ms` and `15 s` for usage, and
-  `100 ms` and `5 s` for your roles and for project roles. The poll is an
+  `100 ms` and `5 s` for your roles, for project roles and for role
+  packs. The poll is an
   option of all four services, and the delay of both role libraries is one
   too, so tests can shorten them.
 - **Stopping ends all three:** the poll, a change that is waiting, and the

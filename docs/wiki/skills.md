@@ -1,7 +1,7 @@
 ---
 title: Skills
 summary: The skills that ship with the app as one plugin named hecaton, how a role names one and how a typo is caught, skills of your own, and how a project role's own skills from its repo reach its session, a role pack's too.
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 ## What it does
@@ -81,19 +81,21 @@ folder ([[claude-code-plugins]]). So:
   Skills paragraph name it as before.
 - `roleSkillsRepo` finds the repo among the project's repos by the role's
   `repo`, its folder's name, so the path is the project's and never one
-  from a role file. For a role pack (#577) it looks among the repos of the
-  project the pack was added from, `addedFrom.repos`, as the app has them,
-  and never at the session's project's repo of the same folder name
-  ([[role-packs]]). It is the repo's own folder, where the role file is
-  read ([[project-roles]]), never a team's checkout. It gives none for a
-  role that is not a project role, for a repo the project no longer has,
-  and for a repo that is the base folder, whose path is the base folder
-  exactly ([[projects-and-repos]]). `writeRepoSkillsPlugin` writes nothing
-  for a repo with no `.claude/skills/`.
+  from a role file. It is the repo's own folder, where the role file is
+  read ([[project-roles]]), never a team's checkout. For a role pack
+  (#600) it gives the folder found above the pack's file when the file was
+  read: the nearest with a `.claude/skills/`, in a git repo or not,
+  stopping before the home folder ([[reading-role-packs]]). It gives none
+  for a role that is neither, for a repo the project no longer has, for a
+  pack with no such folder, and for a folder that is the base folder, whose
+  path is the base folder exactly ([[projects-and-repos]]).
+  `writeRepoSkillsPlugin` writes nothing for a folder with no
+  `.claude/skills/`.
 - A skill two project roles share, such as `game-feel` for a game dev and
   a game tester, is kept once in that repo's `.claude/skills/`, and comes
-  with each role that names it, in its own project and in every project
-  that added it as a pack.
+  with each role that names it. So is a skill two role packs share, in the
+  `.claude/skills/` above their files, such as their repo's
+  ([[role-packs]]).
 
 A built-in role, a role of yours and Generalist get no repo skills.
 
@@ -115,11 +117,11 @@ is on [[shipped-skills]].
 - A skill in a repo's `.claude/skills/` reaches a session only when the
   session starts in that repo, not in a base folder above it
   ([[claude-code-plugins]]). Only a project role gets the skills of a repo
-  that is not the base folder, and only of its own repo, which for a role
-  pack is in the project it was added from: a skill in another repo of the
-  project reaches none of its sessions.
+  that is not the base folder, and only of its own repo; a role pack gets
+  only those of the folder above its file: a skill in another repo of the
+  project reaches none of their sessions.
 - The link reads the repo's own folder as it is at the session's start, on
-  whatever branch is checked out there. A skill changed on an issue's
+  whatever branch is checked out there, as a role pack's folder is. A skill changed on an issue's
   branch reaches the role's sessions only once the repo's own folder has
   it. After the app merges the change, the clean-up fast-forwards that
   folder when it is on the default branch with no changes to tracked files

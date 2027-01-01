@@ -39,6 +39,14 @@ afterEach(() => {
   for (const folder of folders.splice(0)) folder.cleanup()
 })
 
+/**
+ * A project's roles as a test gives them, at once: `setup` hands them to the
+ * handlers as `roleLibrary` gives them, once read.
+ */
+type RoleLibraryFake = (
+  ...args: Parameters<NonNullable<HandlerContext['roleLibrary']>>
+) => Awaited<ReturnType<NonNullable<HandlerContext['roleLibrary']>>>
+
 /** A new temporary folder, removed after the test. */
 function tempPath(prefix: string): string {
   const folder = tempFolder(prefix)
@@ -52,7 +60,8 @@ function setup(
     spawn?: PtySpawner
     picked?: string | null
     keepAwakeSupported?: boolean
-    roleLibrary?: HandlerContext['roleLibrary']
+    roleLibrary?: RoleLibraryFake
+    pickRoleFiles?: HandlerContext['pickRoleFiles']
   } = {}
 ) {
   const fake = fakePtySpawner()
@@ -175,7 +184,13 @@ function setup(
       file: join(dataDir, 'appearance.json'),
       onChange: (appearance) => applied.push(appearance)
     }),
-    ...(options.roleLibrary ? { roleLibrary: options.roleLibrary } : {})
+    ...(options.pickRoleFiles ? { pickRoleFiles: options.pickRoleFiles } : {}),
+    ...(options.roleLibrary
+      ? {
+          roleLibrary: async (...args: Parameters<RoleLibraryFake>) =>
+            options.roleLibrary?.(...args) ?? { roles: [], invalid: [] }
+        }
+      : {})
   })
   const dispatch = createRequestDispatcher(handlers, { isTrustedSender: () => true })
   const request = (name: string, arg?: unknown) => dispatch({ name, arg, senderUrl: 'file:///x' })
@@ -959,7 +974,7 @@ describe('settings requests', () => {
     wikiFolder: 'notes/wiki',
     autoQueue: false,
     autoQueueLeaveAlone: ['idea', 'later'],
-    rolePacks: [{ project: 'godot', role: 'tester' }]
+    rolePacks: [{ path: '/code/notes/roles/tester.md' }]
   }
 
   it('saves valid settings and reads them back', async () => {
@@ -975,7 +990,6 @@ describe('settings requests', () => {
         settings,
         warnings: {},
         roles: [],
-        offeredPacks: [],
         invalidRoles: [],
         invalidProjectRoles: [],
         newTeamApprovers: 0
@@ -1232,7 +1246,6 @@ describe('settings requests', () => {
               problem: null
             }
           ],
-          offeredPacks: [],
           invalidRoles: [{ file: 'planner.md', reason: 'planner.md: The fact "name" is missing.' }],
           invalidProjectRoles: [],
           newTeamApprovers: 1
@@ -1397,7 +1410,7 @@ describe('settings requests', () => {
       }
     })
 
-    describe('role packs (#577)', () => {
+    describe('role packs (#600)', () => {
       const tester = {
         ...facts,
         name: 'tester',
@@ -1405,59 +1418,36 @@ describe('settings requests', () => {
         description: 'Plays the game',
         step: 'review' as const,
         source: 'project' as const,
-        file: '.hecaton/roles/tester.md',
-        repo: 'notes',
-        addedFrom: { id: 'godot', name: 'godot' }
+        file: '/Users/someone/notes/roles/tester.md',
+        pack: { shown: '~/notes/roles/tester.md' }
       }
-      const gameDev = {
-        ...tester,
-        name: 'game-dev',
-        title: 'Game dev',
-        description: 'Builds gameplay',
-        step: 'build' as const,
-        file: '.hecaton/roles/game-dev.md'
-      }
-      const TESTER = { project: 'godot', role: 'tester' }
-      const GONE = { project: 'shop', role: 'artist' }
+      const TESTER = { path: '/Users/someone/notes/roles/tester.md' }
+      const GONE = { path: '/code/shop/artist.md' }
 
-      /** The roles with the packs asked for: the tester once added, the game dev to add, the artist gone. */
+      /** The roles with the packs asked for: the tester once loaded, the artist's file gone. */
       function packs() {
         const asked: unknown[] = []
-        const roleLibrary: HandlerContext['roleLibrary'] = (projectId, added) => {
-          asked.push([projectId, added])
+        const roleLibrary: RoleLibraryFake = (projectId, loaded) => {
+          asked.push([projectId, loaded])
           const { roles, invalid } = library()
-          const has = (pack: { project: string; role: string }) =>
-            added.some((each) => each.project === pack.project && each.role === pack.role)
+          const has = (pack: { path: string }) => loaded.some((each) => each.path === pack.path)
           return {
             roles: has(TESTER) ? [...roles, tester] : roles,
             invalid,
             brokenPacks: has(GONE)
-              ? [{ ...GONE, reason: 'The project shop is no longer in the app.' }]
-              : [],
-            offers: has(TESTER) ? [gameDev] : [tester, gameDev]
+              ? [{ ...GONE, shown: GONE.path, reason: 'The file is gone, or cannot be read.' }]
+              : []
           }
         }
         return { asked, roleLibrary }
       }
 
-      it("sends a row per pack it added, a row with the reason for one that cannot run, and the other projects' roles to add", async () => {
+      it('sends a row per role file it loaded, with where it comes from, and a row with the reason for one that cannot run', async () => {
         const { asked, roleLibrary } = packs()
         const { request } = setup({ roleLibrary })
         await request('projects.add')
         expect(await request('projects.getSettings', { id: 'app' })).toMatchObject({
-          value: {
-            roles: [{ name: 'worker' }, { name: 'reviewer' }, { name: 'researcher' }],
-            offeredPacks: [
-              {
-                project: 'godot',
-                role: 'tester',
-                title: 'Game tester',
-                description: 'Plays the game',
-                from: 'From the project godot: .hecaton/roles/tester.md in notes'
-              },
-              { project: 'godot', role: 'game-dev', title: 'Game dev' }
-            ]
-          }
+          value: { roles: [{ name: 'worker' }, { name: 'reviewer' }, { name: 'researcher' }] }
         })
         expect(asked).toEqual([['app', []]])
 
@@ -1474,7 +1464,7 @@ describe('settings requests', () => {
               {
                 name: 'tester',
                 on: true,
-                from: 'From the project godot: .hecaton/roles/tester.md in notes',
+                from: 'From ~/notes/roles/tester.md',
                 pack: TESTER,
                 problem: null
               },
@@ -1482,11 +1472,11 @@ describe('settings requests', () => {
               {
                 name: 'artist',
                 title: 'artist',
+                from: 'From /code/shop/artist.md',
                 pack: GONE,
-                problem: 'The project shop is no longer in the app.'
+                problem: 'The file is gone, or cannot be read.'
               }
-            ],
-            offeredPacks: [{ role: 'game-dev' }]
+            ]
           }
         })
       })
@@ -1495,13 +1485,15 @@ describe('settings requests', () => {
         const { asked, roleLibrary } = packs()
         const { request } = setup({ roleLibrary })
         await request('projects.add')
-        expect(
-          await request('projects.roleRows', { id: 'app', rolePacks: [TESTER] })
-        ).toMatchObject({
+        expect(await request('projects.roleRows', { id: 'app', rolePacks: [TESTER] })).toEqual({
           ok: true,
           value: {
-            roles: [{ name: 'worker' }, { name: 'reviewer' }, { name: 'tester', pack: TESTER }, {}],
-            offeredPacks: [{ role: 'game-dev' }]
+            roles: [
+              expect.objectContaining({ name: 'worker' }),
+              expect.objectContaining({ name: 'reviewer' }),
+              expect.objectContaining({ name: 'tester', pack: TESTER }),
+              expect.objectContaining({ name: 'researcher' })
+            ]
           }
         })
         expect(asked).toEqual([['app', [TESTER]]])
@@ -1514,18 +1506,18 @@ describe('settings requests', () => {
         })
       })
 
-      it('saves each pack once, checking the settings against the roles with the packs it saves', async () => {
+      it('saves each file once, checking the settings against the roles with the packs it saves', async () => {
         const { asked, roleLibrary } = packs()
         const { request } = setup({ roleLibrary })
         await request('projects.add')
         expect(
           await request('projects.updateSettings', {
             id: 'app',
-            settings: { ...settings, rolePacks: [TESTER, TESTER] }
+            settings: { ...settings, rolePacks: [TESTER, GONE, TESTER] }
           })
-        ).toMatchObject({ value: { saved: true, settings: { rolePacks: [TESTER] } } })
-        expect(asked).toEqual([['app', [TESTER, TESTER]]])
-        // Settings sent without them add none.
+        ).toMatchObject({ value: { saved: true, settings: { rolePacks: [TESTER, GONE] } } })
+        expect(asked).toEqual([['app', [TESTER, GONE, TESTER]]])
+        // Settings sent without them load none.
         const without: Partial<typeof settings> = { ...settings }
         delete without.rolePacks
         expect(
@@ -1534,10 +1526,11 @@ describe('settings requests', () => {
       })
 
       it.each([
-        ['with no role', [{ project: 'godot' }]],
-        ['with a role name that is not one', [{ project: 'godot', role: 'Game Tester' }]],
-        ['of a project id that is not one', [{ project: '../godot', role: 'tester' }]],
-        ['with more than it is', [{ ...TESTER, path: '/code/notes' }]]
+        ['with no path', [{}]],
+        ['with a path that is not in full', [{ path: 'notes/roles/tester.md' }]],
+        ['with a path that is not a .md file', [{ path: '/code/notes/roles/tester.svg' }]],
+        ['with more than it is', [{ ...TESTER, role: 'tester' }]],
+        ["of #577's kind", [{ project: 'godot', role: 'tester' }]]
       ])('refuses a pack %s', async (_, rolePacks) => {
         const { request } = setup({ roleLibrary: packs().roleLibrary })
         await request('projects.add')
@@ -1550,6 +1543,20 @@ describe('settings requests', () => {
         expect(await request('projects.roleRows', { id: 'app', rolePacks })).toMatchObject({
           ok: false,
           error: { code: 'invalid-argument' }
+        })
+      })
+
+      it('asks the file picker for role files, and gives none when it is cancelled', async () => {
+        const picked = ['/code/notes/roles/tester.md', '/code/notes/roles/dev.md']
+        const { request } = setup({ pickRoleFiles: async () => picked })
+        expect(await request('projects.pickRoleFiles')).toEqual({
+          ok: true,
+          value: { paths: picked }
+        })
+        const cancelled = setup({ pickRoleFiles: async () => [] })
+        expect(await cancelled.request('projects.pickRoleFiles')).toEqual({
+          ok: true,
+          value: { paths: [] }
         })
       })
     })

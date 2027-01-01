@@ -1850,18 +1850,27 @@ describe('the making-roles skill', () => {
     expect(flat).toContain('Recommend one of the two, and say why:')
   })
 
-  // #577: a role several projects need is a role pack, made once and added by the others.
-  it('makes a role several projects need once, in the repo whose knowledge it is, and has the others add it from Settings > Roles', () => {
+  // #600: a role several projects need is kept once, outside .hecaton/roles/, and each project loads it.
+  it('keeps a role several projects need once, in the repo whose knowledge it is, outside .hecaton/roles/, and has each project load it with Load role…', () => {
     expect(flat).toContain(
-      'A role several projects need, such as a game tester for every game someone makes, is made once, as a project role in the repo whose knowledge it is'
+      'A role several projects need, such as a game tester for every game someone makes, is kept once, in the repo whose knowledge it is'
     )
     expect(flat).toContain('Never copy it into each project')
     expect(flat).toContain(
-      'The other projects add it from Settings > Roles, which lists the project roles of the other projects in the app, each with Add.'
+      'Keep its file outside `.hecaton/roles/`, in a folder of its own such as `roles/`, with its icon next to it'
     )
     expect(flat).toContain(
-      'its issue goes to the repo whose knowledge it is, never to the projects that will add it'
+      'Each project that needs it loads it with Load role… in Settings > Roles, which picks its file on this computer. Only that project has it.'
     )
+    expect(flat).toContain(
+      "A skill two such roles share, such as game feel, is kept once in that repo's `.claude/skills/`."
+    )
+    expect(flat).toContain(
+      'its issue goes to the repo whose knowledge it is, never to the projects that will load it'
+    )
+    // Nothing of #577's list of other projects' roles is left.
+    expect(flat).not.toContain('each with Add')
+    expect(flat).not.toContain('must be in a project of the app')
   })
 
   it('keeps a skill two roles share once, in their repo', () => {

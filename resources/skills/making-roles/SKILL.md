@@ -53,16 +53,21 @@ adds its name to the role's more skills once it is merged.
 ## A role several projects need
 
 A role several projects need, such as a game tester for every game someone
-makes, is made once, as a project role in the repo whose knowledge it is,
-such as a repo of notes on making games. Never copy it into each project:
-copies drift apart, and a change to the one role reaches every project that
-uses it.
+makes, is kept once, in the repo whose knowledge it is, such as a repo of
+notes on making games. Never copy it into each project: copies drift apart,
+and a change to the one role reaches every project that loads it.
 
-- The other projects add it from Settings > Roles, which lists the project
-  roles of the other projects in the app, each with Add. A project adds only
-  the roles it wants, such as the game tester alone.
+- Keep its file outside `.hecaton/roles/`, in a folder of its own such as
+  `roles/`, with its icon next to it, so the repo that holds it does not have
+  it as a role of its own. The file is a project role's, as below.
+- Each project that needs it loads it with Load role… in Settings > Roles,
+  which picks its file on this computer. Only that project has it. A project
+  loads only the roles it wants, such as the game tester alone.
+- A skill two such roles share, such as game feel, is kept once in that
+  repo's `.claude/skills/`. A loaded role gets the skills of the nearest
+  `.claude/skills/` above its file.
 - So its issue goes to the repo whose knowledge it is, never to the projects
-  that will add it, and that repo must be in a project of the app.
+  that will load it.
 
 ## The role file
 

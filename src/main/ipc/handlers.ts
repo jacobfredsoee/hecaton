@@ -19,10 +19,10 @@ import type { NeedsService } from '../notifications/service'
 import type { ActivityService } from '../projects/activity'
 import { z } from 'zod'
 import type { AppInfo, EnvironmentStatus, Requests } from '../../shared/ipc'
+import { isAbsolute } from 'node:path'
 import {
   DEFAULT_LEAVE_ALONE,
   type InvalidRoleFile,
-  type OfferedPack,
   type RolePack,
   type RoleRow
 } from '../../shared/projects'
@@ -36,7 +36,6 @@ import { newTeamApprovers } from '../pairs/assignment'
 import {
   brokenPackRow,
   lockedRoles,
-  offeredPack,
   ownSkills,
   projectRoles,
   type LibraryRole
@@ -58,6 +57,8 @@ export interface HandlerContext {
   projects: ProjectStore
   /** Shows the system folder picker. Null when cancelled. */
   pickFolder(): Promise<string | null>
+  /** Shows the system file picker for role files (#600). None when cancelled. */
+  pickRoleFiles?(): Promise<string[]>
   /** Checks a token file without reading it. Tests pass a fake. */
   checkTokenFile?: typeof checkTokenFile
   issues: IssueListService
@@ -77,22 +78,21 @@ export interface HandlerContext {
   openRolesFolder?(): Promise<void>
   /**
    * The roles a project has (#195): every loaded role in the library, built-in
-   * and yours, the project's own project roles (#533) and these role packs
-   * added from other projects (#577); the files in your roles folder that are
-   * not valid roles, and the project role files in the project's repos that
-   * are not; the packs that cannot run, each with the reason; and the project
-   * roles of the other projects it can add as packs (left out: none).
+   * and yours, the project's own project roles (#533) and the role files of
+   * these role packs (#600), read first if they are not followed yet; the
+   * files in your roles folder that are not valid roles, and the project role
+   * files in the project's repos that are not; and the packs that cannot run,
+   * each with its path as its row shows it and the reason.
    */
   roleLibrary?(
     projectId: string,
     packs: readonly RolePack[]
-  ): {
+  ): Promise<{
     roles: LibraryRole[]
     invalid: InvalidRoleFile[]
     invalidProjectRoles?: InvalidRoleFile[]
-    brokenPacks?: (RolePack & { reason: string })[]
-    offers?: (LibraryRole & { addedFrom: { id: string; name: string } })[]
-  }
+    brokenPacks?: (RolePack & { shown: string; reason: string })[]
+  }>
 }
 
 const terminalId = z.string().regex(/^terminal-\d{1,9}$/)
@@ -116,8 +116,16 @@ const paneWidthsArg = z.strictObject({
   issues: z.number().int().min(MIN_PANE_WIDTHS.issues).max(MAX_PANE_WIDTH)
 })
 
-/** A role pack a project adds (#577): another project's id and a role's name. */
-const rolePackArg = z.strictObject({ project: projectArg.shape.id, role: roleArg })
+/**
+ * A role pack a project loads (#600): the path of a role file, in full, as the
+ * file picker gives it, and a `.md` file, as the picker shows.
+ */
+const rolePackArg = z.strictObject({
+  path: z
+    .string()
+    .max(4096)
+    .refine((path) => isAbsolute(path) && path.endsWith('.md'))
+})
 
 const settingsArg = z.strictObject({
   pairsAtOnce: z.number(),
@@ -155,29 +163,27 @@ const settingsArg = z.strictObject({
     .array(z.string().max(200))
     .max(200)
     .default(() => [...DEFAULT_LEAVE_ALONE]),
-  // Settings sent without them add no role pack (#577).
+  // Settings sent without them load no role pack (#600).
   rolePacks: z.array(rolePackArg).max(200).default([])
 })
 
 /** What `HandlerContext.roleLibrary` gives for a project. */
-type ProjectRoleView = ReturnType<NonNullable<HandlerContext['roleLibrary']>>
+type ProjectRoleView = Awaited<ReturnType<NonNullable<HandlerContext['roleLibrary']>>>
 
 /**
  * The Roles part of a project's settings, as the main process works it out
- * (#195): a row per role the project has, then a row per role pack it added
- * that cannot run (#577), and the project roles of the other projects it can
- * add as packs.
+ * (#195): a row per role the project has, then a row per role pack it loaded
+ * that cannot run (#600).
  */
 function roleRows(
   library: ProjectRoleView,
   rolesOn: Readonly<Record<string, boolean>>
-): { roles: RoleRow[]; offeredPacks: OfferedPack[] } {
+): { roles: RoleRow[] } {
   return {
     roles: [
       ...projectRoles(library.roles, rolesOn),
       ...(library.brokenPacks ?? []).map(brokenPackRow)
-    ],
-    offeredPacks: (library.offers ?? []).map(offeredPack)
+    ]
   }
 }
 
@@ -196,9 +202,9 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     appearance
   } = context
   const projectIdArg = z.strictObject({ projectId: projectArg.shape.id })
-  /** A project's roles with these role packs added (#577). */
-  const roleLibrary = (id: string, packs: readonly RolePack[]): ProjectRoleView =>
-    context.roleLibrary?.(id, packs) ?? { roles: [], invalid: [] }
+  /** A project's roles with these role packs loaded (#600). */
+  const roleLibrary = async (id: string, packs: readonly RolePack[]): Promise<ProjectRoleView> =>
+    (await context.roleLibrary?.(id, packs)) ?? { roles: [], invalid: [] }
   const pairArg = z.strictObject({
     ...projectIdArg.shape,
     pairId: z.string().regex(/^pair-\d{1,9}$/)
@@ -301,11 +307,11 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     },
     'projects.getSettings': {
       arg: projectArg,
-      handle: ({ id }) => {
+      handle: async ({ id }) => {
         requireProject(projects, id)
         const { settings } = projects.project(id)
         const check = checkSettings(settings, context.checkTokenFile ?? checkTokenFile)
-        const library = roleLibrary(id, settings.rolePacks)
+        const library = await roleLibrary(id, settings.rolePacks)
         return {
           settings,
           warnings: check.warnings,
@@ -319,18 +325,22 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
     },
     'projects.roleRows': {
       arg: z.strictObject({ id: projectArg.shape.id, rolePacks: z.array(rolePackArg).max(200) }),
-      handle: ({ id, rolePacks }) => {
+      handle: async ({ id, rolePacks }) => {
         requireProject(projects, id)
         const { settings } = projects.project(id)
-        return roleRows(roleLibrary(id, rolePacks), settings.rolesOn)
+        return roleRows(await roleLibrary(id, rolePacks), settings.rolesOn)
       }
+    },
+    'projects.pickRoleFiles': {
+      arg: z.undefined(),
+      handle: async () => ({ paths: (await context.pickRoleFiles?.()) ?? [] })
     },
     'projects.updateSettings': {
       arg: z.strictObject({ id: projectArg.shape.id, settings: settingsArg }),
       handle: async ({ id, settings }) => {
         requireProject(projects, id)
-        // The roles as they are with the packs it saves (#577).
-        const library = roleLibrary(id, settings.rolePacks)
+        // The roles as they are with the packs it saves (#600).
+        const library = await roleLibrary(id, settings.rolePacks)
         const check = checkSettings(
           settings,
           context.checkTokenFile ?? checkTokenFile,

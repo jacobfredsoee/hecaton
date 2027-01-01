@@ -1,15 +1,15 @@
 ---
 title: The agent bar
 summary: The bar under the project tabs that starts agents with one click: Generalist and every role the project has on, the Model and Effort fields with no labels, starting, the choices it keeps per project and icon, its room and spacing, and the toggles at its right end.
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 ## What it does
 
 The agent bar (#113) runs across the window under the project tabs
 ([[window]]). At its left is **Generalist**, then every role the project has
-on, built-in, yours or a project role, its own or a role pack it added
-(#201, #533, #577, decision 42, see [[decisions]], [[role-packs]]). Each is an icon, its emblem with its name in it
+on, built-in, yours or a project role, its own or a role pack it loaded
+(#201, #533, #600, decision 42, see [[decisions]], [[role-packs]]). Each is an icon, its emblem with its name in it
 ([[icons-and-emblems]]), with a **Model** and an **Effort** field under it.
 One click on an icon starts a fresh agent of that type or role in the
 selected project, on what is chosen under it. Choosing starts nothing: it is

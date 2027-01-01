@@ -15,7 +15,10 @@ export type { RoleSource }
 
 export interface LoadedRole extends RoleFile {
   source: RoleSource
-  /** The file's name; for a project role (#533), its path in its repo, such as `.hecaton/roles/game-dev.md`. */
+  /**
+   * The file's name; for a project role (#533), its path in its repo, such as
+   * `.hecaton/roles/game-dev.md`; for a role pack (#600), its path in full.
+   */
   file: string
   /** The folder of the repo a project role comes from (#533), such as `godot`. Only a project role has one. */
   repo?: string
@@ -25,11 +28,13 @@ export interface LoadedRole extends RoleFile {
    */
   icon?: DrawingRead
   /**
-   * For a role pack (#577), a project role of another project that this
-   * project added: that project, by its id and its name, with its repos as
-   * the app has them, among which its `repo` is.
+   * For a role pack (#600), a role file the project loaded from anywhere on
+   * this Mac, whose `file` is its path in full, as picked: that path as its
+   * row shows it, with the home folder as `~`, and the folder whose
+   * `.claude/skills/` its sessions get, the nearest above its file that has
+   * one, or null for none.
    */
-  addedFrom?: { id: string; name: string; repos: readonly { folder: string; path: string }[] }
+  pack?: { shown: string; skillsFolder: string | null }
 }
 
 export interface InvalidRole {

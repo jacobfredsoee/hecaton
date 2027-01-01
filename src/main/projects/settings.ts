@@ -193,15 +193,9 @@ export function checkSettings(
   }
 }
 
-/** The role packs a project added (#577), each once, in the order added. */
+/** The role files a project loaded (#600), each path once, in the order loaded. */
 function uniquePacks(packs: readonly RolePack[]): RolePack[] {
-  const kept: RolePack[] = []
-  for (const { project, role } of packs) {
-    if (!kept.some((pack) => pack.project === project && pack.role === role)) {
-      kept.push({ project, role })
-    }
-  }
-  return kept
+  return [...new Set(packs.map((pack) => pack.path))].map((path) => ({ path }))
 }
 
 /**
