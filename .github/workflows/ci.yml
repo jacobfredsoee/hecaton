@@ -42,7 +42,7 @@ jobs:
 
   e2e:
     name: End-to-end (${{ matrix.shard }}/${{ strategy.job-total }})
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     strategy:
       # Let every part finish, so one run shows everything that fails.
       fail-fast: false
@@ -62,13 +62,8 @@ jobs:
 
       - run: npm ci
 
-      # Ubuntu blocks the unprivileged user namespaces that Chromium's sandbox
-      # uses. Allow them so the app runs with its sandbox on, as it does for users.
-      - name: Allow the Electron sandbox
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-
       - name: End-to-end tests
-        run: xvfb-run --auto-servernum npm run e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        run: npm run e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - uses: actions/upload-artifact@v7
         if: failure()
