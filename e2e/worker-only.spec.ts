@@ -27,7 +27,7 @@ test('with the reviewer off, the worker alone goes from Start to a merge through
     // The reviewer's switch can be turned off.
     const settings = await openSettings(page)
     const reviewerSwitch = settings
-      .getByRole('group', { name: 'Roles' })
+      .getByRole('group', { name: 'Roles', exact: true })
       .getByRole('switch', { name: 'Reviewer' })
     await expect(reviewerSwitch).toBeEnabled()
     await reviewerSwitch.uncheck()

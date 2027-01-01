@@ -22,6 +22,7 @@ import {
   openSettings,
   optionColours,
   saveSettings,
+  setup,
   terminalText,
   textEdges,
   textOverflow,
@@ -31,6 +32,7 @@ import {
 
 // #113: the agent bar under the project tabs, and its general-purpose icon.
 // #201: the roles the project has on, after it (at the end of this file).
+// #610: the custom roles after the built-in ones, behind a line.
 
 /** The side of the icon's square, and the width of its column (#165). */
 const ICON_SIZE = 104
@@ -629,6 +631,95 @@ test('shows a role of yours while it is switched on, with its letter, and starts
     base.cleanup()
     scenario.cleanup()
     data.cleanup()
+  }
+})
+
+/** A project role at the plan step, as in the project mining-game (#610). */
+const GAME_DESIGNER = `---
+name: game-designer
+title: Game designer
+description: Designs the rules of the game
+step: before
+---
+`
+
+/** The built-in roles in the bar of a project with all five on, in their order. */
+const BUILT_IN = ['Taskmaster', 'Planner', 'Worker', 'Reviewer', 'Librarian']
+
+test('shows a project role at the plan step after the built-in roles, behind a line, and no line with no custom role on (#610)', async () => {
+  test.setTimeout(90_000)
+  const { work, scenario, cleanup } = setup()
+  const roles = join(work, '.hecaton', 'roles')
+  mkdirSync(roles, { recursive: true })
+  writeFileSync(join(roles, 'game-designer.md'), GAME_DESIGNER)
+  try {
+    const { app, page } = await launchApp({ scenario })
+    await addProject(app, page, work, { fullSuite: true })
+    const bar = agentBar(page)
+    const line = bar.locator('.agent-types-line')
+    await expect.poll(() => columnNames(page)).toEqual(['Generalist', ...BUILT_IN, 'Game designer'])
+
+    // One line, between the last built-in role and the project role.
+    expect(
+      await bar
+        .locator('.agent-types > *')
+        .evaluateAll((parts) =>
+          parts.map((part) => part.getAttribute('aria-label') ?? part.getAttribute('class'))
+        )
+    ).toEqual(['Generalist', ...BUILT_IN, 'agent-types-line', 'Game designer'])
+    // Decoration only: hidden from a screen reader, and the columns keep their names.
+    await expect(line).toHaveAttribute('aria-hidden', 'true')
+    await expect(bar.getByRole('separator')).toHaveCount(0)
+
+    // 1 px, as tall as the columns, in the middle of the 16 px between the
+    // two beside it, which it does not widen.
+    const librarian = await boxOf(barColumn(page, 'Librarian'))
+    const designer = await boxOf(barColumn(page, 'Game designer'))
+    const drawn = await boxOf(line)
+    expect(drawn.width).toBeCloseTo(1, 0)
+    expect(drawn.y).toBeCloseTo(librarian.y, 0)
+    expect(drawn.height).toBeCloseTo(librarian.height, 0)
+    expect(designer.x - (librarian.x + librarian.width)).toBeCloseTo(16, 0)
+    expect(drawn.x + drawn.width / 2).toBeCloseTo(
+      (librarian.x + librarian.width + designer.x) / 2,
+      0
+    )
+    // In the colour of the line between two project tabs.
+    const colour = await line.evaluate(
+      (element) =>
+        (
+          globalThis as unknown as {
+            getComputedStyle(element: unknown): { backgroundColor: string }
+          }
+        ).getComputedStyle(element).backgroundColor
+    )
+    expect(colour).toBe(await computedColour(page, '--tab-separator'))
+
+    // Switched off, it leaves the bar, and the line with it: no custom role
+    // is on. Its row stays under Custom roles, in its place.
+    await switchRole(page, 'Game designer', false)
+    await expect.poll(() => columnNames(page)).toEqual(['Generalist', ...BUILT_IN])
+    await expect(line).toHaveCount(0)
+    const dialog = await openSettings(page)
+    const custom = dialog.getByRole('group', { name: 'Custom roles', exact: true })
+    await expect(custom.getByRole('switch', { name: 'Game designer' })).not.toBeChecked()
+    expect(
+      await dialog
+        .getByRole('group', { name: 'Roles', exact: true })
+        .getByRole('switch')
+        .evaluateAll((inputs) => inputs.map((input) => input.id))
+    ).toEqual([
+      'setting-on-taskmaster',
+      'setting-on-planner',
+      'setting-on-worker',
+      'setting-on-reviewer',
+      'setting-on-librarian',
+      'setting-on-game-designer'
+    ])
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await app.close()
+  } finally {
+    cleanup()
   }
 })
 

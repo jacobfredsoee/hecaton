@@ -160,19 +160,27 @@ test('loads role files from anywhere with Load role…, several at once, each a 
 
     await addProject(app, page, work)
     const dialog = await openSettings(page)
-    const part = dialog.getByRole('group', { name: 'Roles' })
-    // No list of other projects' roles: the Roles part ends with the two
-    // buttons side by side, and the note under them.
+    const part = dialog.getByRole('group', { name: 'Roles', exact: true })
+    // No custom role yet: their section says so, and still has the two
+    // buttons side by side, with the note under them (#610). No list of
+    // other projects' roles.
+    const custom = part.getByRole('group', { name: 'Custom roles', exact: true })
+    await expect(custom.getByText('This project has no custom roles.')).toBeVisible()
+    await expect(custom.getByRole('switch')).toHaveCount(0)
     await expect(part.getByRole('list', { name: 'Roles from other projects:' })).toHaveCount(0)
     await expect(part.getByRole('button', { name: /^Add / })).toHaveCount(0)
-    const actions = part.locator('.settings-roles-actions')
+    const actions = custom.locator('.settings-roles-actions')
     await expect(actions.getByRole('button')).toHaveText(['Load role…', 'Open roles folder'])
-    await expect(part.locator('.settings-roles-actions + p')).toHaveText(NOTE)
-    await expect(part.getByRole('button', { name: 'Load role…' })).toHaveAccessibleDescription(NOTE)
+    await expect(custom.locator('.settings-roles-actions + p')).toHaveText(NOTE)
+    await expect(custom.getByRole('button', { name: 'Load role…' })).toHaveAccessibleDescription(
+      NOTE
+    )
 
-    // Two files picked at once: a row each, on, with where it comes from and Remove.
-    await loadRoles(app, part, [tester, join(roles, 'gamedev.md')])
-    const row = part.getByRole('group', { name: 'Game tester', exact: true })
+    // Two files picked at once: a row each, on, with where it comes from and
+    // Remove, among the custom roles.
+    await loadRoles(app, custom, [tester, join(roles, 'gamedev.md')])
+    await expect(custom.getByText('This project has no custom roles.')).toHaveCount(0)
+    const row = custom.getByRole('group', { name: 'Game tester', exact: true })
     await expect(row.getByRole('switch', { name: 'Game tester' })).toBeChecked()
     await expect(row).toContainText(`From ${tester}`)
     await expect(row).toContainText('hecaton:reviewing, game-feel')
@@ -183,7 +191,7 @@ test('loads role files from anywhere with Load role…, several at once, each a 
     // row, and the other file is a row with the reason and Remove.
     await loadRoles(app, part, [tester, join(roles, 'notes.md')])
     await expect(part.getByRole('switch', { name: 'Game tester', exact: true })).toHaveCount(1)
-    const broken = part.getByRole('group', { name: 'notes', exact: true })
+    const broken = custom.getByRole('group', { name: 'notes', exact: true })
     await expect(broken).toContainText(`From ${join(roles, 'notes.md')}`)
     await expect(broken).toContainText('notes.md: ')
     await expect(broken.getByRole('switch')).toHaveCount(0)
@@ -196,7 +204,7 @@ test('loads role files from anywhere with Load role…, several at once, each a 
     await expect.poll(() => columnNames(page)).toEqual(['Generalist', 'Worker', 'Reviewer'])
     await saveSettings(dialog)
 
-    // In the bar, after the reviewer, with its own icon: the two circles.
+    // In the bar, after the built-in roles, with its own icon: the two circles.
     await expect
       .poll(() => columnNames(page))
       .toEqual(['Generalist', 'Worker', 'Reviewer', 'Game tester'])
@@ -227,12 +235,12 @@ test('loads role files from anywhere with Load role…, several at once, each a 
     // which runs with the skills of the folder above it.
     await addProject(app, page, arcade)
     const third = await openSettings(page)
-    await loadRoles(app, third.getByRole('group', { name: 'Roles' }), [tester, artist])
+    await loadRoles(app, third.getByRole('group', { name: 'Roles', exact: true }), [tester, artist])
     await expect(third.getByRole('switch', { name: 'Artist', exact: true })).toBeChecked()
     await saveSettings(third)
     await expect
       .poll(() => columnNames(page))
-      .toEqual(['Generalist', 'Worker', 'Artist', 'Reviewer', 'Game tester'])
+      .toEqual(['Generalist', 'Worker', 'Reviewer', 'Artist', 'Game tester'])
     await agentBar(page).getByRole('button', { name: 'Artist', exact: true }).click()
     await expect(agentsPane(page).getByRole('button', { name: /^Artist/ })).toBeVisible()
     expect(linkedSkills(startNamed(scenario.starts(), 'hecaton-arcade-artist-1'))).toBe(
@@ -243,7 +251,7 @@ test('loads role files from anywhere with Load role…, several at once, each a 
     writeFileSync(tester, roleFile('gametester', 'Playtester', 'review', TESTER))
     await expect
       .poll(() => columnNames(page), { timeout: 15_000 })
-      .toEqual(['Generalist', 'Worker', 'Artist', 'Reviewer', 'Playtester'])
+      .toEqual(['Generalist', 'Worker', 'Reviewer', 'Artist', 'Playtester'])
     await selectProject(page, 'work')
     await expect
       .poll(() => columnNames(page), { timeout: 15_000 })
@@ -264,7 +272,7 @@ test('loads role files from anywhere with Load role…, several at once, each a 
       .toEqual(['Generalist', 'Worker', 'Reviewer'])
     const gone = await openSettings(second.page)
     const goneRow = gone
-      .getByRole('group', { name: 'Roles' })
+      .getByRole('group', { name: 'Roles', exact: true })
       .getByRole('group', { name: 'gametester', exact: true })
     await expect(goneRow).toContainText('The file is gone, or cannot be read.')
     await expect(goneRow).toContainText(`From ${tester}`)
@@ -281,7 +289,7 @@ test('loads role files from anywhere with Load role…, several at once, each a 
     // Removed and saved, it is in the project no longer.
     const settings = await openSettings(second.page)
     await settings
-      .getByRole('group', { name: 'Roles' })
+      .getByRole('group', { name: 'Roles', exact: true })
       .getByRole('button', { name: 'Remove Game tester' })
       .click()
     await saveSettings(settings)
@@ -310,14 +318,14 @@ test("a led team's taskmaster has the role files its project loaded in its brief
     const { app, page, userDataDir } = await launchApp({ scenario })
     await addProject(app, page, work)
     const dialog = await openSettings(page)
-    const part = dialog.getByRole('group', { name: 'Roles' })
+    const part = dialog.getByRole('group', { name: 'Roles', exact: true })
     await loadRoles(app, part, [join(roles, 'gametester.md'), join(roles, 'gamedev.md')])
     await expect(part.getByRole('switch', { name: 'Game dev', exact: true })).toBeChecked()
     await saveSettings(dialog)
     await switchRolesOn(page, 'Taskmaster')
     await expect
       .poll(() => columnNames(page))
-      .toEqual(['Generalist', 'Taskmaster', 'Worker', 'Game dev', 'Reviewer', 'Game tester'])
+      .toEqual(['Generalist', 'Taskmaster', 'Worker', 'Reviewer', 'Game dev', 'Game tester'])
 
     // The game dev's file is gone: it cannot run, and leaves the bar.
     rmSync(join(roles, 'gamedev.md'))

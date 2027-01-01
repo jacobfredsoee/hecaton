@@ -4,7 +4,9 @@
 // its role packs (#600). Each project switches every role it has on or
 // off. Pure, so the settings, an issue's path (#198) and the agent bar
 // (#201) read the same rule and can never disagree: the bar shows the roles
-// that are on, in the settings' order, and starts no other.
+// that are on, in the settings' order, and starts no other. Both list the
+// built-in roles first, then the custom roles, every role that is not built
+// in (#610).
 //
 // The rule reads the roles' facts, never their names: every built-in role and
 // every project role is on by default (#326, #533), your own roles are off,
@@ -14,7 +16,7 @@
 import { basename } from 'node:path'
 import type { BarRole } from '../../shared/agent-types'
 import { roleEmblem } from '../../shared/emblems'
-import { roleSetting, type RoleRow, type RoleSource } from '../../shared/projects'
+import { isCustomRole, roleSetting, type RoleRow, type RoleSource } from '../../shared/projects'
 import { ownDrawing, type DrawingRead } from '../roles/drawing'
 import { STEPS, type RoleFacts } from '../roles/format'
 
@@ -96,9 +98,10 @@ export function roleIsOn(role: SwitchFacts, rolesOn: Readonly<Record<string, boo
 }
 
 /**
- * The rows of a project's Roles part: every role it has, the roles at a step
- * first in the order their steps run, built-in before the project's own
- * (#533), then the roles with no step, built-in before yours, each by title.
+ * The rows of a project's Roles part: every role it has, the built-in roles
+ * first, then the custom roles (#610): yours, its project roles (#533) and its
+ * role packs (#600). Each in the order their steps run, then the roles with no
+ * step, each by title.
  */
 export function projectRoles(
   roles: readonly LibraryRole[],
@@ -159,7 +162,8 @@ function projectRoleFrom(role: LibraryRole): string | null {
 /**
  * The roles in a project's agent bar, after Generalist (#201, decision 42):
  * every role that is on, in the order of the settings' Roles part, each with
- * its emblem (#200), a project role's own drawing if it has one (#534).
+ * its emblem (#200), a project role's own drawing if it has one (#534), and
+ * whether it is a custom role, which the bar draws after a line (#610).
  */
 export function barRoles(
   roles: readonly LibraryRole[],
@@ -172,6 +176,7 @@ export function barRoles(
       name: role.name,
       title: role.title,
       description: role.description,
+      custom: isCustomRole(role),
       emblem: roleEmblem({
         name: role.name,
         title: role.title,
@@ -205,10 +210,11 @@ export function lockedRoles(roles: readonly LibraryRole[]): ReadonlyMap<string, 
   return locked
 }
 
+/** The built-in roles first, then the custom ones (#610); each by step, then title. */
 function byPlace(a: LibraryRole, b: LibraryRole): number {
   return (
+    Number(isCustomRole(a)) - Number(isCustomRole(b)) ||
     stepPlace(a) - stepPlace(b) ||
-    sourcePlace(a) - sourcePlace(b) ||
     a.title.localeCompare(b.title) ||
     a.name.localeCompare(b.name)
   )
@@ -217,10 +223,6 @@ function byPlace(a: LibraryRole, b: LibraryRole): number {
 /** The place of a role's step in the path; a role with no step comes after all of them. */
 function stepPlace(role: LibraryRole): number {
   return role.step === null ? STEPS.length : STEPS.indexOf(role.step)
-}
-
-function sourcePlace(role: LibraryRole): number {
-  return role.source === 'built-in' ? 0 : 1
 }
 
 /** The skills each role's own file names, by role name (#196). */

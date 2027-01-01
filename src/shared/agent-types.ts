@@ -53,8 +53,9 @@ export function agentTypeEmblem(id: AgentTypeId): AgentEmblem {
 
 /**
  * A role in the agent bar (#201): one the project has on, after Generalist,
- * in the order of the Roles part of its settings. The main process works the
- * list out and sends it with the project; the window draws it.
+ * in the order of the Roles part of its settings, the built-in roles before
+ * the custom ones (#610). The main process works the list out and sends it
+ * with the project; the window draws it.
  */
 export interface BarRole {
   /** The role's name: what a click asks the main process to start. */
@@ -63,6 +64,11 @@ export interface BarRole {
   title: string
   /** The second line of its tooltip. */
   description: string
+  /**
+   * Whether it is a custom role, one that is not built in: yours, a project
+   * role or a role pack (#610). They come after the built-in roles, behind a line.
+   */
+  custom: boolean
   /** Its emblem, drawn large on its button: the role's own, or the shared one with its letter (#200). */
   emblem: AgentEmblem
 }

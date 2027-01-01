@@ -14,6 +14,7 @@ import {
   type RolePack,
   type RoleRow,
   type SettingsField,
+  isCustomRole,
   roleSetting
 } from '../../../shared/projects'
 
@@ -347,6 +348,145 @@ export function SettingsDialog({
       ? errorRoles.roleSkills
       : undefined
 
+  const customRoles = roles.filter(isCustomRole)
+
+  /** A role's row in the Roles part (#195), or a role pack's that cannot run (#600). */
+  const roleRow = (role: RoleRow, form: Form): JSX.Element => {
+    const { pack, problem } = role
+    // A role pack that cannot run keeps its row, with the reason and Remove (#600).
+    if (pack !== null && problem !== null) {
+      const id = `setting-${rowKey(role)}`
+      return (
+        <div
+          key={rowKey(role)}
+          className="settings-role"
+          role="group"
+          aria-labelledby={`${id}-label`}
+        >
+          <div className="settings-role-head">
+            <span className="settings-role-title" id={`${id}-label`}>
+              {role.title}
+            </span>
+            <span className="settings-role-source">{role.from}</span>
+            <button
+              type="button"
+              className="settings-role-action"
+              aria-label={`Remove ${role.title}`}
+              onClick={() => void removePack(pack)}
+            >
+              Remove
+            </button>
+          </div>
+          <p className="settings-role-problem">{problem}</p>
+        </div>
+      )
+    }
+    const on = shownOn(role, form)
+    const switchId = `setting-on-${role.name}`
+    const skillsId = `setting-skills-${role.name}`
+    const skillsError = skillsErrorRole === role.name ? errors.roleSkills : undefined
+    return (
+      <div
+        key={rowKey(role)}
+        className="settings-role"
+        role="group"
+        aria-labelledby={`${switchId}-label`}
+      >
+        <div className="settings-role-head">
+          {/* A switch: a screen reader says "Reviewer, on" or "Reviewer, off". */}
+          <input
+            id={switchId}
+            type="checkbox"
+            role="switch"
+            checked={on}
+            disabled={role.locked !== null}
+            aria-describedby={`${switchId}-description${role.locked !== null ? ` ${switchId}-locked` : ''}`}
+            onChange={(event) =>
+              update('rolesOn', { ...form.rolesOn, [role.name]: event.target.checked })
+            }
+          />
+          <label htmlFor={switchId} id={`${switchId}-label`}>
+            {role.title}
+          </label>
+          <span className="settings-role-source">
+            {role.from ?? (role.source === 'built-in' ? 'Built-in' : 'Yours')}
+          </span>
+          {pack !== null ? (
+            <button
+              type="button"
+              className="settings-role-action"
+              aria-label={`Remove ${role.title}`}
+              onClick={() => void removePack(pack)}
+            >
+              Remove
+            </button>
+          ) : null}
+        </div>
+        <p className="settings-role-description" id={`${switchId}-description`}>
+          {role.description}
+        </p>
+        {role.locked !== null ? (
+          <p className="settings-role-locked" id={`${switchId}-locked`}>
+            {role.locked}
+          </p>
+        ) : null}
+        {/* Why a project role shows its letter and not its own icon (#534). */}
+        {role.iconFallback !== null ? (
+          <p className="settings-role-icon">{role.iconFallback}</p>
+        ) : null}
+        <div className="settings-field">
+          <label htmlFor={`setting-model-${role.name}`}>Model for {role.title}</label>
+          <ModelInput
+            id={`setting-model-${role.name}`}
+            value={roleSetting(form.roleModels, role.name) ?? ''}
+            placeholder={role.model ? `Role file: ${role.model}` : 'Default'}
+            onChange={(value) => update('roleModels', { ...form.roleModels, [role.name]: value })}
+          />
+        </div>
+        <div className="settings-field">
+          <label htmlFor={`setting-effort-${role.name}`}>Effort for {role.title}</label>
+          <EffortSelect
+            id={`setting-effort-${role.name}`}
+            value={roleSetting(form.roleEfforts, role.name) ?? null}
+            defaultLabel={role.effort ? `Role file: ${role.effort}` : 'Default'}
+            onChange={(effort) => {
+              // Default leaves the role out.
+              const others = Object.fromEntries(
+                Object.entries(form.roleEfforts).filter(([name]) => name !== role.name)
+              )
+              update('roleEfforts', effort ? { ...others, [role.name]: effort } : others)
+            }}
+          />
+        </div>
+        {/* The role's own skills, then the project's more skills for it (#196). */}
+        <p className="settings-role-skills" id={`${skillsId}-own`}>
+          Skills of the role: {role.skills.length > 0 ? role.skills.join(', ') : 'none'}
+        </p>
+        <div className="settings-field">
+          <label htmlFor={skillsId}>More skills for {role.title}</label>
+          <input
+            id={skillsId}
+            value={roleSetting(form.roleSkills, role.name) ?? ''}
+            placeholder="None, comma-separated"
+            aria-invalid={skillsError !== undefined}
+            aria-describedby={`${skillsId}-own${skillsError !== undefined ? ` ${skillsId}-message` : ''}`}
+            onChange={(event) =>
+              update('roleSkills', {
+                ...form.roleSkills,
+                [role.name]: event.target.value
+              })
+            }
+          />
+          {skillsError !== undefined ? (
+            <p className="settings-error" id={`${skillsId}-message`} role="alert">
+              {skillsError}
+            </p>
+          ) : null}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="dialog-backdrop">
       <div className="dialog settings" role="dialog" aria-label="Project settings">
@@ -565,180 +705,56 @@ export function SettingsDialog({
                   </p>
                 </>
               )}
-              {roles.map((role) => {
-                const { pack, problem } = role
-                // A role pack that cannot run keeps its row, with the reason and Remove (#600).
-                if (pack !== null && problem !== null) {
-                  const id = `setting-${rowKey(role)}`
-                  return (
-                    <div
-                      key={rowKey(role)}
-                      className="settings-role"
-                      role="group"
-                      aria-labelledby={`${id}-label`}
-                    >
-                      <div className="settings-role-head">
-                        <span className="settings-role-title" id={`${id}-label`}>
-                          {role.title}
-                        </span>
-                        <span className="settings-role-source">{role.from}</span>
-                        <button
-                          type="button"
-                          className="settings-role-action"
-                          aria-label={`Remove ${role.title}`}
-                          onClick={() => void removePack(pack)}
-                        >
-                          Remove
-                        </button>
-                      </div>
-                      <p className="settings-role-problem">{problem}</p>
-                    </div>
-                  )
-                }
-                const on = shownOn(role, form)
-                const switchId = `setting-on-${role.name}`
-                const skillsId = `setting-skills-${role.name}`
-                const skillsError = skillsErrorRole === role.name ? errors.roleSkills : undefined
-                return (
-                  <div
-                    key={rowKey(role)}
-                    className="settings-role"
-                    role="group"
-                    aria-labelledby={`${switchId}-label`}
+              {roles.filter((role) => !isCustomRole(role)).map((role) => roleRow(role, form))}
+              {/* Every role that is not built in, and what is about them (#610). */}
+              <div
+                className="settings-custom-roles"
+                role="group"
+                aria-labelledby="settings-custom-roles-title"
+              >
+                <h3 className="settings-custom-roles-title" id="settings-custom-roles-title">
+                  Custom roles
+                </h3>
+                {customRoles.length > 0 ? (
+                  customRoles.map((role) => roleRow(role, form))
+                ) : (
+                  <p className="settings-field-note">This project has no custom roles.</p>
+                )}
+                <InvalidRoles
+                  id="settings-roles-invalid-title"
+                  heading="These files in your roles folder are not roles:"
+                  files={invalidRoles}
+                />
+                <InvalidRoles
+                  id="settings-project-roles-invalid-title"
+                  heading="These files in the project's repos are not roles:"
+                  files={invalidProjectRoles}
+                />
+                {/* Load role… adds role files to this project alone (#600). */}
+                <div className="settings-roles-actions">
+                  <button
+                    type="button"
+                    aria-describedby="settings-roles-note"
+                    onClick={() => void loadRoles()}
                   >
-                    <div className="settings-role-head">
-                      {/* A switch: a screen reader says "Reviewer, on" or "Reviewer, off". */}
-                      <input
-                        id={switchId}
-                        type="checkbox"
-                        role="switch"
-                        checked={on}
-                        disabled={role.locked !== null}
-                        aria-describedby={`${switchId}-description${role.locked !== null ? ` ${switchId}-locked` : ''}`}
-                        onChange={(event) =>
-                          update('rolesOn', { ...form.rolesOn, [role.name]: event.target.checked })
-                        }
-                      />
-                      <label htmlFor={switchId} id={`${switchId}-label`}>
-                        {role.title}
-                      </label>
-                      <span className="settings-role-source">
-                        {role.from ?? (role.source === 'built-in' ? 'Built-in' : 'Yours')}
-                      </span>
-                      {pack !== null ? (
-                        <button
-                          type="button"
-                          className="settings-role-action"
-                          aria-label={`Remove ${role.title}`}
-                          onClick={() => void removePack(pack)}
-                        >
-                          Remove
-                        </button>
-                      ) : null}
-                    </div>
-                    <p className="settings-role-description" id={`${switchId}-description`}>
-                      {role.description}
-                    </p>
-                    {role.locked !== null ? (
-                      <p className="settings-role-locked" id={`${switchId}-locked`}>
-                        {role.locked}
-                      </p>
-                    ) : null}
-                    {/* Why a project role shows its letter and not its own icon (#534). */}
-                    {role.iconFallback !== null ? (
-                      <p className="settings-role-icon">{role.iconFallback}</p>
-                    ) : null}
-                    <div className="settings-field">
-                      <label htmlFor={`setting-model-${role.name}`}>Model for {role.title}</label>
-                      <ModelInput
-                        id={`setting-model-${role.name}`}
-                        value={roleSetting(form.roleModels, role.name) ?? ''}
-                        placeholder={role.model ? `Role file: ${role.model}` : 'Default'}
-                        onChange={(value) =>
-                          update('roleModels', { ...form.roleModels, [role.name]: value })
-                        }
-                      />
-                    </div>
-                    <div className="settings-field">
-                      <label htmlFor={`setting-effort-${role.name}`}>Effort for {role.title}</label>
-                      <EffortSelect
-                        id={`setting-effort-${role.name}`}
-                        value={roleSetting(form.roleEfforts, role.name) ?? null}
-                        defaultLabel={role.effort ? `Role file: ${role.effort}` : 'Default'}
-                        onChange={(effort) => {
-                          // Default leaves the role out.
-                          const others = Object.fromEntries(
-                            Object.entries(form.roleEfforts).filter(([name]) => name !== role.name)
-                          )
-                          update(
-                            'roleEfforts',
-                            effort ? { ...others, [role.name]: effort } : others
-                          )
-                        }}
-                      />
-                    </div>
-                    {/* The role's own skills, then the project's more skills for it (#196). */}
-                    <p className="settings-role-skills" id={`${skillsId}-own`}>
-                      Skills of the role: {role.skills.length > 0 ? role.skills.join(', ') : 'none'}
-                    </p>
-                    <div className="settings-field">
-                      <label htmlFor={skillsId}>More skills for {role.title}</label>
-                      <input
-                        id={skillsId}
-                        value={roleSetting(form.roleSkills, role.name) ?? ''}
-                        placeholder="None, comma-separated"
-                        aria-invalid={skillsError !== undefined}
-                        aria-describedby={`${skillsId}-own${skillsError !== undefined ? ` ${skillsId}-message` : ''}`}
-                        onChange={(event) =>
-                          update('roleSkills', {
-                            ...form.roleSkills,
-                            [role.name]: event.target.value
-                          })
-                        }
-                      />
-                      {skillsError !== undefined ? (
-                        <p className="settings-error" id={`${skillsId}-message`} role="alert">
-                          {skillsError}
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
-                )
-              })}
+                    Load role…
+                  </button>
+                  <button
+                    type="button"
+                    aria-describedby="settings-roles-note"
+                    onClick={() => void openRolesFolder()}
+                  >
+                    Open roles folder
+                  </button>
+                </div>
+                <p className="settings-field-note" id="settings-roles-note">
+                  {LOAD_ROLE_HELP}
+                </p>
+              </div>
               {errorLine('rolesOn')}
               {errorLine('roleModels')}
               {errorLine('roleEfforts')}
               {skillsErrorRole === undefined ? errorLine('roleSkills') : null}
-              <InvalidRoles
-                id="settings-roles-invalid-title"
-                heading="These files in your roles folder are not roles:"
-                files={invalidRoles}
-              />
-              <InvalidRoles
-                id="settings-project-roles-invalid-title"
-                heading="These files in the project's repos are not roles:"
-                files={invalidProjectRoles}
-              />
-              {/* Load role… adds role files to this project alone (#600). */}
-              <div className="settings-roles-actions">
-                <button
-                  type="button"
-                  aria-describedby="settings-roles-note"
-                  onClick={() => void loadRoles()}
-                >
-                  Load role…
-                </button>
-                <button
-                  type="button"
-                  aria-describedby="settings-roles-note"
-                  onClick={() => void openRolesFolder()}
-                >
-                  Open roles folder
-                </button>
-              </div>
-              <p className="settings-field-note" id="settings-roles-note">
-                {LOAD_ROLE_HELP}
-              </p>
             </fieldset>
             <p className="settings-note">Changes apply to teams started afterwards.</p>
             {saved ? <p className="settings-note">Saved.</p> : null}

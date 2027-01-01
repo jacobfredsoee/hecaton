@@ -509,7 +509,7 @@ test('the taskmaster picks the model and effort of the worker left at Default, a
     // The taskmaster on, and the option next to the roles' Model and Effort; the Worker at Default.
     const settings = await openSettings(page)
     await settings
-      .getByRole('group', { name: 'Roles' })
+      .getByRole('group', { name: 'Roles', exact: true })
       .getByRole('switch', { name: 'Taskmaster', exact: true })
       .check()
     const option = settings.getByLabel(

@@ -521,6 +521,18 @@ body,
 }
 
 /*
+ * The line between the built-in roles and the custom ones (#610), as the line
+ * between two project tabs: as tall as the columns, in the middle of the gap
+ * between the two beside it, which stays 16 px, so it moves no icon.
+ */
+.agent-types-line {
+  flex: none;
+  width: 1px;
+  margin: 0 calc(-1 * var(--space-2) - 0.5px);
+  background: var(--tab-separator);
+}
+
+/*
  * The icon is further from its choices (8 px, with the row gap) than they are
  * from each other (4 px).
  */
@@ -2221,6 +2233,23 @@ body,
 
 .settings-role-locked {
   margin-top: -4px;
+}
+
+/*
+ * The custom roles (#610): every role that is not built in, under a heading
+ * of their own after the built-in roles, with the files that are not roles,
+ * Load role… and Open roles folder.
+ */
+.settings-custom-roles {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.settings-custom-roles-title {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
 }
 
 .settings-roles-invalid {

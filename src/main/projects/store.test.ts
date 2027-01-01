@@ -599,6 +599,7 @@ describe('ProjectStore', () => {
       name: 'triage',
       title: 'Triage',
       description: 'A role',
+      custom: true,
       emblem: { id: 'yours', letter: 'T', title: 'Triage' }
     })
 

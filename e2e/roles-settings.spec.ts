@@ -1,6 +1,7 @@
 // The Roles part of a project's settings (#195): a row per role in the
 // library, with a switch that is kept per project across a restart. A new
-// project has every built-in role on (#326).
+// project has every built-in role on (#326). The custom roles, every role
+// that is not built in, are in a section of their own after them (#610).
 
 import { expect, test } from '@playwright/test'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -30,7 +31,7 @@ approval-counts: false
 Plan it.
 `
 
-test('shows a row per role, all five built-in roles on in a new project, keeps a role of yours switched on per project, and lists a file that is not a role', async () => {
+test('shows a row per role, all five built-in roles on in a new project, then yours under Custom roles, keeps a role of yours switched on per project, and lists a file that is not a role', async () => {
   // Two projects and a restart.
   test.setTimeout(60_000)
   const base = tempFolder('hecaton-roles-settings-')
@@ -64,7 +65,7 @@ test('shows a row per role, all five built-in roles on in a new project, keeps a
     await expect(tabs.getByRole('tab', { name: 'app', selected: true })).toBeVisible()
 
     const dialog = await openSettings(first.page)
-    const roles = dialog.getByRole('group', { name: 'Roles' })
+    const roles = dialog.getByRole('group', { name: 'Roles', exact: true })
     await expect(roles).toBeVisible()
     await expect(dialog).not.toContainText('Models and effort')
 
@@ -79,6 +80,14 @@ test('shows a row per role, all five built-in roles on in a new project, keeps a
       'setting-on-librarian',
       'setting-on-researcher'
     ])
+    // The custom roles in a section of their own, a group named by its
+    // heading, after the built-in roles: yours, off, in its place (#610).
+    const custom = roles.getByRole('group', { name: 'Custom roles', exact: true })
+    await expect(custom.getByRole('heading', { name: 'Custom roles' })).toBeVisible()
+    expect(
+      await custom.getByRole('switch').evaluateAll((inputs) => inputs.map((input) => input.id))
+    ).toEqual(['setting-on-researcher'])
+    await expect(custom).not.toContainText('This project has no custom roles.')
 
     const worker = roles.getByRole('group', { name: 'Worker', exact: true })
     await expect(worker).toContainText('Implements the issue and opens its pull request')
@@ -125,11 +134,12 @@ test('shows a row per role, all five built-in roles on in a new project, keeps a
     await expect(yours.getByRole('switch', { name: 'Researcher' })).toBeEnabled()
     await expect(yours.getByLabel('Model for Researcher')).toBeVisible()
 
-    // A file that is not a valid role, with the reason, and the way to the folder.
+    // A file that is not a valid role, with the reason, and the way to the
+    // folder, in the section of the custom roles (#610).
     await expect(
-      roles.getByRole('list', { name: 'These files in your roles folder are not roles:' })
+      custom.getByRole('list', { name: 'These files in your roles folder are not roles:' })
     ).toHaveText('planner.md: The fact "name" is missing.')
-    await roles.getByRole('button', { name: 'Open roles folder' }).click()
+    await custom.getByRole('button', { name: 'Open roles folder' }).click()
     // In a test run nothing opens on screen; the example is put in the folder.
     await expect.poll(() => existsSync(join(rolesDir, 'example.md.txt'))).toBe(true)
     await expect(dialog.getByRole('alert')).toHaveCount(0)

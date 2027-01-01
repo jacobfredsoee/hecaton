@@ -106,7 +106,7 @@ export async function saveSettings(dialog: Locator): Promise<void> {
  */
 export async function switchRolesOn(page: Page, ...roles: string[]): Promise<void> {
   const settings = await openSettings(page)
-  const group = settings.getByRole('group', { name: 'Roles' })
+  const group = settings.getByRole('group', { name: 'Roles', exact: true })
   for (const role of roles) await group.getByRole('switch', { name: role, exact: true }).check()
   await saveSettings(settings)
 }
@@ -117,7 +117,7 @@ export async function switchRolesOn(page: Page, ...roles: string[]): Promise<voi
  */
 export async function switchRolesOff(page: Page, ...roles: string[]): Promise<void> {
   const settings = await openSettings(page)
-  const group = settings.getByRole('group', { name: 'Roles' })
+  const group = settings.getByRole('group', { name: 'Roles', exact: true })
   for (const role of roles) await group.getByRole('switch', { name: role, exact: true }).uncheck()
   await saveSettings(settings)
 }
