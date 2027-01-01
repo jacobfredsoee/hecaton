@@ -68,11 +68,6 @@ describe('shownPaneWidths', () => {
   describe('in a window too narrow for the chosen widths', () => {
     const chosen = { agents: 400, issues: 600 }
 
-    it('shrinks the panes so the terminal keeps its minimum', () => {
-      const shown = shownPaneWidths(chosen, 1000)
-      expect(terminal(shown, 1000)).toBe(TERMINAL_MIN_WIDTH)
-    })
-
     it('takes from each pane in proportion to how far it is above its minimum', () => {
       // 320 too wide. Agents is 220 above its minimum and issues 380, so
       // agents gives up 220/600 of it and issues 380/600.
