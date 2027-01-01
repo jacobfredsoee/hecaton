@@ -3,6 +3,7 @@ import { agentEvent, appEvent } from '../../../test/helpers/events'
 import { requestSource } from '../../shared/events'
 import { ALL_GATES_ON } from '../../shared/projects'
 import type { RejectReason, TeamEvent } from '../events/log'
+import type { CheckBucket, CheckRun } from '../forge/forge'
 import { SILENT_AFTER_MS } from './lead'
 import { STUCK_AFTER_MS } from './stuck'
 import {
@@ -1420,13 +1421,7 @@ describe('decideTeam: a conflict goes to the role that wrote the conflicting fil
 })
 
 describe('checksFailedOnHead', () => {
-  const run = (bucket: 'pass' | 'fail' | 'pending' | 'cancel' | 'skipping') => ({
-    name: bucket,
-    bucket,
-    state: '',
-    workflow: 'CI',
-    url: ''
-  })
+  const run = (bucket: CheckBucket): CheckRun => ({ name: bucket, bucket })
   it('is true only once every check finished and one failed or was cancelled', () => {
     const summary = (...buckets: Parameters<typeof run>[0][]) => ({
       summary: 'failed' as const,
