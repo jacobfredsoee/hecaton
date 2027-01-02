@@ -478,6 +478,11 @@ export function createHandlers(context: HandlerContext): RequestHandlers<Request
           agents.newRoleAgent(projectId, role, { model: model ?? null, effort: effort ?? null })
         )
     },
+    'agents.startWaiting': {
+      // Only the project: the main process keeps what waits for its folder to be trusted (#618).
+      arg: z.strictObject({ projectId: projectArg.shape.id }),
+      handle: ({ projectId }) => withAgent(() => agents.startWaiting(projectId))
+    },
     'agents.changeModel': {
       arg: z.strictObject({
         ...sessionArg.shape,

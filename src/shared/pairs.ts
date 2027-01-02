@@ -131,20 +131,23 @@ export interface PairsView {
 /**
  * What pressing Start gave: started, queued with its place in line (#100),
  * queued to wait for its open blockers with "Start when unblocked" (#117), or
- * why it was refused.
+ * why it was refused. `pairId` with a reason is the team the start made,
+ * which failed: the issue says why from its record (#618).
  */
 export type StartResult =
   | { started: true; pairId: string }
   | { started: false; queued: true; pairId: string; place: number; waitsFor?: undefined }
   | { started: false; queued: true; pairId: string; place: null; waitsFor: string[] }
-  | { started: false; queued?: false; reason: string }
+  | { started: false; queued?: false; reason: string; pairId?: string }
 
 /**
  * What pressing Clarify gave (#206): the team of one planner started, with
- * its session to show, or why it was refused. It is never queued.
+ * its session to show, or why it was refused. It is never queued. `pairId`
+ * with a reason is the team it made, which failed, as for Start (#618).
  */
 export type ClarifyResult =
-  { started: true; pairId: string; sessionId: string } | { started: false; reason: string }
+  | { started: true; pairId: string; sessionId: string }
+  | { started: false; reason: string; pairId?: string }
 
 /** A place in line as the window says it (#100): `1st in line`, `2nd in line`, `11th in line`. */
 export function placeInLine(place: number): string {

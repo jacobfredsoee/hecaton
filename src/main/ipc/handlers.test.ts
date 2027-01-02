@@ -866,6 +866,19 @@ describe('agent requests', () => {
     ).toMatchObject({ ok: false, error: { code: 'not-found' } })
   })
 
+  it("refuses the trust box's Start team when nothing waits for the folder, and starts nothing (#618)", async () => {
+    const { request, runner } = setup()
+    await request('projects.add')
+    expect(await request('agents.startWaiting', { projectId: 'app' })).toMatchObject({
+      ok: false,
+      error: {
+        code: 'not-found',
+        message: 'Nothing in project app waits for its folder to be trusted.'
+      }
+    })
+    expect(runner.started).toEqual([])
+  })
+
   it('refuses Explain for a team the project does not have, and starts nothing (#305)', async () => {
     const { request, runner } = setup()
     await request('projects.add')
@@ -921,6 +934,11 @@ describe('agent requests', () => {
   it.each([
     ['a bad session id', 'agents.stop', { projectId: 'app', sessionId: '--all' }],
     ['no project', 'agents.newChat', {}],
+    [
+      'a Start team with more than the project',
+      'agents.startWaiting',
+      { projectId: 'app', issueKey: 'o/app#1' }
+    ],
     [
       'a name that is far too long',
       'agents.rename',

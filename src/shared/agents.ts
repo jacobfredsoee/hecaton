@@ -146,15 +146,18 @@ export function agentLine(
  * The button that starts what waits for a folder to be trusted, and the name
  * the main process gives it in its messages: "Start chat", "Start talk" for a
  * talk about an issue (#123), "Start explainer" for a team's explainer
- * (#305), or "Start Worker" for an agent of a role from the agent bar (#201).
+ * (#305), "Start team" for a team's start on an issue (#618), or "Start
+ * Worker" for an agent of a role from the agent bar (#201).
  */
 export function trustStartLabel(waiting: {
   talk: string | null
   role: { title: string } | null
   explain?: string
+  team?: string
 }): string {
   if (waiting.talk) return 'Start talk'
   if (waiting.explain) return 'Start explainer'
+  if (waiting.team) return 'Start team'
   if (waiting.role) return `Start ${waiting.role.title}`
   return 'Start chat'
 }
@@ -272,7 +275,8 @@ export interface AgentsView {
    * there. `talk` is the issue key when what waits is a talk about it (#123),
    * and `role` the role when it is an agent started from the agent bar
    * (#201); both are null for a chat. `explain` is the team when what waits
-   * is its explainer (#305), and left out otherwise.
+   * is its explainer (#305), and `team` the issue key when it is a team's
+   * start on it (#618), each left out otherwise.
    */
   trust: {
     folder: string
@@ -280,6 +284,7 @@ export interface AgentsView {
     talk: string | null
     role: { name: string; title: string } | null
     explain?: string
+    team?: string
   } | null
   /** What is missing for sessions to work. Null until checked. */
   problems: string[] | null

@@ -76,6 +76,7 @@ import { roleStep, type LoadedRole } from '../roles/loader'
 import { chooseModel } from '../roles/model'
 import { wikiFolderOf } from '../roles/wiki'
 import type { SessionInfo, SessionRunner } from '../sessions/runner'
+import type { TrustWaiting } from '../sessions/trust'
 import {
   clarifyAssignment,
   clarifyRole,
@@ -244,6 +245,20 @@ export interface PairServiceOptions {
   }
   fileExists?(path: string): Promise<boolean>
   /**
+   * Starts a team's agent when Start, Clarify or the queue starts its team,
+   * asking to trust the project's base folder when Claude Code does not, as a
+   * chat's start does (#618, docs/wiki/sessions.md): the agents' service
+   * keeps the trust terminal. Left out: the agent just starts.
+   */
+  trust?: {
+    startTeamAgent<T>(
+      projectId: string,
+      waiting: TrustWaiting,
+      promptForTrust: boolean,
+      start: () => Promise<T>
+    ): Promise<T>
+  }
+  /**
    * How long a closed gate may go with nobody acting before the pair is
    * stuck, a lead may sit idle without deciding whether its issue is planned
    * first (#212) or after the line about a question (#213), and an agent may
@@ -273,6 +288,21 @@ const AUTO_MERGE_RETRY_MS = 60_000
 /** How long after a merge its repo's default branch is watched, unless it is red. */
 const WATCH_AFTER_MERGE_MS = 60 * 60_000
 
+/** A start as it was asked for: what a new Start with the same request takes (#618). */
+interface StartAsked {
+  issueKey: string
+  force: boolean
+  whenUnblocked: boolean
+  /** From auto queue (#430), not from you. */
+  auto: boolean
+  /**
+   * Whether a start that Claude Code refuses, as it does not trust the
+   * project's base folder, asks to trust it (#618): false for the start
+   * tried again from that prompt.
+   */
+  promptForTrust: boolean
+}
+
 /** The answer to a start or Clarify whose project or issue is gone. */
 const notListed = (key: string): { started: false; reason: string } => ({
   started: false,
@@ -280,16 +310,14 @@ const notListed = (key: string): { started: false; reason: string } => ({
 })
 
 type Pending =
+  | ({ kind: 'start'; done(result: StartResult): void } & StartAsked)
   | {
-      kind: 'start'
+      kind: 'clarify'
       issueKey: string
-      force: boolean
-      whenUnblocked: boolean
-      /** From auto queue (#430), not from you. */
-      auto: boolean
-      done(result: StartResult): void
+      /** False for Clarify tried again from the trust prompt it met (#618). */
+      promptForTrust: boolean
+      done(result: ClarifyResult): void
     }
-  | { kind: 'clarify'; issueKey: string; done(result: ClarifyResult): void }
   | { kind: 'stop'; pairId: string; done(result: { stopped: boolean; reason?: string }): void }
   | {
       kind: 'remove'
@@ -440,9 +468,13 @@ export class PairService {
     force = false,
     whenUnblocked = false
   ): Promise<StartResult> {
-    return new Promise((done) =>
-      this.enqueue(projectId, { kind: 'start', issueKey, force, whenUnblocked, auto: false, done })
-    )
+    return this.ask(projectId, {
+      issueKey,
+      force,
+      whenUnblocked,
+      auto: false,
+      promptForTrust: true
+    })
   }
 
   /**
@@ -451,13 +483,28 @@ export class PairService {
    * queue's, and a start by auto queue brings back no issue you took out.
    */
   autoQueue(projectId: string, issueKey: string, whenUnblocked: boolean): Promise<StartResult> {
+    return this.ask(projectId, {
+      issueKey,
+      force: false,
+      whenUnblocked,
+      auto: true,
+      promptForTrust: true
+    })
+  }
+
+  /** Asks for a pair on an issue, as `asked` says. */
+  private ask(
+    projectId: string,
+    { issueKey, force, whenUnblocked, auto, promptForTrust }: StartAsked
+  ): Promise<StartResult> {
     return new Promise((done) =>
       this.enqueue(projectId, {
         kind: 'start',
         issueKey,
-        force: false,
+        force,
         whenUnblocked,
-        auto: true,
+        auto,
+        promptForTrust,
         done
       })
     )
@@ -471,7 +518,18 @@ export class PairService {
    * queued for it.
    */
   clarify(projectId: string, issueKey: string): Promise<ClarifyResult> {
-    return new Promise((done) => this.enqueue(projectId, { kind: 'clarify', issueKey, done }))
+    return this.askClarify(projectId, issueKey, true)
+  }
+
+  /** Asks for Clarify on an issue, as `promptForTrust` says (#618). */
+  private askClarify(
+    projectId: string,
+    issueKey: string,
+    promptForTrust: boolean
+  ): Promise<ClarifyResult> {
+    return new Promise((done) =>
+      this.enqueue(projectId, { kind: 'clarify', issueKey, promptForTrust, done })
+    )
   }
 
   /**
@@ -787,7 +845,7 @@ export class PairService {
         const issue = issues.get(action.issueKey)
         request.done(
           project && issue
-            ? await this.startClarify(projectId, project, issue, store)
+            ? await this.startClarify(projectId, project, issue, store, request.promptForTrust)
             : notListed(action.issueKey)
         )
       } else if (action.type === 'refuse-stop' && request?.kind === 'stop') {
@@ -796,7 +854,7 @@ export class PairService {
         request.done({ removed: false, reason: action.reason })
       } else if (action.type === 'start-pair' && request?.kind === 'start') {
         await this.acceptStart(request, action.issueKey, project, issues, store, (project, issue) =>
-          this.startPair(projectId, project, issue, store, undefined, request.auto)
+          this.startPair(projectId, project, issue, store, request)
         )
       } else if (action.type === 'queue-pair' && request?.kind === 'start') {
         await this.acceptStart(request, action.issueKey, project, issues, store, (project, issue) =>
@@ -941,7 +999,15 @@ export class PairService {
     queued: PairRecord,
     store: PairStore
   ): Promise<void> {
-    const result = await this.startPair(projectId, project, issue, store, queued)
+    // Tried again from the trust prompt, it is a new Start with the same request (#618).
+    const asked = {
+      issueKey: issue.key,
+      force: queued.startAnyway,
+      whenUnblocked: false,
+      auto: queued.autoQueued,
+      promptForTrust: true
+    }
+    const result = await this.startPair(projectId, project, issue, store, asked, queued)
     // Refused before anything was made, it is still queued: it leaves the queue all the same.
     if (!result.started && store.get(queued.id)?.status === 'queued') {
       await this.leaveQueue(projectId, queued.id, result.reason, store)
@@ -993,17 +1059,21 @@ export class PairService {
    * start once it has settled the before step. The checkout is prepared
    * either way. A queued pair (#100) keeps its id, and gets the team of the
    * moment it starts (#198); everything else is made now, as for a pair
-   * started at once. `auto` is a pair auto queue started at once (#430); a
-   * queued one keeps whose it was.
+   * started at once. `asked.auto` is a pair auto queue started at once
+   * (#430); a queued one keeps whose it was. When Claude Code does not trust
+   * the base folder, the start asks to trust it (#618), and a new Start with
+   * `asked` is tried from there.
    */
   private async startPair(
     projectId: string,
     project: NonNullable<ReturnType<PairServiceOptions['project']>>,
     issue: PairIssue,
     store: PairStore,
-    queued?: PairRecord,
-    auto = false
-  ): Promise<{ started: true; pairId: string } | { started: false; reason: string }> {
+    asked: StartAsked,
+    queued?: PairRecord
+  ): Promise<
+    { started: true; pairId: string } | { started: false; reason: string; pairId?: string }
+  > {
     const now = this.options.now ?? Date.now
     const repo = repoOf(project, issue)
     if (!repo)
@@ -1039,7 +1109,7 @@ export class PairService {
       queuedAt: queued?.queuedAt ?? null,
       startAnyway: queued?.startAnyway ?? false,
       waitsFor: null,
-      autoQueued: queued?.autoQueued ?? auto
+      autoQueued: queued?.autoQueued ?? asked.auto
     }
     const save = async (change: Partial<PairRecord>): Promise<void> => {
       record = { ...record, ...change }
@@ -1095,22 +1165,31 @@ export class PairService {
             : continued
               ? continueKickoff(issue.key, branch)
               : workerKickoff(issue.key)
-        const started = await this.starts.fromBrief(
+        const started = await this.startTeamAgent(
           projectId,
-          project,
-          record,
-          agent,
-          roleFile,
-          store,
-          // Start never starts a reviewer, so it has no review identity to give.
-          {
-            planning: this.beforeStepOn(projectId, project.settings),
-            lead: leadRole,
-            reviewed,
-            review: { kind: 'comment' }
-          },
-          null,
-          kickoff
+          this.teamWaiting(issue.key, 'Start', async () => {
+            const again = await this.ask(projectId, { ...asked, promptForTrust: false })
+            return again.started ? this.firstSession(projectId, again.pairId) : null
+          }),
+          asked.promptForTrust,
+          () =>
+            this.starts.fromBrief(
+              projectId,
+              project,
+              record,
+              agent,
+              roleFile,
+              store,
+              // Start never starts a reviewer, so it has no review identity to give.
+              {
+                planning: this.beforeStepOn(projectId, project.settings),
+                lead: leadRole,
+                reviewed,
+                review: { kind: 'comment' }
+              },
+              null,
+              kickoff
+            )
         )
         if ('refused' in started) throw new Error(started.refused)
         await save({ agents: (store.get(pairId) ?? record).agents })
@@ -1121,7 +1200,7 @@ export class PairService {
       const reason = errorMessage(error)
       if (slot) await slots.free(slot, repo).catch(() => {})
       await save({ status: 'failed', error: reason, endedAt: now() })
-      return { started: false, reason }
+      return { started: false, reason, pairId }
     }
   }
 
@@ -1129,13 +1208,16 @@ export class PairService {
    * Clarify (#206): makes a team of one planner on the issue and starts it,
    * in the project's base folder, with its brief for an issue. No slot and no
    * branch: it reads the repo's own folder and changes no files. If the start
-   * fails, the record is marked failed with the reason.
+   * fails, the record is marked failed with the reason. When Claude Code does
+   * not trust the base folder, the start asks to trust it (#618), and Clarify
+   * is tried again from there.
    */
   private async startClarify(
     projectId: string,
     project: NonNullable<ReturnType<PairServiceOptions['project']>>,
     issue: PairIssue,
-    store: PairStore
+    store: PairStore,
+    promptForTrust: boolean
   ): Promise<ClarifyResult> {
     const now = this.options.now ?? Date.now
     const repo = repoOf(project, issue)
@@ -1194,22 +1276,72 @@ export class PairService {
       await ensurePrivateDir(this.options.paths.teamDir(projectId, pairId))
       await ensurePrivateDir(this.options.paths.messagesDir(projectId, pairId))
       await appendAppEvent(log, 'started', { issue: issue.key, agents: [agent.id] })
-      const sessionId = await this.starts.planner(
+      const sessionId = await this.startTeamAgent(
         projectId,
-        project,
-        record,
-        agent,
-        roleFile,
-        store,
-        clarifyKickoff(issue.key)
+        this.teamWaiting(issue.key, 'Clarify', async () => {
+          const again = await this.askClarify(projectId, issue.key, false)
+          return again.started ? again.sessionId : null
+        }),
+        promptForTrust,
+        () =>
+          this.starts.planner(
+            projectId,
+            project,
+            record,
+            agent,
+            roleFile,
+            store,
+            clarifyKickoff(issue.key)
+          )
       )
       await save({ agents: (store.get(pairId) ?? record).agents, status: 'running' })
       return { started: true, pairId, sessionId }
     } catch (error) {
       const reason = errorMessage(error)
       await save({ status: 'failed', error: reason, endedAt: now() })
-      return { started: false, reason }
+      return { started: false, reason, pairId }
     }
+  }
+
+  /**
+   * Starts the first agents of a team on an issue, from Start, Clarify or the
+   * queue, through the agents' service, which asks to trust the project's
+   * base folder when Claude Code does not (#618). With none, it just starts.
+   */
+  private startTeamAgent<T>(
+    projectId: string,
+    waiting: TrustWaiting,
+    promptForTrust: boolean,
+    start: () => Promise<T>
+  ): Promise<T> {
+    const trust = this.options.trust
+    return trust ? trust.startTeamAgent(projectId, waiting, promptForTrust, start) : start()
+  }
+
+  /**
+   * What waits for the project's base folder to be trusted when a team's
+   * start on the issue met the prompt (#618): the same request once more,
+   * which asks no second time, from `again`, which gives the session of the
+   * new team's first agent, if it started. `button` is the issue's button
+   * that asks again: Start or Clarify.
+   */
+  private teamWaiting(
+    issueKey: string,
+    button: 'Start' | 'Clarify',
+    again: () => Promise<string | null>
+  ): TrustWaiting {
+    return {
+      what: 'team',
+      view: { talk: null, role: null, team: issueKey },
+      askAgain: `Press ${button} on the issue`,
+      retry: async () => ({ sessionId: await again(), trustTerminalId: null })
+    }
+  }
+
+  /** The session of a pair's first agent that has one, or null. */
+  private firstSession(projectId: string, pairId: string): string | null {
+    const record = this.stores.get(projectId)?.get(pairId)
+    return record?.agents.find((agent) => agent.sessionId)?.sessionId ?? null
   }
 
   /**

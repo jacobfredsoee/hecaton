@@ -420,6 +420,28 @@ describe('AgentService', () => {
     expect(service.view('app').agents).toHaveLength(1)
   })
 
+  it("fails a team's start for another reason as it is, with no trust prompt (#618)", async () => {
+    const { pty, service } = setup()
+    await service.selectProject('app')
+    const retry = vi.fn()
+    const waiting = {
+      what: 'team',
+      view: { talk: null, role: null, team: 'o/app#3' },
+      askAgain: 'Press Start on the issue',
+      retry
+    }
+    await expect(
+      service.startTeamAgent('app', waiting, true, async () => {
+        throw new Error('Not logged in. Run claude login.')
+      })
+    ).rejects.toThrow('Not logged in. Run claude login.')
+    expect(pty.started).toEqual([])
+    expect(service.view('app').trust).toBeNull()
+    // The team's record says why, not the agents pane.
+    expect(service.view('app').error).toBeNull()
+    expect(retry).not.toHaveBeenCalled()
+  })
+
   it('opens one attach terminal per session even when syncs overlap', async () => {
     const { runner, pty, service } = setup()
     runner.add({ id: 'aaaaaaa1', name: 'hecaton-app-chat-1', status: 'busy', state: 'working' })
