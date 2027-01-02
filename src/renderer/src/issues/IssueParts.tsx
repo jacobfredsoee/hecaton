@@ -69,7 +69,8 @@ export function useIssueStart(
         setQueued(null)
         if (!result.ok) setRefusal(result.error.message)
         else if (result.value.started) return
-        else if (!result.value.queued) setRefusal(result.value.reason)
+        // A team that failed says why from its record, which a new start replaces (#618).
+        else if (!result.value.queued) setRefusal(result.value.pairId ? null : result.value.reason)
         else if (result.value.place === null) setQueued({ waitsFor: result.value.waitsFor })
         else setQueued({ place: result.value.place })
       })
@@ -80,7 +81,7 @@ export function useIssueStart(
       const result = await window.hecaton.request('pairs.clarify', { projectId, issueKey })
       setQueued(null)
       if (!result.ok) setRefusal(result.error.message)
-      else if (!result.value.started) setRefusal(result.value.reason)
+      else if (!result.value.started) setRefusal(result.value.pairId ? null : result.value.reason)
       else {
         setRefusal(null)
         onClarified?.(result.value.sessionId)

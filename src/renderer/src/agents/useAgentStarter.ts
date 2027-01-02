@@ -52,6 +52,12 @@ export interface AgentStarter {
    * has; the main process decides which. False when it does not start, as for a chat.
    */
   startExplainer(pairId: string): boolean
+  /**
+   * Starts the team whose start on an issue waited for its folder to be
+   * trusted (#618), with the same request, which the main process keeps.
+   * False when it does not start, as for a chat.
+   */
+  startTrustedTeam(): boolean
 }
 
 type RequestChoice = { model?: string; effort?: Effort }
@@ -86,7 +92,7 @@ export function useAgentStarter(
   const start = (
     choice: StartChoice,
     begin: (projectId: string, args: RequestChoice) => Promise<Started>,
-    what: { key: AgentChoiceKey } | { talk: string } | { explain: string }
+    what: { key: AgentChoiceKey } | { talk: string } | { explain: string } | { team: true }
   ): boolean => {
     if (!projectId) return false
     const problem = modelProblem(choice.model)
@@ -159,6 +165,15 @@ export function useAgentStarter(
       { explain: pairId }
     )
 
+  // A team's start runs on its roles' models and efforts, as on Start (#618).
+  const startTrustedTeam = (): boolean =>
+    start(
+      DEFAULT_CHOICE,
+      async (id) =>
+        selectionOf(await window.hecaton.request('agents.startWaiting', { projectId: id })),
+      { team: true }
+    )
+
   return {
     starting,
     startingKey,
@@ -169,6 +184,7 @@ export function useAgentStarter(
     startRole,
     startTrustedRole: (role) => startRole(role, lastRoles.current.get(role) ?? DEFAULT_CHOICE),
     startTalk,
-    startExplainer
+    startExplainer,
+    startTrustedTeam
   }
 }

@@ -202,6 +202,16 @@ export interface Requests {
     result: { sessionId: string | null; trustTerminalId: string | null }
   }
   /**
+   * The trust box's Start team (#618): starts the team whose start met the
+   * trust prompt once more, with the same request, which the main process
+   * keeps. `sessionId` is its first agent's once it started, and the request
+   * fails when nothing waits for the folder to be trusted.
+   */
+  'agents.startWaiting': {
+    arg: { projectId: string }
+    result: { sessionId: string | null; trustTerminalId: string | null }
+  }
+  /**
    * Restarts an agent on another model or effort, on the same conversation
    * (#39, #103): now if it is idle or stopped, otherwise once it is idle. Null
    * is your default.

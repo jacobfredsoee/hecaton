@@ -16,6 +16,7 @@ import { join, resolve, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeForge } from '../../../test/helpers/fake-forge'
 import { ForgeError } from '../forge/forge'
+import { fakePtySpawner } from '../../../test/helpers/fake-pty'
 import { FakeSessionRunner } from '../../../test/helpers/fake-runner'
 import { createRepoWithOrigin, git, tempFolder } from '../../../test/helpers/git'
 import { expectMode } from '../../../test/helpers/modes'
@@ -30,7 +31,9 @@ import { loadRoles, type LoadedRole } from '../roles/loader'
 import { variantRole } from '../roles/project-roles'
 import { skillsParagraph, wikiParagraph } from '../roles/render'
 import { repoSkillsPluginDir } from '../roles/skills'
+import { AgentService } from '../sessions/agents'
 import { namingPart } from '../sessions/chat-names'
+import { TerminalManager } from '../sessions/terminals'
 import { clockTime, NO_CHECKS_WAIT_MS } from './gates'
 import { MERGED_ISSUE_CLOSES_WITHIN_MS } from './decide'
 import { PairStore } from './record'
@@ -292,9 +295,11 @@ describe('PairService.start', () => {
   it('marks the pair failed and frees the slot when the worker cannot start', async () => {
     runner.untrusted.add(repo.path)
     const result = await service.start('p', 'o/app#3')
+    // With no agents' service to ask to trust the folder, the runner's reason (#618).
     expect(result).toEqual({
       started: false,
-      reason: new WorkspaceNotTrustedError(repo.path).message
+      reason: new WorkspaceNotTrustedError(repo.path).message,
+      pairId: 'pair-1'
     })
     expect(await service.records('p')).toMatchObject([{ status: 'failed' }])
     expect(await slots.slots(repo)).toMatchObject([{ heldBy: null }])
@@ -315,6 +320,182 @@ describe('PairService.start', () => {
     } finally {
       issues.set('o/app#3', issue(3))
     }
+  })
+})
+
+describe('PairService: a base folder Claude Code does not trust (#618)', () => {
+  let pty: ReturnType<typeof fakePtySpawner>
+  let agents: AgentService
+
+  /** What the team that met the prompt says while the trust terminal is open. */
+  const asking = (): string =>
+    `Claude Code does not trust ${repo.path} yet. Choose Yes in the terminal, then press Start team.`
+  /** What a start tried again once the trust terminal ended says, with the issue's button. */
+  const stillNot = (button: string): string =>
+    `Claude Code still does not trust ${repo.path}. Press ${button} on the issue, to be asked again.`
+  const statuses = async (): Promise<string[]> =>
+    (await service.records('p')).map((pair) => pair.status)
+
+  beforeEach(() => {
+    // The agents' service keeps the trust terminal, as in the app.
+    pty = fakePtySpawner()
+    const holder: { agents?: AgentService } = {}
+    const terminals = new TerminalManager(pty.spawn, {
+      data: () => {},
+      exit: (id) => holder.agents?.terminalExited(id)
+    })
+    agents = new AgentService({
+      runner,
+      terminals,
+      project: (id) => (id === 'p' ? { id, baseFolder: repo.path } : null),
+      onChange: () => {},
+      checkEnvironment: async () => []
+    })
+    holder.agents = agents
+    service = followed(new PairService({ ...serviceOptions, trust: agents }), eventCache)
+    runner.untrusted.add(repo.path)
+  })
+
+  it('asks to trust the folder on Start, and starts the team with the same request once you accept', async () => {
+    expect(await service.start('p', 'o/app#3')).toEqual({
+      started: false,
+      reason: asking(),
+      pairId: 'pair-1'
+    })
+    // The team that could not start stays failed and frees its slot, as before.
+    expect(await service.records('p')).toMatchObject([
+      { id: 'pair-1', status: 'failed', error: asking() }
+    ])
+    expect(await slots.slots(repo)).toMatchObject([{ heldBy: null }])
+    // The interactive claude that asks opens in the folder, with the team waiting for it.
+    expect(pty.started).toHaveLength(1)
+    expect(pty.started[0]?.options).toMatchObject({ command: 'claude', args: [], cwd: repo.path })
+    expect(agents.view('p').trust).toEqual({
+      folder: repo.path,
+      terminalId: expect.any(String),
+      talk: null,
+      role: null,
+      team: 'o/app#3'
+    })
+
+    const [failed] = await service.records('p')
+
+    // You accept the trust prompt and the interactive claude ends: no second
+    // Start. The new team replaces the failed one, as any new start does.
+    runner.untrusted.clear()
+    pty.started[0]?.exit({ exitCode: 0, signal: null })
+    await vi.waitFor(async () => expect(await statuses()).toEqual(['running']))
+    const [started] = await service.records('p')
+    expect(started).toMatchObject({ id: 'pair-2', issueKey: 'o/app#3', autoQueued: false })
+    // The same choices: its roles, their models and the checkout.
+    expect(started?.assignment).toEqual(failed?.assignment)
+    expect(runner.started.map((options) => options.name)).toEqual(['hecaton-p-3-worker'])
+    expect(agents.view('p').trust).toBeNull()
+    expect(pty.started).toHaveLength(1)
+  })
+
+  it("starts the team from the trust box's button, and closes the trust terminal", async () => {
+    await service.start('p', 'o/app#3')
+
+    // Start team before trusting: the prompt stays, nothing new opens, and both
+    // the agents pane and the issue say what to do.
+    expect(await agents.startWaiting('p')).toEqual({ sessionId: null, trustTerminalId: null })
+    expect(agents.view('p').error).toBe(asking())
+    expect(await service.records('p')).toMatchObject([
+      { id: 'pair-2', status: 'failed', error: asking() }
+    ])
+    expect(pty.started).toHaveLength(1)
+    expect(agents.view('p').trust).toMatchObject({ team: 'o/app#3' })
+
+    // You choose Yes; the interactive claude goes on running. Start team again.
+    runner.untrusted.clear()
+    const result = await agents.startWaiting('p')
+    const [started] = await service.records('p')
+    expect(started).toMatchObject({ id: 'pair-3', status: 'running' })
+    expect(result).toEqual({ sessionId: started?.agents[0]?.sessionId, trustTerminalId: null })
+    expect(pty.started[0]?.killed).toBe(true)
+    expect(agents.view('p').trust).toBeNull()
+    expect(agents.view('p').error).toBeNull()
+    expect(runner.started).toHaveLength(1)
+  })
+
+  it('says what to do in the app when the trust terminal ends without trusting', async () => {
+    await service.start('p', 'o/app#3')
+
+    // No is the default answer: the interactive claude ends, still untrusted.
+    pty.started[0]?.exit({ exitCode: 1, signal: null })
+    await vi.waitFor(async () =>
+      expect(await service.records('p')).toMatchObject([
+        { id: 'pair-2', status: 'failed', error: stillNot('Start') }
+      ])
+    )
+    expect(agents.view('p').error).toBe(stillNot('Start'))
+    expect(agents.view('p').trust).toBeNull()
+    expect(pty.started).toHaveLength(1)
+    expect(runner.started).toEqual([])
+    expect(await slots.slots(repo)).toMatchObject([{ heldBy: null }])
+  })
+
+  it('asks for Clarify too, says to press Clarify again, and starts the planner alone once you accept', async () => {
+    settings.rolesOn = { ...WORKER_AND_REVIEWER, planner: true }
+    expect(await service.clarify('p', 'o/app#3')).toEqual({
+      started: false,
+      reason: asking(),
+      pairId: 'pair-1'
+    })
+    expect(agents.view('p').trust).toMatchObject({ team: 'o/app#3' })
+    pty.started[0]?.exit({ exitCode: 1, signal: null })
+    await vi.waitFor(async () =>
+      expect(await service.records('p')).toMatchObject([
+        { id: 'pair-2', status: 'failed', error: stillNot('Clarify') }
+      ])
+    )
+
+    // Clarify again asks again, and this time you accept.
+    expect(await service.clarify('p', 'o/app#3')).toMatchObject({ started: false })
+    expect(pty.started).toHaveLength(2)
+    runner.untrusted.clear()
+    pty.started[1]?.exit({ exitCode: 0, signal: null })
+    await vi.waitFor(async () => expect(await statuses()).toEqual(['running']))
+    expect(await service.records('p')).toMatchObject([
+      {
+        id: 'pair-4',
+        issueKey: 'o/app#3',
+        assignment: { roles: [{ role: 'planner' }], checkout: 'none' }
+      }
+    ])
+    expect(runner.started.map((options) => options.name)).toEqual(['hecaton-p-3-planner'])
+  })
+
+  it('asks for a start from the queue too, and starts the team once you accept', async () => {
+    runner.untrusted.clear()
+    await service.start('p', 'o/app#1')
+    expect(await service.start('p', 'o/app#2')).toMatchObject({ queued: true })
+    runner.untrusted.add(repo.path)
+    expect(await service.stop('p', 'pair-1')).toEqual({ stopped: true })
+    await service.reconcile('p')
+
+    expect((await service.records('p'))[1]).toMatchObject({
+      id: 'pair-2',
+      status: 'failed',
+      error: asking()
+    })
+    expect(agents.view('p').trust).toMatchObject({ folder: repo.path, team: 'o/app#2' })
+
+    runner.untrusted.clear()
+    pty.started[0]?.exit({ exitCode: 0, signal: null })
+    // The new team replaces the one that left the queue.
+    await vi.waitFor(async () => expect(await statuses()).toEqual(['stopped', 'running']))
+    expect((await service.records('p'))[1]).toMatchObject({
+      id: 'pair-3',
+      issueKey: 'o/app#2',
+      autoQueued: false,
+      queuedAt: null
+    })
+    expect(runner.started.map((options) => options.name)).toEqual([
+      'hecaton-p-1-worker',
+      'hecaton-p-2-worker'
+    ])
   })
 })
 
@@ -3338,7 +3519,8 @@ describe('PairService.clarify (#206)', () => {
     runner.untrusted.add(repo.path)
     expect(await service.clarify('p', 'o/app#3')).toEqual({
       started: false,
-      reason: new WorkspaceNotTrustedError(repo.path).message
+      reason: new WorkspaceNotTrustedError(repo.path).message,
+      pairId: 'pair-1'
     })
     expect(await service.records('p')).toMatchObject([
       { status: 'failed', error: new WorkspaceNotTrustedError(repo.path).message }

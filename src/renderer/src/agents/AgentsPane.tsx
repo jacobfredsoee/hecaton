@@ -148,8 +148,8 @@ export function AgentsPane({
 
 /**
  * What to do about a folder Claude Code does not trust yet: the chat, the
- * talk (#123), the team's explainer (#305) or the role's agent from the agent
- * bar (#201) waits for it.
+ * talk (#123), the team's explainer (#305), the team's start on an issue
+ * (#618) or the role's agent from the agent bar (#201) waits for it.
  */
 function TrustActions({
   trust,
@@ -158,7 +158,7 @@ function TrustActions({
   trust: NonNullable<AgentsView['trust']>
   starter: AgentStarter
 }): JSX.Element {
-  const { talk, role, explain } = trust
+  const { talk, role, explain, team } = trust
   const action = trustStartLabel(trust)
   return (
     <div className="agent-actions">
@@ -174,9 +174,11 @@ function TrustActions({
             ? starter.startTalk(talk)
             : explain
               ? starter.startExplainer(explain)
-              : role
-                ? starter.startTrustedRole(role.name)
-                : starter.startTrustedChat()
+              : team
+                ? starter.startTrustedTeam()
+                : role
+                  ? starter.startTrustedRole(role.name)
+                  : starter.startTrustedChat()
         }
       >
         {action}

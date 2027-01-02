@@ -531,6 +531,8 @@ void app.whenReady().then(async () => {
     events: (projectId, pairId) => follower.events(projectId, pairId),
     sessions: () => agentService.knownSessions(),
     typer: agentService,
+    // A team's start asks to trust its folder as a chat's does, in the agents pane (#618).
+    trust: agentService,
     ...(stuckAfterMs !== undefined ? { stuckAfterMs } : {}),
     // The line that tells an agent to continue waits while the usage is used up (#518).
     usedUpUntil: () => usage.usedUpUntil(),

@@ -1,7 +1,7 @@
 ---
 title: Explainers
 summary: Explain on a running team's heading, the explainer it starts or opens, one per team, the output files the app writes for it on every click, its Read rule and fixed first prompt, and why it only reads.
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 ## What it does
@@ -121,7 +121,7 @@ It reads the issue and the pull request with `gh` as a talk does, under
 your own permission settings: it has no allow rule for `gh`. A folder not
 trusted yet is asked about as for a talk: the trust box's button reads
 **Start explainer**, and once the trust terminal has ended the pane says to
-"Choose Explain on the team, to be asked again" ([[sessions]]).
+"Choose Explain on the team, to be asked again" ([[untrusted-folder]]).
 
 **Its record** is kept as `explainers` in `agents/<project-id>.json`, one per
 team: session, name, team, issue key, start, model and effort, and the key

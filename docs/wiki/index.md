@@ -1,7 +1,7 @@
 ---
 title: Hecaton wiki
 summary: What Hecaton is, and one line per page of this wiki.
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # Hecaton
@@ -54,12 +54,13 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[kept-layout]]: the layout the main process keeps in `layout.json`, the side panes' widths, the strip's height and whether the project box is open: `LayoutStore`, `useKeptLayout`, the one hook through which the window reads and keeps each part, and what a new part takes.
 - [[hidden-terminals]]: how a hidden terminal stays in the page, how xterm pauses its renderer, how a terminal shown again fits its pane and syncs its scrollbar once that renderer runs, with `whenRendererRuns` and `syncScrollbar`, and how a test makes xterm resume late.
 - [[terminal-links]]: how a click on a link a program prints in a terminal, such as the pull request link Claude Code prints as an OSC 8 link, opens it in the system browser with `openLink`, through the window-open handler every link takes, only `http` and `https`, with no dialog, and why xterm's own default opened nothing.
-- [[issue-view]]: the selected issue in the middle of the window: selecting it, what it shows, its actions with Clarify and Talk about it, and what is selected in the middle of each project.
+- [[issue-view]]: the selected issue in the middle of the window: selecting it, what it shows, its actions with Clarify and Talk about it, how a refused or failed start is said, and what is selected in the middle of each project.
 - [[watching-a-folder]]: the one helper that reads a folder again after a change and on a poll, the two safeguards it always has, and the four services that use it.
 - [[usage-bar]]: the bars of the subscription's session and weekly limits, from the status line's snapshots, what they show when figures are missing, old or reset, and when a window counts as used up.
 - [[notifications]]: what needs you across all projects, every item with its agent and title, a led team's questions, one notification per item, the counts and marks, and what a click opens.
 - [[status-command]]: the status command, with which an agent reads where its issue stands, what it prints and when it fails, and the team's status file the app writes for it: what it holds and when it is written.
-- [[sessions]]: how the app starts a Claude Code session, which sessions it lists and how, the terminal, an untrusted folder, the allow rules, settings and skills a session starts with, and the environment it starts in.
+- [[sessions]]: how the app starts a Claude Code session, which sessions it lists and how, the terminal, the allow rules, settings and skills a session starts with, and the environment it starts in.
+- [[untrusted-folder]]: what a start does in a folder Claude Code does not trust, from a chat to a team's start on an issue: the trust terminal, the trust box's button, the retry, what is said when the folder is still not trusted, and which starts never ask.
 - [[session-names]]: the name the app gives each kind of session, the repo part, the numbers, how it knows whose a session is, and the names from before #140.
 - [[chats-and-talks]]: chats, talks, explainers and agents from the agent bar once they stop, Done and when each stopped, one Claude Code could not start, shown as failed with its reason, Remove and no Restart, talks about an issue, and explainers in short.
 - [[explainers]]: Explain on a running team's heading, the explainer it starts or opens, one per team, the output files the app writes for it on every click, its Read rule and fixed first prompt, and why it only reads.
@@ -146,7 +147,7 @@ pages that hold it, and [[moving-the-design]] says how the move was made.
 - [[test-repos]]: the temporary git repositories tests make with `git`, `createRepo` and `createRepoWithOrigin`, and how `useGitHubOrigin` gives one a GitHub origin that fetches from a local bare repository, which works only because the app reads the origin before `insteadOf` rewriting.
 - [[team-test-builders]]: how the main-process tests build a team's data: the agents pane's view of a team and a question in it, the facts and pull request head of `team.test.ts`, and the service, team source and team agent of `agents.test.ts`, with their defaults.
 - [[team-log-builders]]: how the main-process tests build a team's log in `test/helpers/events.ts`: a line of it with `agentEvent` and `appEvent`, the lead asking a librarian with `askedLibrarian`, a led team up to its approval with `ledApproval`, and the wrappers and clocks each test file keeps.
-- [[pair-service-tests]]: how a test of `PairService` in `src/main/pairs/service.test.ts` starts, with the project and fakes each test gets and the logs read as the follower would, the builders of a report, pull request #12 at a head, green or failed checks and a team in review, and how a test makes an agent's start fail.
+- [[pair-service-tests]]: how a test of `PairService` in `src/main/pairs/service.test.ts` starts, with the project and fakes each test gets and the logs read as the follower would, the builders of a report, pull request #12 at a head, green or failed checks and a team in review, how a test makes an agent's start fail, and how one reaches the trust terminal.
 - [[skill-and-brief-tests]]: how a test reads a shipped skill with `shippedSkill` and finds the app's protocol in it with `appProtocolIn`, or cuts one step out of a brief with `stepOf`; what a shipped skill's test refuses, its examples checked with the app's own readers, and the debt in both.
 - [[end-to-end-tests]]: how the Playwright tests launch the real app with a window that is never shown, three files at a time, and remove what a launch made, the variables for tests, and the screenshot script that is not a test.
 - [[end-to-end-specs]]: which end-to-end spec covers what, why a check through the real app is made in one spec, what does not count as a copy, and how to find a check elsewhere before a test goes.

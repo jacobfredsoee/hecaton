@@ -1116,38 +1116,114 @@ export class AgentService {
     promptForTrust: boolean,
     start: () => Promise<string>
   ): Promise<ChatStart> {
-    const openTrust = this.trust?.projectId === projectId ? this.trust : null
+    const openTrust = this.openTrust(projectId)
     this.errors.delete(projectId)
     try {
       const sessionId = await start()
-      if (openTrust) {
-        // Trusted now. The interactive claude that asked is not needed any more.
-        this.trust = null
-        this.closeTerminal(openTrust.terminalId)
-      }
+      this.trusted(openTrust)
       await this.poller.poll()
       return { sessionId, trustTerminalId: null }
     } catch (error) {
-      if (error instanceof WorkspaceNotTrustedError && (openTrust || !promptForTrust)) {
-        this.fail(projectId, stillNotTrusted(error.folder, openTrust, waiting))
-        return { sessionId: null, trustTerminalId: openTrust?.terminalId ?? null }
-      }
       if (error instanceof WorkspaceNotTrustedError) {
-        const terminalId = await this.options.terminals.open({
-          command: 'claude',
-          args: [],
-          cwd: error.folder,
-          env: sessionEnv(),
-          cols: 80,
-          rows: 24
-        })
-        this.trust = { projectId, folder: error.folder, terminalId, waiting }
-        this.emit(projectId)
-        return { sessionId: null, trustTerminalId: terminalId }
+        const trustTerminalId = await this.askToTrust(
+          projectId,
+          error.folder,
+          openTrust,
+          waiting,
+          promptForTrust
+        )
+        return { sessionId: null, trustTerminalId }
       }
       this.fail(projectId, `The ${waiting.what} could not start: ${errorMessage(error)}`)
       throw error
     }
+  }
+
+  /**
+   * Starts a team's agent in the project's base folder, for Start, Clarify
+   * and a start from the queue (#618), with a chat's untrusted-folder case
+   * (docs/wiki/sessions.md): an interactive `claude` asks to trust the folder,
+   * and `waiting` starts the issue again from there. The start still fails,
+   * with what to do in the app as its message, since the team that could not
+   * start stays failed and frees its place.
+   */
+  async startTeamAgent<T>(
+    projectId: string,
+    waiting: TrustWaiting,
+    promptForTrust: boolean,
+    start: () => Promise<T>
+  ): Promise<T> {
+    const openTrust = this.openTrust(projectId)
+    this.errors.delete(projectId)
+    try {
+      const started = await start()
+      this.trusted(openTrust)
+      return started
+    } catch (error) {
+      if (!(error instanceof WorkspaceNotTrustedError)) throw error
+      await this.askToTrust(projectId, error.folder, openTrust, waiting, promptForTrust)
+      throw new Error(stillNotTrusted(error.folder, this.openTrust(projectId), waiting), {
+        cause: error
+      })
+    }
+  }
+
+  /**
+   * The trust box's button for a team's start (#618): starts what waits for
+   * the project's folder to be trusted once more, as the end of the trust
+   * terminal does, while that terminal is still open.
+   */
+  async startWaiting(projectId: string): Promise<ChatStart> {
+    const open = this.openTrust(projectId)
+    if (!open) {
+      throw new UnknownAgentError(
+        `Nothing in project ${projectId} waits for its folder to be trusted.`
+      )
+    }
+    return open.waiting.retry()
+  }
+
+  /** The interactive `claude` asking to trust the project's folder, if one is open. */
+  private openTrust(projectId: string): OpenTrust | null {
+    return this.trust?.projectId === projectId ? this.trust : null
+  }
+
+  /** Trusted now: the interactive `claude` that asked, if any, is not needed any more. */
+  private trusted(openTrust: OpenTrust | null): void {
+    if (!openTrust) return
+    this.trust = null
+    this.closeTerminal(openTrust.terminalId)
+    this.emit(openTrust.projectId)
+  }
+
+  /**
+   * A start Claude Code refused, as it does not trust `folder`: with a trust
+   * terminal open since before the start, or for a start tried again from
+   * one, says so and opens none; else opens one there, with `waiting`.
+   * Returns the trust terminal that is open, if any.
+   */
+  private async askToTrust(
+    projectId: string,
+    folder: string,
+    openTrust: OpenTrust | null,
+    waiting: TrustWaiting,
+    promptForTrust: boolean
+  ): Promise<string | null> {
+    if (openTrust || !promptForTrust) {
+      this.fail(projectId, stillNotTrusted(folder, openTrust, waiting))
+      return openTrust?.terminalId ?? null
+    }
+    const terminalId = await this.options.terminals.open({
+      command: 'claude',
+      args: [],
+      cwd: folder,
+      env: sessionEnv(),
+      cols: 80,
+      rows: 24
+    })
+    this.trust = { projectId, folder, terminalId, waiting }
+    this.emit(projectId)
+    return terminalId
   }
 
   async stopSession(projectId: string, sessionId: string): Promise<void> {
@@ -1461,9 +1537,9 @@ export class AgentService {
       const { projectId, waiting } = this.trust
       this.trust = null
       this.emit(projectId)
-      // The prompt was answered or closed. Try the chat, talk or role agent
-      // once; if the folder is still not trusted (No is the default answer),
-      // say so and stop there.
+      // The prompt was answered or closed. Try the chat, talk, role agent or
+      // team once; if the folder is still not trusted (No is the default
+      // answer), say so and stop there.
       // A failed start says so itself. A role switched off meanwhile is refused
       // before it starts (#201), so its reason is said here.
       void waiting.retry().catch((error: unknown) => {

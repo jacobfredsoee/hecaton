@@ -1,7 +1,7 @@
 ---
 title: PairService tests
-summary: How a test of PairService in src/main/pairs/service.test.ts starts, with the project and fakes each test gets and the logs read as the follower would, the builders of a report, pull request #12 at a head, green or failed checks and a team in review, and how a test makes an agent's start fail.
-updated: 2027-01-01
+summary: How a test of PairService in src/main/pairs/service.test.ts starts, with the project and fakes each test gets and the logs read as the follower would, the builders of a report, pull request #12 at a head, green or failed checks and a team in review, how a test makes an agent's start fail, and how one reaches the trust terminal.
+updated: 2027-01-02
 ---
 
 ## What it does
@@ -77,7 +77,19 @@ All in `src/main/pairs/service.test.ts`:
   ([[agent-start]]), which is `repo.path` here, so the next start throws
   `WorkspaceNotTrustedError`. `runner.untrusted.clear()` lets the start
   after it go through. The tests of a failed start that is tried again
-  after a minute do this ([[team-agent-starts]]).
+  after a minute do this ([[team-agent-starts]]). It holds because the
+  file's `serviceOptions` have no `trust`: the service then fails the start
+  with the runner's own text.
+- The block "PairService: a base folder Claude Code does not trust (#618)"
+  reaches the trust terminal instead ([[untrusted-folder]]). Its
+  `beforeEach` builds a real `AgentService` on `fakePtySpawner` and a
+  `TerminalManager`, sharing the test's `FakeSessionRunner`, and passes it
+  as `trust` to a `PairService` of its own. The terminal's `exit` goes to
+  the `AgentService`'s `terminalExited` through a holder, since the two are
+  built one after the other. Then Start, Clarify and a start from the queue
+  ask to trust the folder: the fake pty's `started` holds the interactive
+  `claude`, and its `exit` is "you answered the prompt", after a
+  `runner.untrusted.clear()` for Yes or without it for No.
 
 ## Decisions
 
