@@ -1,7 +1,7 @@
 ---
 title: The issue view
-summary: How selecting an issue shows it in the middle of the window, what the view shows and how its description is drawn, its actions with Clarify and Talk about it or Open talk, and what is selected in the middle of each project, kept per project while the app runs.
-updated: 2026-12-29
+summary: How selecting an issue shows it in the middle of the window, what the view shows and how its description is drawn, its actions with Clarify and Talk about it or Open talk, how a refused or failed start is said, and what is selected in the middle of each project, kept per project while the app runs.
+updated: 2027-01-02
 ---
 
 ## What it does
@@ -21,8 +21,8 @@ there last.
 
 - `src/renderer/src/issues/IssueView.tsx`: `IssueView`, `useIssueDetail`,
   `TalkAction`, `IssueTalk` and `OpenIssue`. `IssueParts.tsx`: the actions
-  it shares with a row, `StartAction`, `ClarifyAction`, `ClarifyNote` and
-  `IssueBlockers`, and `GROUP_TITLES`.
+  it shares with a row, `useIssueStart`, `StartAction`, `StartError`,
+  `ClarifyAction`, `ClarifyNote` and `IssueBlockers`, and `GROUP_TITLES`.
 - `src/renderer/src/issues/markdown.tsx`: `Markdown`, `parseMarkdown` and
   `isWebLink`, which draw the description.
 - `src/renderer/src/terminals/TerminalPane.tsx`: shows the view in place of
@@ -74,9 +74,28 @@ quotes and links. It is text from GitHub and is not trusted ([[security]]).
 
 - The same **Start**, or **Start anyway** and **Start when unblocked** with
   why it cannot be used, as on the row ([[issue-list]], [[blocked-by]]).
+  Start selects no agent, so the issue stays shown; Clarify selects its
+  planner (below).
 - **Talk about it**, or **Clarify** in its place (below).
 - **Open on GitHub**, which opens the system browser like every other link.
 - **Close**, which goes back to the terminal shown before.
+
+**A refused or failed start.** Under the start buttons, on the row and in
+the view, `StartError` says one thing, the first that holds:
+
+- the issue's place in line, or the blockers it waits for, when the last
+  press queued it ([[issue-list]], [[blocked-by]]);
+- why the last press was refused, which `useIssueStart` keeps in the window
+  as `refusal` until the next press;
+- when the issue's team failed, its record's error, as "Could not start:
+  <error>".
+
+A press whose team was made and then failed, such as one Claude Code would
+not start in its base folder ([[untrusted-folder]]), has its team's `pairId`
+in the answer of `pairs.start` or `pairs.clarify`. It keeps no `refusal`,
+so the issue shows the team's record, which a new start's team replaces, as
+after a reload (#618). A refusal before any team was made, such as an open
+pull request that already closes the issue, stays the press's `refusal`.
 
 **Clarify (#206)** takes the place of **Talk about it** on an open issue in
 a project with a role at the before step on, the planner. One click starts a
@@ -140,6 +159,13 @@ instead: an agent, the trust terminal or a development terminal.
   Ruled out: one selection for the whole window, which named a session in
   the project where it was chosen, so after a switch, and back, the middle
   showed nothing and the chat had to be picked again.
+- 2027-01-02 (#618): a failed start's answer carries its team's `pairId`,
+  and the issue then says why from the team's record, not from the answer.
+  A retry from the trust terminal starts a new team, which replaces the
+  record, while the answer's text would stay until the next press. Ruled
+  out: clearing the refusal in a React effect when the row's team changes,
+  where what shows would depend on whether the IPC reply or the issues
+  event arrives first.
 
 ## Gotchas
 

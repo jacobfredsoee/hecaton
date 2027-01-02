@@ -1,7 +1,7 @@
 ---
 title: Chats and talks
 summary: Chats, talks, explainers and agents from the agent bar once they stop, Done and when each stopped, one Claude Code could not start, talks about an issue, and explainers in short. The names they show are on chat-names, and explainers in full on explainers.
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 ## What it does
@@ -149,7 +149,7 @@ pane. The button, and **Open talk** once the issue has a talk, are on
   **Restart** under Done. It survives a restart of the app and a change of
   model, like a chat.
 - A folder not trusted yet is asked about as for a chat; the button in the
-  agents pane then reads **Start talk** ([[sessions]]).
+  agents pane then reads **Start talk** ([[untrusted-folder]]).
 
 **Explainers (#305).** **Explain** on a running team's heading starts an
 explainer, a chat with no role in the project's base folder like a talk,

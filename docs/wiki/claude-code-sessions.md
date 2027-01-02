@@ -1,7 +1,7 @@
 ---
 title: Claude Code sessions
 summary: What was checked by hand about Claude Code background sessions: starting, listing, attaching, stopping, resuming, a session's transcript and job state, names, the trust prompt and the environment.
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 ## What it does
@@ -41,8 +41,9 @@ own, like [[claude-code-plugins]], says them once at the top of the block.
   it; `SESSION_PREFIX`, `hecaton-`; `isSessionMarker` and `sessionEnv`, which
   take the markers out of every `claude` the app runs.
 - `src/main/sessions/agents.ts`: `badgeFor` turns a session's values into the
-  word the window shows, unknown values as they are. `startInBaseFolder` opens
-  the interactive `claude` that asks you to trust a folder. `resumeSession`
+  word the window shows, unknown values as they are. `askToTrust`, for
+  `startInBaseFolder` and `startTeamAgent`, opens the interactive `claude`
+  that asks you to trust a folder ([[untrusted-folder]]). `resumeSession`
   attaches to a stopped session.
 - `src/main/pairs/describe.ts`: `UNLISTED_GRACE_MS`, how long a session just
   started may be missing from the list, and `pastGrace`, the one place that
@@ -191,7 +192,7 @@ alone: after a `/rename` a chat would no longer match
 
 So the app does not wait for that `claude` to end: starting again tries once
 more, and closes its terminal once the session runs. If the prompt ends
-without trusting, the app tries once and then says so ([[sessions]]).
+without trusting, the app tries once and then says so ([[untrusted-folder]]).
 
 **The environment**
 

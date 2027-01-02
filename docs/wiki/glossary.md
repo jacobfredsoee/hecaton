@@ -1,7 +1,7 @@
 ---
 title: Glossary
 summary: The project's words, one term for one thing.
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 The project's words. Use these terms in the pages, and add a term here when a
@@ -31,6 +31,7 @@ page needs a new one. A decision cited by its number is in [[decisions]].
 | Repo skills plugin | The plugin `hecaton-repo` that the app writes next to a project role's brief, at `<brief>.skills/`, when its repo is not the project's base folder (#538), and next to a role pack's, for the folder above its file (#600): a manifest and a link named `skills` to that folder's `.claude/skills/`, passed as a second `--plugin-dir`. Through it the session gets the repo's skills, which Claude Code gives only to a session started in the repo, and nothing else of its `.claude`. See [[skills]]. |
 | Shipped skill | A skill that ships with the app, in `resources/skills/<name>/SKILL.md`. The folder is one Claude Code plugin, `hecaton`, so inside a session the skill is `hecaton:<name>` ([[claude-code-plugins]]), and a role names it that way ([[skills]]). What each holds is on [[shipped-skills]]. Tests read one with `shippedSkill(name)`: see [[skill-and-brief-tests]]. |
 | Session | One Claude Code background session, started and owned by the app. See [[sessions]]. |
+| Trust terminal | The interactive `claude` the app opens in a folder Claude Code would not start a session in, because it does not trust it, so that you answer Claude Code's own trust prompt. The agents pane shows it as **Trust this folder**, with a button under it, the trust box's, that starts what waits: a chat, a talk, an explainer, an agent from the bar or a team's start on an issue. One is open at a time. See [[untrusted-folder]]. |
 | Transcript | The file in which Claude Code keeps a session's conversation, `~/.claude/projects/<folder>/<sessionId>.jsonl`, written with the session's first message. A session started with no prompt has none until you write to it. See [[claude-code-sessions]]. |
 | Job state | The file in which Claude Code keeps a background session's state, `~/.claude/jobs/<id>/state.json`: its state, why it failed ([[claude-code-failed-sessions]]), and for a copy the session it was copied from (`copiedFromSessionId`). `claude rm` deletes it and keeps the transcript. See [[claude-code-sessions]]. |
 | Failed session | A session Claude Code could not start, such as one started on a conversation that is gone: listed with no status, as a stopped one, but with `state: "failed"`, and with its reason only in its job state. Attaching does not bring it back. The agents pane shows it under Done as "failed", with its reason, **Remove** and **Model and effort**, and no **Restart** (#574). Not a team agent's "failed", which is a report ([[badges]]). See [[chats-and-talks]] and [[claude-code-failed-sessions]]. |

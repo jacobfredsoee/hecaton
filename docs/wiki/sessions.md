@@ -1,7 +1,7 @@
 ---
 title: Sessions
-summary: How the app starts a Claude Code session, which sessions it shows and how it lists them, the terminal, an untrusted folder, the allow rules, settings and skills a session starts with, and the environment it starts in.
-updated: 2027-01-01
+summary: How the app starts a Claude Code session, which sessions it shows and how it lists them, the terminal, the allow rules, settings and skills a session starts with, and the environment it starts in.
+updated: 2027-01-02
 ---
 
 ## What it does
@@ -19,7 +19,8 @@ This page holds what every session shares. Chats, talks and explainers are
 on [[chats-and-talks]], what the app types into a session on
 [[typing-into-sessions]], and the model and effort on [[models-and-effort]].
 How a team's agent gets its brief and session is on [[agent-start]], and
-which start does what on [[team-agent-starts]].
+which start does what on [[team-agent-starts]]. What a start does in a
+folder Claude Code does not trust is on [[untrusted-folder]].
 
 ## Where the code is
 
@@ -34,11 +35,9 @@ which start does what on [[team-agent-starts]].
   `sessionEnv`. `src/main/sessions/parse.ts`: `parseStartOutput`,
   `parseNotTrusted`, `parseAgentsJson` and `parseCopiedFrom`.
 - `src/main/sessions/agents.ts`, on `AgentService`: `newChat`,
-  `newRoleAgent` and `talk`; `startInBaseFolder` and `terminalExited`, for
-  an untrusted folder; `sync` and `attach`, the terminals.
-- `src/main/sessions/trust.ts`: what waits for a folder to be trusted, as
-  data: `TrustWaiting`, `OpenTrust` and `ChatStart`, and the pure
-  `trustView` and `stillNotTrusted`.
+  `newRoleAgent` and `talk`; `sync` and `attach`, the terminals. Its
+  methods for a folder Claude Code does not trust are on
+  [[untrusted-folder]].
 - `src/main/sessions/poller.ts`: `SessionPoller` and
   `FAILED_LISTINGS_REPORTED`.
 - `src/main/sessions/terminals.ts`: `TerminalManager`, over
@@ -49,9 +48,8 @@ which start does what on [[team-agent-starts]].
 - `src/main/roles/skills.ts`: `roleStartOptions`, and
   `writeRepoSkillsPlugin`, a project role's repo skills plugin
   ([[skills]]). `src/main/index.ts`: `skillsDir`.
-- `src/shared/agents.ts`: `trustStartLabel`.
 - Tests: `claude.test.ts`, `parse.test.ts`, `poller.test.ts`,
-  `agents.test.ts`, `trust.test.ts` and `terminals.test.ts` in
+  `agents.test.ts` and `terminals.test.ts` in
   `src/main/sessions/`;
   `skills.test.ts` and `command.test.ts`; end to end, `e2e/agents.spec.ts`,
   `e2e/agent-bar.spec.ts` and `e2e/skills.spec.ts`.
@@ -99,8 +97,9 @@ selected project's agents pane says "Could not list sessions: <reason>",
 and updates it on each further failure, so a real problem, such as Claude
 Code missing or its service down, still shows. The message goes as soon as
 a listing works. Other messages in the pane, such as a chat that could not
-start, are not cleared by a listing; starting a chat, a talk or an agent
-from the bar clears any.
+start, are not cleared by a listing; starting a chat, a talk, an explainer,
+an agent from the bar or a team on an issue clears any
+([[untrusted-folder]]).
 
 **The terminal.** Each running session of the selected project, of every
 kind, has a pseudo-terminal running `claude attach <id>` in the base folder,
@@ -110,33 +109,11 @@ its session stops or goes, or its project is no longer selected, except for
 the terminal does is on [[claude-code-terminal]], and how it keeps its
 output across a reload on [[restart-and-reload]].
 
-**An untrusted folder.** When `claude --bg` refuses a folder Claude Code does
-not trust (`parseNotTrusted`), the app opens an interactive `claude` in a
-terminal in the folder Claude Code names, so you can accept the trust prompt.
-The agents pane then has a button after what is started (`trustStartLabel`):
-**Start chat**, **Start talk**, **Start explainer**, or the role's title, such
-as **Start Worker**. That button, or the end of the trust terminal, tries the
-start once more, and the terminal closes once the session runs. If the folder is
-still not trusted, the pane says so:
-
-- Pressed while the trust terminal is still open: "Claude Code does not
-  trust <folder> yet. Choose Yes in the terminal, then press Start chat.",
-  with the button's own name.
-- Once the trust terminal has ended: "Claude Code still does not trust
-  <folder>. Choose Generalist in the agent bar, to be asked again.", with
-  the role's title, "Talk about it on the issue" for a talk, or "Explain on
-  the team" for an explainer.
-
-This holds for a chat, a talk, an explainer and an agent from the bar with a
-role.
-
-What waits is data the start passes to `startInBaseFolder` (#384): a
-`TrustWaiting` with its name in a failure message (`what`), the fields the trust
-box shows (`view`), where to start it again (`askAgain`) and its own `retry()`.
-`newChat`, `newRoleAgent`, `talk` and `explain` each build one. `AgentService`
-keeps one `OpenTrust`, the trust terminal with its `waiting`, while the prompt
-is open, and `terminalExited` calls `waiting.retry()`. No code branches on the
-kind of start, so a new start that can meet the prompt adds no branch here.
+**An untrusted folder.** When `claude --bg` refuses a folder Claude Code
+does not trust, the start opens an interactive `claude` there, so you can
+accept Claude Code's trust prompt, and tries once more: see
+[[untrusted-folder]]. This holds for a chat, a talk, an explainer, an agent
+from the bar with a role, and a team's start on an issue.
 
 **Settings.** `--settings` takes one JSON, given on the command line only,
 so your own settings files are not touched. It holds the status line command
@@ -221,14 +198,6 @@ with the native installer instead.
   sleeps is past its 15 seconds when it wakes. Ruled out: a message on the
   first failure.
 
-- 2026-12-17 (#384): what waits for the trust prompt is a `TrustWaiting`
-  that the start hands over, with its texts and its retry, and the state is
-  one `OpenTrust`, in `trust.ts`. `startInBaseFolder` and `terminalExited`
-  stay on `AgentService`, since they open terminals and emit views. Ruled
-  out: a union of kinds with a branch for each in `agents.ts`, which needed
-  four edits for a new start; moving those methods too, which would only
-  move code.
-
 ## Gotchas
 
 - An error in what the app does with a listing, not in the listing itself,
@@ -252,7 +221,3 @@ with the native installer instead.
   option, in `src/main/sessions/poller.ts`. `AgentService` no longer has an
   option to pass one through (#357), so the app always lists every 3
   seconds, the default.
-- 2026-12-17 (#384): in `src/main/sessions/trust.ts`, `TrustWaiting.view`
-  repeats the `talk` and `role` fields of `AgentsView['trust']`; a `Pick`
-  of them would keep the two in step. In `trust.test.ts`, the test name
-  "says where to start the start again" reads awkwardly.

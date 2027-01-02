@@ -1,7 +1,7 @@
 ---
 title: The agent bar
 summary: The bar under the project tabs that starts agents with one click: Generalist and every role the project has on, the built-in roles, then a line and the custom roles, the Model and Effort fields with no labels, starting, the choices it keeps per project and icon, its room and spacing, and the toggles at its right end.
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 ## What it does
@@ -98,7 +98,7 @@ the Effort field looks like the Model field (#179), is on
 
 **Starting.** While one starts, its icon is busy and no icon starts anything
 until it is done; a double click starts one agent, as `useOneAtATime` guards ([[window]]). A folder Claude Code does
-not trust yet is asked about in a terminal ([[sessions]]), and a failed or
+not trust yet is asked about in a terminal ([[untrusted-folder]]), and a failed or
 refused start is said in the agents pane. With no project, every icon and
 its fields are disabled, and the bar has Generalist alone.
 

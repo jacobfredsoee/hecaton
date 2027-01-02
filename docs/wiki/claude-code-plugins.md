@@ -1,7 +1,7 @@
 ---
 title: Claude Code plugins
 summary: What was checked by hand about loading the app's skills into its own sessions as one plugin folder, with `--plugin-dir`, about a repo's own skills in a session started in a base folder above it, and about giving them to it as a second plugin.
-updated: 2026-12-23
+updated: 2027-01-02
 ---
 
 ## What it does
@@ -131,7 +131,8 @@ control.
   folder not trusted: <path>. Leave out its --add-dir or, if you trust it
   and everything in its repository or below it, start `claude` there once
   and accept the trust prompt.`` A git repo below a trusted base folder is
-  not trusted, and a team's start has no trust prompt to accept. It also
+  not trusted, and the app asks to trust only the folder a session starts
+  in, not one given with `--add-dir` ([[untrusted-folder]]). It also
   takes a list, `--add-dir <directories...>` in `claude --help`, so it
   would swallow a prompt after it ([[claude-code-permissions]]).
 - **`--plugin-dir <repo>/.claude` loads the repo's skills**, as
