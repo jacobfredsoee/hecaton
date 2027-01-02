@@ -129,11 +129,19 @@ When Claude Code refuses:
 **Which starts ask.** Only a team's first agents, from Start, Clarify or the
 queue, go through `startTeamAgent`. A step's agent, a restart and a question
 librarian start later in the same base folder, trusted by then. If Claude
-Code refuses one anyway, it is a failed start, tried again after a minute
-([[team-agent-starts]]). A `PairService` built without `trust`, as in most
-of its tests, fails a team's start with the runner's own text, "Claude
-Code does not trust <folder> yet. Run claude there once and accept the
-prompt." (`WorkspaceNotTrustedError`).
+Code refuses one anyway, none asks:
+
+- a step's start, at build, review, after or a planning round, fails and is
+  tried again after a minute (`retryStart`, [[team-agent-starts]]);
+- a question librarian's start refuses the taskmaster's request, with
+  "Could not ask a librarian: <why>";
+- a Restart says why on the team in the agents pane, as any failed
+  `pairs.restartAgent` does.
+
+A `PairService` built without `trust`, as in most of its tests, fails a
+team's start with the runner's own text, "Claude Code does not trust
+<folder> yet. Run claude there once and accept the prompt."
+(`WorkspaceNotTrustedError`).
 
 **What waits is data (#384).** A start passes a `TrustWaiting` to
 `startInBaseFolder` or `startTeamAgent`: its name in a failure message
